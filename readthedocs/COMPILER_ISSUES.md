@@ -45,7 +45,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-8 #281  | P2 | Multiple assignment evaluates target subexpressions too late | Open   |
 | Bug-9 #282  | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends | Open   |
 | Bug-10 #283 | P2 | Constant-folded infinity and NaN are emitted as identifiers | Open   |
-| Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Open   |
+| Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Fixed  |
 | Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Open   |
 | Bug-13 #286 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) | Open   |
 | Bug-14 #287 | P2 | Assertion failures in the linearizer in Debug builds | Open   |
@@ -607,6 +607,98 @@ while lt(i, 5) and (lt(i, 3) or lt(0, 1)) do … end   -- same error
 
 The existing `74_luajit_andor.lua` / `77_luajit_andor_mult.lua` tests cover
 `and`/`or` over variables and constants, not calls.
+
+#### Follow-up investigation (2026-11-27, Linux Release build of `c996c24`)
+
+Any `and` or `or` with a function call (including a method call) as either
+operand fails to compile, whatever the context. Confirmed in 27 forms:
+`t() and t()`, `f() or t()`, a call with a constant on either side,
+`nil or t()`, `a and b or c` and nested parentheses with calls, `o:m() and …`,
+and the expression used as the last value of a return list, call arguments or
+table constructor, in arithmetic, concatenation and comparisons, as an
+`if` / `while` / `repeat` condition, under `not`, as a table index, as an
+assigned field value, and as the initialiser of a typed `integer` local.
+
+Other single-value uses of a call already work: `-f()`, `not f()`, `#f()`,
+`(f())`, `f()[1]`, `if f() then`, and calls as binary operator operands.
+
+Cause: `linearize_bool` (`ravicomp/src/linearizer.c`) moves each operand into
+the result temp with `instruct_move`. A call operand is linearized to a
+`PSEUDO_RANGE` (`T(n..)`), and the range is passed to the move as is:
+
+```text
+CALL {T(1)} {T(1..), 1 Kint(0)}
+MOV  {T(1..)} {T(0)}
+CBR  {T(0)} {L2, L3}
+```
+
+The call itself is already limited to one result (`1 Kint(0)`), because the
+parser adjusts calls inside `and` / `or` to a single value, so only the move's
+operand is wrong. `emit_move` (`ravicomp/src/codegen.c`) does not accept a
+range as its source and reports "Unexpected src pseudo". The other contexts
+that take a single value from a call (call arguments that are not last,
+non-last return values, assignment right-hand sides) all first call
+`convert_range_to_temp`, which turns the range into an ordinary temp at the
+same register; `linearize_bool` does not.
+
+#### Fix
+
+Status: implemented in `linearize_bool` with tests in
+`tests/comptests/inputs/84_andor_calls.lua`; awaiting review. The design
+follows and was implemented as written.
+
+Fix in the linearizer only. In `linearize_bool`, after each of
+`operand1` and `operand2` is linearized, convert it if it is a range:
+
+```c
+Pseudo *operand1 = linearize_expression(proc, e1);
+if (operand1->type == PSEUDO_RANGE)
+	convert_range_to_temp(operand1);   /* and / or take only the first value */
+instruct_move(proc, op_mov, result, operand1, node->line_number);
+```
+
+and the same for `operand2`. The IR becomes:
+
+```text
+CALL {T(1)} {T(1), 1 Kint(0)}
+MOV  {T(1)} {T(0)}
+CBR  {T(0)} {L2, L3}
+```
+
+This follows the existing pattern used elsewhere for single-value contexts.
+No register changes: the result temp is allocated before the operand, so the
+call's temp is still at the top of the stack when the call is made, and it is
+released by the existing `free_temp_pseudo` after the move.
+
+Why not in `emit_move`: allowing a range source there would also accept
+ranges silently in any future caller that forgets to adjust a multi-value
+result. Converting in the linearizer keeps the IR explicit.
+
+Prototype check (applied locally, then reverted): all 27 failing forms and 6
+controls agree with the interpreter on a Release build and on the
+Debug/ASAN build, including short-circuit behaviour (the skipped operand's
+call does not run), `nil` versus `false` results, and truncation of multiple
+return values to one. `tests/comptests/test.lua` passes.
+
+Tests: add `tests/comptests/inputs/84_andor_calls.lua`, registered in
+`tests/comptests/test.lua`, asserting exact values, and side effect counts
+for short circuiting, for:
+
+- `and` / `or` with a call on the left, on the right, and on both sides;
+- calls returning several values, checking only the first is used;
+- results that are `nil`, `false` and non-boolean values;
+- `a and b or c` chains and nested parentheses with calls;
+- method calls as operands;
+- the expression as the last value in a return list, call arguments and a
+  table constructor (must still be one value);
+- use in arithmetic, concatenation, comparison, table index, field
+  assignment, and a typed `integer` local;
+- `if`, `while` and `repeat … until` conditions, and under `not`.
+
+Validation done: the new test fails to compile without the change and
+passes with it, interpreted, JIT-compiled, with gcc AOT and under the
+Debug/ASAN build; tests 79 to 83 still pass; all 33 probe forms agree with
+the interpreter; the full `tests/run_tests.sh` passes on Release.
 
 ### Bug-12 P2 — Negative constant shift count emits invalid C
 

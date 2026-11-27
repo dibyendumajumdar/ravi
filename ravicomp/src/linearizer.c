@@ -973,6 +973,8 @@ static Pseudo *linearize_bool(Proc *proc, AstNode *node, bool is_and)
 	// leave the result register on top of virtual stack
 	Pseudo *result = allocate_temp_pseudo(proc, RAVI_TANY, true);
 	Pseudo *operand1 = linearize_expression(proc, e1);
+	if (operand1->type == PSEUDO_RANGE)
+		convert_range_to_temp(operand1); // 'and' / 'or' only take the first value of a function call
 	instruct_move(proc, op_mov, result, operand1, node->line_number);
 	free_temp_pseudo(proc, operand1, false);
 	if (is_and)
@@ -982,6 +984,8 @@ static Pseudo *linearize_bool(Proc *proc, AstNode *node, bool is_and)
 
 	start_block(proc, first_block, node->line_number);
 	Pseudo *operand2 = linearize_expression(proc, e2);
+	if (operand2->type == PSEUDO_RANGE)
+		convert_range_to_temp(operand2); // 'and' / 'or' only take the first value of a function call
 	instruct_move(proc, op_mov, result, operand2, node->line_number);
 	free_temp_pseudo(proc, operand2, false);
 	instruct_br(proc, allocate_block_pseudo(proc, end_block), node->line_number);
