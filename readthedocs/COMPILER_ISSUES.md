@@ -41,7 +41,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-4 #277  | P1 | String constants are emitted unescaped / corrupt the generated C | Fixed  |
 | Bug-5 #278  | P1 | Float assigned to an `integer` local is bit-reinterpreted | Open   |
 | Bug-6 #279  | P2 | `integer` parameters and upvalues are not converted from float | Open   |
-| Bug-7 #280  | P2 | `(f())` is not adjusted to one value when `f` returns nothing | Open   |
+| Bug-7 #280  | P2 | `(f())` is not adjusted to one value when `f` returns nothing | Fixed  |
 | Bug-8 #281  | P2 | Multiple assignment evaluates target subexpressions too late | Open   |
 | Bug-9 #282  | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends | Open   |
 | Bug-10 #283 | P2 | Constant-folded infinity and NaN are emitted as identifiers | Open   |
@@ -56,6 +56,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-19 #295 | P1 | Local values are read too late in return lists and call arguments | Fixed  |
 | Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed  |
 | Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed  |
+| Bug-22      | P2 | Generic `for` with a field or chained iterator call asks for one value instead of three | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -537,6 +538,152 @@ local t = {(f())} return #t  -- interpreter: 0       compiled: 1
 ```
 
 `local x = (f())` and `f() == nil` are correct.
+
+#### Follow-up investigation (2026-11-27, Linux Release build of `3e0be96`)
+
+Location: `ravicomp/src/parser.c`, `has_function_call`.
+
+Every failing form is a parenthesised call that returns no values; the
+parenthesised expression then evaluates to the function that was called
+instead of `nil`. Confirmed:
+
+| Form | Interpreter | Compiled |
+|---|---|---|
+| `return (z())` | `nil` | the function `z` |
+| `return ((z()))` | `nil` | the function |
+| `return (o:m())` | `nil` | the function |
+| `return (s"a")` | `nil` | the function |
+| `tostring((z()))`, `type((z()))` | `"nil"`, `"nil"` | `"function: 0x…"`, `"function"` |
+| `{(z())}` | `#t == 0` | `#t == 1`, `t[1]` is the function |
+| `{1, (z())}` | `#t == 1` | `#t == 2` |
+
+(`z` returns nothing; `o.m` and `s` are functions that return nothing.)
+
+These already agree with the interpreter: a parenthesised call that returns
+one or more values in the same positions (`return (two())`, `{(two())}`,
+`f(1, (two()))`), `local a = (z())`, `local a, b = (two())`,
+`a, b = (two())`, `(z()) == nil`, and `(g())[1]`.
+
+Cause. The parser marks a parenthesised expression with
+`truncate_results = 1`. When a call is the last expression of a return list,
+argument list or table constructor, `set_multireturn` asks for all its results
+by setting the call's `num_results` to -1. It finds the call with
+`has_function_call`, which looks through a suffixed expression to its primary
+expression and so also through the parentheses. The parenthesised call is
+therefore compiled as a multi-result call:
+
+```text
+CALL {T(0)} {T(0), -1 Kint(0)}
+RET  {T(0)} {L1}
+```
+
+The linearizer then honours `truncate_results` by treating the call's result
+range as a single temp (`convert_range_to_temp` in `linearize_expression`).
+That takes the first result when there is one, but when the callee returns
+nothing no value is written, and the register still holds the function that
+was called. With `num_results` 1 the call protocol pads a missing result
+with `nil`.
+
+#### Fix
+
+Status: implemented in `ravicomp/src/parser.h` / `parser.c` with tests in
+`tests/comptests/inputs/85_paren_call.lua`; awaiting review. The design
+below was implemented as written.
+
+Decision 2026-11-27: model Lua's open / closed call state in the parser.
+Two earlier versions were implemented and withdrawn before commit:
+
+- making `has_function_call` return `NULL` for a parenthesised expression,
+  withdrawn because that function should report a call when there is one;
+- changing the emitted `CALL` to one result at the point in the linearizer
+  where the result range is truncated, withdrawn in favour of deciding the
+  result count in the parser, where the other result counts are decided.
+
+How the interpreter does it. In the Lua parser a call is emitted asking for
+one result (`OP_CALL` with `C = 2`, `funcargs` in `src/lparser.c`), and the
+expression kind is `VCALL`: an open call whose result count can still be
+changed. Return lists, call arguments and table constructors widen it to all
+results only if it is still open (`hasmultret(e.k)` before `luaK_setmultret`);
+`local` and assignment statements use the same check before setting a fixed
+count (`localvar_adjust_assign`). A parenthesised expression is discharged in
+`primaryexp` (`luaK_dischargevars` → `luaK_setoneret` in `src/lcode.c`),
+which leaves the call asking for one result and changes the expression kind
+to `VNONRELOC`, so it is no longer open. The call protocol pads a missing
+result with `nil`.
+
+The compiler has no such state: `has_function_call` finds the call through
+the parentheses, and `set_multireturn` widens it. The parentheses are applied
+later by the linearizer (`truncate_results`), after the call has already been
+set up to return all results.
+
+Changes, all in `ravicomp/src/parser.h` and `ravicomp/src/parser.c`:
+
+1. `FunctionCallExpression` gets a 1-bit field `open_call`: the number of
+   results may still be changed by the context, like Lua's `VCALL`.
+2. `parse_function_call` sets `open_call = 1`, next to the existing
+   `num_results = 1`.
+3. `parse_primary_expression`, for `'(' expr ')'`: after parsing `expr`,
+   `has_function_call(expr)`; if that finds a call, clear its `open_call`.
+   `num_results` stays 1. This is the counterpart of `luaK_setoneret`.
+4. `set_multireturn` sets `num_results = -1` only if the call is open, and
+   `limit_function_call_results` changes `num_results` only if the call is
+   open. These are the counterparts of the `hasmultret` checks.
+5. `fix_numresults` (generic `for`) also checks `open_call`, for
+   consistency. A parenthesised call does not reach it today, so this does
+   not change behaviour.
+
+Unchanged: `has_function_call`; the `truncate_results` flag and its handling
+in `linearize_expression`, which remain the general mechanism for conditions,
+the typechecker's integer cast and, if added later, `(...)` (the other case
+Lua's `luaK_setoneret` handles); the iterator call built by `ast_lower.c`
+for generic `for`, which has a fixed count and is allocated with
+`open_call` clear.
+
+Forms and how they come out:
+
+| Form | Result |
+|---|---|
+| `(f())`, `((f()))`, `(o:m())`, `(s"a")`, `(f()).x` | call closed, one result, `nil` if none |
+| `(f)()`, `(o).m()`, `(o):m()` | nothing closed: the parentheses contain no call; the outer call stays open |
+| `(f())()` | inner call closed; outer call open |
+| `local a, b = (f())`, `a, b = (f())` | call closed, one result; `b` is `nil` |
+
+IR for `return (z())` with the change:
+
+```text
+CALL {T(0)} {T(0), 1 Kint(0)}
+RET  {T(0)} {L1}
+```
+
+Prototype check (applied locally, then reverted): all 22 parenthesised-call
+forms agree with the interpreter apart from the unrelated error message
+wording noted above; so do the 15 forms that must keep all results, 12
+further mixed forms (parenthesised and unparenthesised calls in the same
+list, `local` / assignment of three values from a parenthesised call,
+method iterators in generic `for`), and the `and` / `or` forms from Bug-11.
+`tests/comptests/inputs/85_paren_call.lua` and `tests/comptests/test.lua`
+pass. The probes also turned up a separate, pre-existing generic `for`
+problem, recorded as Bug-22.
+
+Tests: add `tests/comptests/inputs/85_paren_call.lua`, registered in
+`tests/comptests/test.lua`, asserting exact values and value counts
+(`table.pack(...).n`) for:
+
+- `(f())` where `f` returns none, one and several values, in a return list
+  (alone and after other values), as a call argument (alone and last), and
+  in a table constructor (alone and last);
+- nested parentheses, method calls, and string / table call sugar;
+- `local` and multiple assignment from a parenthesised call;
+- the parenthesised value used in `==`, `tostring` and `type`;
+- controls: an unparenthesised last call still returns all its values in
+  each of those positions.
+
+Validation done: all probe forms above agree with the interpreter on a
+Release build and on the Debug/ASAN build, apart from the unrelated error
+message wording and Bug-22. The new test fails at `3e0be96` and passes with
+the change, interpreted, JIT-compiled, with gcc AOT and under the Debug/ASAN
+build; tests 79 to 84 still pass; the full `tests/run_tests.sh` passes on
+Release.
 
 ### Bug-8 P2 — Multiple assignment evaluates target subexpressions too late
 
@@ -1263,6 +1410,44 @@ The test covers local, parameter, upvalue and string receivers, several
 arguments, mutation through a metamethod, chained method calls, and controls
 for field, global and call-result receivers. It fails on a binary built from
 `f857097` and passes with the change.
+
+### Bug-22 P2 — Generic `for` with a field or chained iterator call asks for one value instead of three
+
+Found 2026-11-27 while prototyping the Bug-7 fix; present at `3e0be96`.
+Not fixed.
+
+Location: `ravicomp/src/parser.c`, `fix_numresults`, which makes the last
+call in a generic `for` expression list return the three values the loop
+needs. It looks at the *first* entry of the suffixed expression's suffix
+list (`astlist_get(n->suffixed_expr.suffix_list, 0)`) and only adjusts the
+call if that entry is a call. When the iterator is reached through a field or
+another call, the first suffix is not the call that produces the values, so
+the call keeps the default of one result.
+
+```lua
+local lib = {pairs = pairs}
+local n = 0
+for k, v in lib.pairs({1, 2}) do n = n + 1 end
+return n
+-- interpreter: 2      compiled: error "invalid key to 'next'"
+
+local function mk() return pairs end
+local n = 0
+for k, v in mk()({1, 2, 3}) do n = n + 1 end
+return n
+-- interpreter: 3      compiled: error "invalid key to 'next'"
+```
+
+IR for the first: the iterator call asks for one result, where
+`for k, v in pairs({1, 2})` asks for three.
+
+```text
+CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+```
+
+`for k, v in t.x.it()` also asks for one result but happened to give the
+right answer in the probe; it should not be relied on. `for k, v in o:it()`
+and `for k, v in pairs(t)` are correct.
 
 ## Limitations not listed in `ravi-compiler.rst`
 

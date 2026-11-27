@@ -620,7 +620,7 @@ static void set_multireturn(ParserState *parser, AstNodeList *expr_list, bool in
 		}
 	}
 	AstNode *call_expr = has_function_call(last_expr);
-	if (call_expr) {
+	if (call_expr && call_expr->function_call_expr.open_call) {
 		// Last expr so accept all available results
 		call_expr->function_call_expr.num_results = -1;
 	}
@@ -815,6 +815,7 @@ static AstNode *parse_function_call(ParserState *parser, const StringObject *met
 	call_expr->function_call_expr.method_name = methodname;
 	call_expr->function_call_expr.arg_list = NULL;
 	call_expr->function_call_expr.num_results = 1; /* By default we expect one arg */
+	call_expr->function_call_expr.open_call = 1;   /* Context may ask for more results */
 	set_type(&call_expr->function_call_expr.type, RAVI_TANY);
 	switch (ls->t.token) {
 	case '(': { /* funcargs -> '(' [ explist ] ')' */
@@ -865,6 +866,12 @@ static AstNode *parse_primary_expression(ParserState *parser)
 		raviX_next(ls);
 		primary_expr = parse_expression(parser);
 		primary_expr->common_expr.truncate_results = 1; /* Lua requires that we truncate results to 1 */
+		AstNode *call_expr = has_function_call(primary_expr);
+		if (call_expr) {
+			/* (f()) returns exactly one value: the call is closed, so that its number of
+			 * results cannot be changed later. Equivalent to luaK_setoneret() in Lua. */
+			call_expr->function_call_expr.open_call = 0;
+		}
 		check_match(ls, ')', '(', line);
 		break;
 	}
@@ -1385,7 +1392,7 @@ static AstNodeList *fix_numresults(AstNodeList *exprlist, int num_results)
 		return exprlist;
 	}
 	AstNode *expr = astlist_get(n->suffixed_expr.suffix_list, 0);
-	if (expr == NULL || expr->type != EXPR_FUNCTION_CALL) {
+	if (expr == NULL || expr->type != EXPR_FUNCTION_CALL || !expr->function_call_expr.open_call) {
 		// TODO last expression is not a simple function call
 		return exprlist;
 	}
@@ -1553,7 +1560,7 @@ static void limit_function_call_results(ParserState *parser, int num_lhs, AstNod
 	// FIXME probably doesn't handle var arg case
 	AstNode *last_expr = (AstNode *)raviX_ptrlist_last((PtrList *)expr_list);
 	AstNode *call_expr = has_function_call(last_expr);
-	if (!call_expr)
+	if (!call_expr || !call_expr->function_call_expr.open_call)
 		return;
 	int num_expr = raviX_ptrlist_size((const PtrList *)expr_list);
 	if (num_expr < num_lhs) {

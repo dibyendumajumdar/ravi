@@ -370,6 +370,8 @@ struct FunctionCallExpression {
 	const StringObject *method_name; /* Optional method_name */
 	AstNodeList *arg_list;		 /* Call arguments */
 	int num_results;			 /* How many results do we expect, -1 means all available results */
+	unsigned open_call : 1;		 /* Like Lua's VCALL: the number of results can still be changed by the context;
+					  * cleared when the call is enclosed in parentheses */
 };
 struct BuiltinExpression {
 	/* Currently only for C__new but potentially could be other builtins */
