@@ -33,32 +33,32 @@ P3 = minor divergence or diagnostic quality.
 
 ## Summary
 
-| Id | Pri | Issue |
-|---|---|---|
-| Bug-1 | P1 | Multi-value `return` overwrites values it has not yet read |
-| Bug-2 | P1 | Integer `/` is compiled as C integer division; SIGFPE on zero |
-| Bug-3 | P1 | Typed array reads have no bounds check |
-| Bug-4 | P1 | String constants are emitted unescaped / corrupt the generated C |
-| Bug-5 | P1 | Float assigned to an `integer` local is bit-reinterpreted |
-| Bug-6 | P2 | `integer` parameters and upvalues are not converted from float |
-| Bug-7 | P2 | `(f())` is not adjusted to one value when `f` returns nothing |
-| Bug-8 | P2 | Multiple assignment evaluates target subexpressions too late |
-| Bug-9 | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends |
-| Bug-10 | P2 | Constant-folded infinity and NaN are emitted as identifiers |
-| Bug-11 | P2 | `and` / `or` with a call operand fails to compile |
-| Bug-12 | P2 | Negative constant shift count emits invalid C |
-| Bug-13 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) |
-| Bug-14 | P2 | Assertion failures in the linearizer in Debug builds |
-| Bug-15 | P3 | Large decimal integer literals become floats |
-| Bug-16 | P3 | `\u{XXX}` escape is rejected by the lexer |
-| Bug-17 | P3 | Constant `1//0` and `1%0` are compile-time errors |
-| Bug-18 | P3 | `@number` cast of an integer-typed expression fails to compile |
-| Bug-19 | P1 | Local values are read too late in return lists and call arguments |
-| Bug-20 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated |
-| Bug-21 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated |
-| Lim-1 | — | Recursion depth limited to about 190; no tail calls |
-| Lim-2 | — | Numeric `for` loops support integer bounds only |
-| Lim-3 | — | Table constructor ordering differs for duplicate keys |
+| Id          | Pri | Issue | Status |
+|-------------|---|---|---|
+| Bug-1 #274  | P1 | Multi-value `return` overwrites values it has not yet read | Fixed |
+| Bug-2 #275  | P1 | Integer `/` is compiled as C integer division; SIGFPE on zero | Open |
+| Bug-3 #276  | P1 | Typed array reads have no bounds check | Open |
+| Bug-4 #277  | P1 | String constants are emitted unescaped / corrupt the generated C | Open |
+| Bug-5 #278  | P1 | Float assigned to an `integer` local is bit-reinterpreted | Open |
+| Bug-6 #279  | P2 | `integer` parameters and upvalues are not converted from float | Open |
+| Bug-7 #280  | P2 | `(f())` is not adjusted to one value when `f` returns nothing |  Open |
+| Bug-8 #281  | P2 | Multiple assignment evaluates target subexpressions too late | Open |
+| Bug-9 #282  | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends | Open |
+| Bug-10 #283 | P2 | Constant-folded infinity and NaN are emitted as identifiers | Open |
+| Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Open |
+| Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Open |
+| Bug-13 #286 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) | Open |
+| Bug-14 #287 | P2 | Assertion failures in the linearizer in Debug builds | Open |
+| Bug-15 #288 | P3 | Large decimal integer literals become floats | Open |
+| Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Open |
+| Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Open |
+| Bug-18 #291 | P3 | `@number` cast of an integer-typed expression fails to compile | Open |
+| Bug-19 #295 | P1 | Local values are read too late in return lists and call arguments | Open |
+| Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed |
+| Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed |
+| Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open |
+| Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open |
+| Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open |
 
 ## Findings
 
