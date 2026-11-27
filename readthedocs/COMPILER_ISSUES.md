@@ -53,7 +53,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Open |
 | Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Open |
 | Bug-18 #291 | P3 | `@number` cast of an integer-typed expression fails to compile | Open |
-| Bug-19 #295 | P1 | Local values are read too late in return lists and call arguments | Open |
+| Bug-19 #295 | P1 | Local values are read too late in return lists and call arguments | Fixed |
 | Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed |
 | Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open |
@@ -307,6 +307,132 @@ generated module.
 
 Tab, `\r`, embedded NUL, `'` and `*/` were handled correctly.
 
+#### Follow-up investigation (2026-11-27, Linux Release build of `88134b5`)
+
+Every byte value was tried as a one-byte string constant and embedded between
+other characters (`"\N"` and `"x\Ny"` for N = 0..255), comparing the result
+with `string.char(N)`. Four bytes fail, all to compile: 10 (`\n`), 34 (`"`),
+92 (`\`) and 255. Backslash also produces silent wrong values when it is
+followed by a character that forms a valid C escape (`"a\\b"`, `"a\\nb"`).
+
+Sequences of otherwise harmless characters also fail:
+
+| Lua string | Result |
+|---|---|
+| `"??="`, `"??("`, `"??)"`, `"??'"`, `"??<"`, `"??>"`, `"??!"`, `"??-"` | wrong value (compiles) |
+| `"??/"` | fails to compile |
+| `"\r\n"` | fails to compile |
+
+Causes, each confirmed in the source:
+
+1. `output_string_literal` (`ravicomp/src/codegen.c`) escapes control
+   characters but not `"`, `\` or `?`, and reads bytes through a plain `char`.
+   On platforms where `char` is signed, bytes 0x80..0xFF become negative and
+   are passed to `iscntrl`, which is undefined for negative values other than
+   `EOF`; in practice they are copied through raw.
+2. The MIR C front end always applies trigraph replacement
+   (`remove_trigraphs` in `mir/c2mir/c2mir.c`), so `??=` becomes `#` and so on,
+   and `??/` becomes a backslash. gcc, the AOT compiler used here, does not
+   replace trigraphs in its default GNU mode, so this part is JIT-only.
+3. The MIR C front end reads in-memory source with
+   `return *cs->curr++;` through a `const char *` (`str_getc` in
+   `mir/c2mir/c2mir.c`). A raw 0xFF byte is read as -1, which is `EOF`, and
+   input ends there ("no end of line at file end"). Other bytes 0x80..0xFE
+   survive. `mir/` is third-party code and is not changed; the generated C
+   must simply never contain a raw byte >= 0x80.
+4. Each instruction is preceded by a `// <IR text>` comment
+   (`raviX_buffer_add_fstring(&fn->body, "// %s\n", ...)` in `codegen.c`).
+   The IR printer `raviX_output_pseudo` (`ravicomp/src/linearizer.c`) prints a
+   string constant as `'%s'` with no escaping, so a newline in the constant
+   ends the comment and the rest of the constant becomes C source. This is
+   why `"\r\n"` and any string containing a newline fail, even though
+   `output_string_literal` itself escapes `\n`. The `'%s'` also truncates at
+   an embedded NUL.
+5. With `--dump-ir` the same IR text is placed inside an `#if 0` block. A
+   constant containing `'`, `"` or a newline leaves an unterminated character
+   literal there, and compilation fails: `return "it's"` compiles normally but
+   fails with `--dump-ir`.
+
+Also affected: embedded C (`C__unsafe`). The C code is itself stored as a
+string constant and emitted through `output_string_literal`, so embedded C
+that contains a string literal does not compile:
+
+```lua
+local n: integer = 0
+C__unsafe(n) [[
+    const char *s = "x";
+    n = s[0];
+]]
+-- compiled: fails to compile
+```
+
+Note on the injection remark above: per `AGENTS.md`, loading compiled chunks
+is accepted as unsafe, so the motivation for this fix is correctness. Correct
+escaping does remove that side effect.
+
+#### Proposed fix (design, not implemented)
+
+One escaping routine, used for both the C string literal and the IR text.
+
+1. Add to `ravicomp/src/membuf.c` / `membuf.h`:
+
+   ```c
+   /* Appends the bytes as the body of a C string or character literal:
+    * the result contains only printable ASCII and is safe for any C compiler,
+    * including ones that apply trigraphs or treat byte 0xFF as end of input. */
+   void raviX_buffer_add_escaped_string(TextBuffer *mb, const char *s, size_t len);
+   ```
+
+   Rules, applied per byte read as `unsigned char`:
+
+   | Byte | Output |
+   |---|---|
+   | `"`, `'`, `\`, `?` | `\"`, `\'`, `\\`, `\?` |
+   | `\n`, `\r`, `\t`, `\f` | the same two-character escapes as today |
+   | other 0x20..0x7E | the byte itself |
+   | everything else (0x00..0x1F, 0x7F, 0x80..0xFF) | three-digit octal, `\ooo` |
+
+   Escaping every `?` breaks every possible trigraph. Octal escapes always use
+   three digits, so a following digit cannot extend them (this is what makes
+   `"\0" .. "1"` work today, and it is kept). `\'` is not needed inside a C
+   string literal but is valid there, and it is needed for item 3. All the
+   escapes used are standard C and are accepted by the MIR C front end
+   (escape handling in `c2mir.c` includes `\?`, `\'`, `\"`, `\\`).
+
+2. `ravicomp/src/codegen.c`: `output_string_literal` calls the new routine
+   (or its one call site does so directly). This fixes the string constants
+   registered in each `Proto`.
+
+3. `ravicomp/src/linearizer.c`, `raviX_output_pseudo`: print a string
+   constant as `'` + escaped bytes (using `constant->s->len`, not `%s`) +
+   `'`. This one change fixes the `//` instruction comments and the
+   `--dump-ir` block, stops the NUL truncation, and makes IR dumps and error
+   messages that print pseudos unambiguous. After escaping, the IR text
+   contains only printable ASCII, no `??` sequence, and no backslash that is
+   not the start of a complete escape, so it can no longer end a `//` comment
+   early or continue it onto the next line.
+
+No change to the lexer, the linearizer's handling of strings, or `mir/`.
+
+Tests: add `tests/comptests/inputs/83_string_constants.lua`, registered in
+`tests/comptests/test.lua`, asserting exact values for:
+
+- every byte value 0..255, alone and between other characters, built with
+  decimal escapes in the source and compared with `string.char`;
+- `"a\\b"`, `"a\\nb"`, `"a\\"`, `"q\"x"`, `"it's"`, `"a\nb"`, `"\r\n"`,
+  `"\200\255"`, and a long-bracket string spanning several lines;
+- all nine trigraph sequences and `"?\\?"`;
+- an embedded NUL, checking both content and `#`;
+- string constants used as table keys and field names
+  (`t["k\"ey"]`, `t["a\nb"]`), in concatenation, and as call arguments;
+- `compiler.load(src, '--dump-ir')` succeeding for a chunk with `'`, `"`,
+  `\` and a newline in a constant;
+- embedded C containing a string literal (the reproducer above).
+
+Validate JIT and AOT with gcc, run `tests/comptests/test.lua` and the full
+`tests/run_tests.sh`, and check with `--verbose` that the generated C for a
+string with only plain ASCII is unchanged.
+
 ### Bug-5 P1 — Float assigned to an `integer` local is bit-reinterpreted
 
 Location: not localised; the store into the typed local after a dynamic value.
@@ -354,6 +480,34 @@ return x, math.type(x)
 
 Code that then relies on the declared type (integer arithmetic, array
 indexing) operates on a mistyped value.
+
+Update 2026-11-27 (Linux Release build of `88134b5`): still open, but both
+reproducers above now return the correct value. This is incidental: since the
+Bug-19 fix, a symbol in a return list or call argument is copied into a temp
+of its declared type (`copy_to_temp_if_necessary` uses `get_type()`), and that
+typed copy converts the float. Paths that read the parameter or upvalue
+directly still see the float, and one of them now yields a bit pattern rather
+than a float:
+
+```lua
+local function f(a: integer) local t = {a} return math.type(t[1]) end
+return f(3.0)
+-- interpreter: integer      compiled: float
+
+local function f(a: integer) return a .. "" end
+return f(3.0)
+-- interpreter: "3"          compiled: "4613937818241073152"
+
+local x: integer = 1
+local function set(v) x = v end
+set(2.0)
+local t = {x}
+return math.type(t[1])
+-- interpreter: integer      compiled: float
+```
+
+The concatenation case is a silent wrong value of the Bug-5 kind; the
+priority of this bug may need revisiting.
 
 ### Bug-7 P2 — `(f())` is not adjusted to one value when `f` returns nothing
 
