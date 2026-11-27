@@ -133,6 +133,53 @@ void raviX_buffer_add_char(TextBuffer *mb, char c)
 	char temp[2] = {c, '\0'};
 	raviX_buffer_add_string(mb, temp);
 }
+
+/*
+ * The output is used in generated C code: in string literals, and in comments
+ * that show IR instructions. Therefore:
+ * - '"', '\'' and '\\' must be escaped, else they end the literal or start an escape
+ * - a newline must be escaped, else it ends a // comment, and the rest of the
+ *   text is treated as code
+ * - bytes outside printable ASCII are output as octal escapes, as the MIR C compiler
+ *   reads its input as signed chars, and so treats byte 0xFF as end of input
+ * Octal escapes always have 3 digits so that a digit following the escape cannot be taken
+ * as part of it.
+ */
+void raviX_buffer_add_escaped_string(TextBuffer *mb, const char *s, size_t len)
+{
+	for (size_t i = 0; i < len; i++) {
+		unsigned char ch = (unsigned char)s[i];
+		switch (ch) {
+		case '"':
+			raviX_buffer_add_string(mb, "\\\"");
+			break;
+		case '\'':
+			raviX_buffer_add_string(mb, "\\'");
+			break;
+		case '\\':
+			raviX_buffer_add_string(mb, "\\\\");
+			break;
+		case '\n':
+			raviX_buffer_add_string(mb, "\\n");
+			break;
+		case '\r':
+			raviX_buffer_add_string(mb, "\\r");
+			break;
+		case '\t':
+			raviX_buffer_add_string(mb, "\\t");
+			break;
+		case '\f':
+			raviX_buffer_add_string(mb, "\\f");
+			break;
+		default:
+			if (ch >= 0x20 && ch < 0x7F)
+				raviX_buffer_add_char(mb, (char)ch);
+			else
+				raviX_buffer_add_fstring(mb, "\\%03o", (unsigned)ch);
+			break;
+		}
+	}
+}
 void raviX_buffer_add_double(TextBuffer *mb, double d) {
 	// Needs 25 bytes actually
 	raviX_buffer_reserve(mb, 32);

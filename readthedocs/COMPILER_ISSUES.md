@@ -34,31 +34,31 @@ P3 = minor divergence or diagnostic quality.
 ## Summary
 
 | Id          | Pri | Issue | Status |
-|-------------|---|---|---|
-| Bug-1 #274  | P1 | Multi-value `return` overwrites values it has not yet read | Fixed |
-| Bug-2 #275  | P1 | Integer `/` is compiled as C integer division; SIGFPE on zero | Open |
-| Bug-3 #276  | P1 | Typed array reads have no bounds check | Open |
-| Bug-4 #277  | P1 | String constants are emitted unescaped / corrupt the generated C | Open |
-| Bug-5 #278  | P1 | Float assigned to an `integer` local is bit-reinterpreted | Open |
-| Bug-6 #279  | P2 | `integer` parameters and upvalues are not converted from float | Open |
-| Bug-7 #280  | P2 | `(f())` is not adjusted to one value when `f` returns nothing |  Open |
-| Bug-8 #281  | P2 | Multiple assignment evaluates target subexpressions too late | Open |
-| Bug-9 #282  | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends | Open |
-| Bug-10 #283 | P2 | Constant-folded infinity and NaN are emitted as identifiers | Open |
-| Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Open |
-| Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Open |
-| Bug-13 #286 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) | Open |
-| Bug-14 #287 | P2 | Assertion failures in the linearizer in Debug builds | Open |
-| Bug-15 #288 | P3 | Large decimal integer literals become floats | Open |
-| Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Open |
-| Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Open |
-| Bug-18 #291 | P3 | `@number` cast of an integer-typed expression fails to compile | Open |
-| Bug-19 #295 | P1 | Local values are read too late in return lists and call arguments | Fixed |
-| Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed |
-| Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed |
-| Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open |
-| Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open |
-| Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open |
+|-------------|---|---|--------|
+| Bug-1 #274  | P1 | Multi-value `return` overwrites values it has not yet read | Fixed  |
+| Bug-2 #275  | P1 | Integer `/` is compiled as C integer division; SIGFPE on zero | Open   |
+| Bug-3 #276  | P1 | Typed array reads have no bounds check | Open   |
+| Bug-4 #277  | P1 | String constants are emitted unescaped / corrupt the generated C | Fixed  |
+| Bug-5 #278  | P1 | Float assigned to an `integer` local is bit-reinterpreted | Open   |
+| Bug-6 #279  | P2 | `integer` parameters and upvalues are not converted from float | Open   |
+| Bug-7 #280  | P2 | `(f())` is not adjusted to one value when `f` returns nothing | Open   |
+| Bug-8 #281  | P2 | Multiple assignment evaluates target subexpressions too late | Open   |
+| Bug-9 #282  | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends | Open   |
+| Bug-10 #283 | P2 | Constant-folded infinity and NaN are emitted as identifiers | Open   |
+| Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Open   |
+| Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Open   |
+| Bug-13 #286 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) | Open   |
+| Bug-14 #287 | P2 | Assertion failures in the linearizer in Debug builds | Open   |
+| Bug-15 #288 | P3 | Large decimal integer literals become floats | Open   |
+| Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Open   |
+| Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Open   |
+| Bug-18 #291 | P3 | `@number` cast of an integer-typed expression fails to compile | Open   |
+| Bug-19 #295 | P1 | Local values are read too late in return lists and call arguments | Fixed  |
+| Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed  |
+| Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed  |
+| Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
+| Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
+| Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
 
 ## Findings
 
@@ -370,7 +370,17 @@ Note on the injection remark above: per `AGENTS.md`, loading compiled chunks
 is accepted as unsafe, so the motivation for this fix is correctness. Correct
 escaping does remove that side effect.
 
-#### Proposed fix (design, not implemented)
+#### Fix
+
+Status: implemented with tests in
+`tests/comptests/inputs/83_string_constants.lua`; awaiting review.
+
+Decision 2026-11-27: trigraphs are not handled. `?` is not escaped, so the
+trigraph rows in the table above (`"??="` and the others giving wrong values,
+`"??/"` failing to compile) remain as they are under the MIR JIT; gcc AOT is
+unaffected. The test does not cover them. Otherwise the design below was
+implemented as written, minus the `?` escape. The routine is
+`raviX_buffer_add_escaped_string` in `membuf.c`.
 
 One escaping routine, used for both the C string literal and the IR text.
 
@@ -379,7 +389,7 @@ One escaping routine, used for both the C string literal and the IR text.
    ```c
    /* Appends the bytes as the body of a C string or character literal:
     * the result contains only printable ASCII and is safe for any C compiler,
-    * including ones that apply trigraphs or treat byte 0xFF as end of input. */
+    * including ones that treat byte 0xFF as end of input. */
    void raviX_buffer_add_escaped_string(TextBuffer *mb, const char *s, size_t len);
    ```
 
@@ -387,12 +397,12 @@ One escaping routine, used for both the C string literal and the IR text.
 
    | Byte | Output |
    |---|---|
-   | `"`, `'`, `\`, `?` | `\"`, `\'`, `\\`, `\?` |
+   | `"`, `'`, `\` | `\"`, `\'`, `\\` |
    | `\n`, `\r`, `\t`, `\f` | the same two-character escapes as today |
    | other 0x20..0x7E | the byte itself |
    | everything else (0x00..0x1F, 0x7F, 0x80..0xFF) | three-digit octal, `\ooo` |
 
-   Escaping every `?` breaks every possible trigraph. Octal escapes always use
+   (`?` is not escaped; see the decision above.) Octal escapes always use
    three digits, so a following digit cannot extend them (this is what makes
    `"\0" .. "1"` work today, and it is kept). `\'` is not needed inside a C
    string literal but is valid there, and it is needed for item 3. All the
@@ -421,7 +431,6 @@ Tests: add `tests/comptests/inputs/83_string_constants.lua`, registered in
   decimal escapes in the source and compared with `string.char`;
 - `"a\\b"`, `"a\\nb"`, `"a\\"`, `"q\"x"`, `"it's"`, `"a\nb"`, `"\r\n"`,
   `"\200\255"`, and a long-bracket string spanning several lines;
-- all nine trigraph sequences and `"?\\?"`;
 - an embedded NUL, checking both content and `#`;
 - string constants used as table keys and field names
   (`t["k\"ey"]`, `t["a\nb"]`), in concatenation, and as call arguments;
@@ -429,9 +438,12 @@ Tests: add `tests/comptests/inputs/83_string_constants.lua`, registered in
   `\` and a newline in a constant;
 - embedded C containing a string literal (the reproducer above).
 
-Validate JIT and AOT with gcc, run `tests/comptests/test.lua` and the full
-`tests/run_tests.sh`, and check with `--verbose` that the generated C for a
-string with only plain ASCII is unchanged.
+Validation done: all 256 byte values round-trip alone, embedded and
+repeated; the generated C for a chunk with only plain ASCII strings is
+byte-for-byte identical before and after the change; the new test fails
+without the change and passes with it, JIT-compiled and with gcc AOT. Under
+the Debug/ASAN build the embedded-C part of the test stops at Bug-13 (as the
+existing embedded-C tests do), and the rest of the test passes.
 
 ### Bug-5 P1 — Float assigned to an `integer` local is bit-reinterpreted
 

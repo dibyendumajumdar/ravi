@@ -3112,7 +3112,10 @@ void raviX_output_pseudo(const Pseudo *pseudo, TextBuffer *mb)
 			raviX_buffer_add_fstring(mb, "%lld", (long long)constant->i);
 			tc = "int";
 		} else {
-			raviX_buffer_add_fstring(mb, "'%s'", constant->s->str);
+			/* Escaped as the IR is also output as comments in generated C code */
+			raviX_buffer_add_char(mb, '\'');
+			raviX_buffer_add_escaped_string(mb, constant->s->str, constant->s->len);
+			raviX_buffer_add_char(mb, '\'');
 			tc = "s";
 		}
 		raviX_buffer_add_fstring(mb, " K%s(%d)", tc, pseudo->regnum);

@@ -37,6 +37,9 @@ extern void raviX_buffer_add_int(TextBuffer *mb, int value);
 extern void raviX_buffer_add_longlong(TextBuffer *mb, int64_t value);
 extern void raviX_buffer_add_char(TextBuffer *mb, char c);
 extern void raviX_buffer_add_double(TextBuffer *mb, double d); // Outputs the double as string using ryu
+/* Appends len bytes from s, escaped so that the result can be placed between quotes as the body of a
+ * C string or character literal. The output contains only printable ASCII characters. */
+extern void raviX_buffer_add_escaped_string(TextBuffer *mb, const char *s, size_t len);
 
 /* Following add and remove raw bytes */
 

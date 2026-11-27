@@ -3496,30 +3496,7 @@ static inline unsigned get_num_upvalues(Proc *proc)
 
 static void output_string_literal(TextBuffer *mb, const char *s, unsigned int len)
 {
-	for (unsigned i = 0; i < len; i++) {
-		int ch = s[i];
-		if (iscntrl(ch)) {
-			switch (ch) {
-			case '\n':
-				raviX_buffer_add_string(mb, "\\n");
-				break;
-			case '\r':
-				raviX_buffer_add_string(mb, "\\r");
-				break;
-			case '\t':
-				raviX_buffer_add_string(mb, "\\t");
-				break;
-			case '\f':
-				raviX_buffer_add_string(mb, "\\f");
-				break;
-			default:
-				raviX_buffer_add_fstring(mb, "\\%03o", ch);
-				break;
-			}
-		} else {
-			raviX_buffer_add_char(mb, ch);
-		}
-	}
+	raviX_buffer_add_escaped_string(mb, s, len);
 }
 
 /* Generate code for setting up a Lua Proto structure, recursively for each child function */
