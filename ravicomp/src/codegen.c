@@ -1840,7 +1840,8 @@ static int emit_bin_ii(Function *fn, Instruction *insn)
 		raviX_buffer_add_string(&fn->body, "TValue *dst_reg = ");
 		emit_reg_accessor(fn, target, 0);
 		if (insn->opcode == op_addff || insn->opcode == op_subff || insn->opcode == op_mulff ||
-		    insn->opcode == op_divff) {
+		    insn->opcode == op_divff || insn->opcode == op_divii) {
+			/* Note that '/' always produces a float, even when both operands are integers */
 			raviX_buffer_add_string(&fn->body, "; setfltvalue(dst_reg, ");
 		} else {
 			raviX_buffer_add_string(&fn->body, "; setivalue(dst_reg, ");
@@ -1883,9 +1884,20 @@ static int emit_bin_ii(Function *fn, Instruction *insn)
 		handle_error(fn, "Unexpected opcode");
 		return -1;
 	}
-	emit_varname_or_constant(fn, get_operand(insn, 0));
-	raviX_buffer_add_fstring(&fn->body, " %s ", oper);
-	emit_varname_or_constant(fn, get_operand(insn, 1));
+	if (insn->opcode == op_divii) {
+		/* Like OP_DIV in the interpreter, convert both integer operands to lua_Number and do a
+		 * floating point division. A C integer division would truncate the result,
+		 * and trap when dividing by zero or dividing math.mininteger by -1. */
+		raviX_buffer_add_string(&fn->body, "((lua_Number)(");
+		emit_varname_or_constant(fn, get_operand(insn, 0));
+		raviX_buffer_add_string(&fn->body, ")) / ((lua_Number)(");
+		emit_varname_or_constant(fn, get_operand(insn, 1));
+		raviX_buffer_add_string(&fn->body, "))");
+	} else {
+		emit_varname_or_constant(fn, get_operand(insn, 0));
+		raviX_buffer_add_fstring(&fn->body, " %s ", oper);
+		emit_varname_or_constant(fn, get_operand(insn, 1));
+	}
 	if (target->type == PSEUDO_TEMP_FLT || target->type == PSEUDO_TEMP_INT || target->type == PSEUDO_TEMP_BOOL) {
 		raviX_buffer_add_string(&fn->body, "; }\n");
 	} else {

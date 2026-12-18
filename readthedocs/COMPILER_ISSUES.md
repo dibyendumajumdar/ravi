@@ -246,6 +246,112 @@ return a / b
 
 `math.mininteger / -1` with typed operands also dies with SIGFPE.
 
+#### Follow-up investigation (2026-12-18, Linux Release build of `39014cf`)
+
+Every form in which both operands of `/` are known to be integers is wrong,
+each run in its own process:
+
+| Form | Interpreter | Compiled |
+|---|---|---|
+| `a / b`, untyped locals `7, 3` | `2.3333333333333335` | `2.0` |
+| `a / b`, `integer` locals `7, 3` | `2.3333333333333335` | `2.0` |
+| `a / 2`, `7 / b` (`integer` and a constant) | `3.5` | `3.0` |
+| `-7 / 2`, `7 / -2` | `-3.5` | `-3.0` |
+| `x[1] / x[2]` on an `integer[]` | `3.5` | `3.0` |
+| `i / 2` with the numeric `for` index `i` | `0.5 1.0 1.5` | `0.0 1.0 1.0` |
+| result stored in a table field, an escaping local, a `number` local, or passed to `tostring` | `3.5` | `3.0` |
+| `1 / 0`, `-1 / 0`, `0 / 0` (`integer` operands) | `inf`, `-inf`, `nan` | SIGFPE, process killed (exit 136) |
+| `math.mininteger / -1` (`integer` operands) | `9.2233720368547758e+18` | SIGFPE, process killed |
+
+Already correct: results that happen to be exact (`6 / 3` gives `2.0`, a
+float); the mixed and float forms `number / integer`, `integer / number`,
+`number / number` and untyped `7 / 2.0`, which go through `emit_bin_fi`,
+`emit_bin_if` or the `DIVff` case and convert to `lua_Number` first; `//`;
+and constant expressions such as `7 / 3`, which are folded at compile time.
+
+Cause, in `emit_bin_ii` (`ravicomp/src/codegen.c`): `DIVii` and `DIVff`
+share the operator string `"/"`, and the operands are emitted as they are.
+For `DIVii` they are C `lua_Integer` variables or integer constants, so the C
+expression is an integer division, truncated, and undefined for a zero
+divisor and for `mininteger / -1` (on x86-64 both trap). The linearizer
+already types the result as a float temp, so the truncated quotient is then
+converted to a float:
+
+```text
+DIVii {Tint(0), Tint(1)} {Tflt(0)}
+{ raviX__f_0 = raviX__i_0 / raviX__i_1; }
+```
+
+How the interpreter does it: `OP_DIV` (`src/lvm.c`) converts both operands
+with `tonumber` to `lua_Number` and computes `luai_numdiv(L, nb, nc)`, a
+floating-point division, so it is never an integer division and a zero
+divisor gives `inf` or `nan` by IEEE rules.
+
+A second, latent problem in the same function: when the target is a Lua stack
+slot rather than a C temp, the setter is chosen by opcode and only the `ff`
+opcodes get `setfltvalue`, so a `DIVii` result written straight to a stack slot
+would be stored as an integer. The linearizer always gives `DIVii` a float
+temp as its target today, so this does not occur, but the fix should cover it.
+
+#### Fix
+
+Status: implemented in `emit_bin_ii` with tests in
+`tests/comptests/inputs/86_integer_division.lua`; awaiting review. The design
+below was implemented as written.
+
+Review question 2026-12-18: can `DIVii` ever need an integer result? No.
+`/` and `//` stay separate throughout: the parser maps `/` to `BINOPR_DIV`
+and `//` to `BINOPR_IDIV`; the typechecker gives `BINOPR_DIV` with two
+integer operands the type `RAVI_TNUMFLT` (`typechecker.c`, explicitly,
+unlike `+`, `-` and `*`); constant folding treats `BINOPR_DIV` as a float
+operation; and the linearizer maps `BINOPR_IDIV` to `op_idiv`, which has no
+typed variants. So `DIVii` is only ever produced from `/` and always has a
+float target, as in Lua 5.3 / 5.4, where only `//` gives an integer.
+
+Fix in the code generator only, in `emit_bin_ii`, doing what the interpreter
+does:
+
+1. For `op_divii`, emit each operand converted to `lua_Number` before
+   dividing:
+
+   ```c
+   { raviX__f_0 = ((lua_Number)(raviX__i_0)) / ((lua_Number)(raviX__i_1)); }
+   ```
+
+   This is the same form `emit_bin_fi` and `emit_bin_if` already use for
+   their integer operand. It applies equally to integer constants, since
+   `emit_varname_or_constant` emits them as literals inside the cast.
+2. Add `op_divii` to the opcodes that use `setfltvalue` when the target is a
+   stack slot, so the result is always a float.
+
+No change to the linearizer: `DIVii` with a float target is the right IR.
+Converting each operand first, rather than casting the quotient, matches
+`OP_DIV` exactly, including for integers above 2^53 where the conversion
+rounds, and makes the division a floating-point one, which cannot trap.
+
+Prototype check (applied locally, then reverted): all the forms above agree
+with the interpreter, including `inf`, `-inf`, `nan` and
+`math.mininteger / -1` with no SIGFPE, and `tests/comptests/test.lua` passes.
+
+Tests: add `tests/comptests/inputs/86_integer_division.lua`, registered in
+`tests/comptests/test.lua`, asserting exact values and `math.type` for:
+
+- `/` with untyped integer locals, `integer` locals, an `integer` and a
+  constant on each side, negative operands, `integer[]` elements and the
+  numeric `for` index;
+- the result stored in a table field, an escaping local and a `number`
+  local, and passed as an argument;
+- `1 / 0`, `-1 / 0`, `0 / 0` and `math.mininteger / -1` with `integer`
+  operands (these must not crash);
+- integers above 2^53, compared with the interpreter's result;
+- controls: exact quotients are floats, `//` stays an integer, and the
+  float and mixed forms are unchanged.
+
+Validation done: the new test fails at `39014cf` and passes with the change,
+interpreted, JIT-compiled, with gcc AOT and under the Debug/ASAN build;
+tests 79 to 85 still pass; every probe form above agrees with the interpreter;
+the full `tests/run_tests.sh` passes on Release.
+
 ### Bug-3 P1 — Typed array reads have no bounds check
 
 Location: `ravicomp/src/codegen.c`, `emit_op_arrayget_ikey` (line 1892).
