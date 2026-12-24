@@ -57,7 +57,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed  |
 | Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed  |
 | Bug-22      | P2 | Generic `for` with a field or chained iterator call asks for one value instead of three | Open   |
-| Bug-23      | P1 | MIR code generator aborts on a float operation with the same variable as both operands | Pending investigation |
+| Bug-23      | P1 | MIR code generator aborts on a float operation with the same variable as both operands | Fixed  |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -1667,11 +1667,10 @@ and `for k, v in pairs(t)` are correct.
 
 ### Bug-23 P1 — MIR code generator aborts on a float operation with the same variable as both operands
 
-Status: pending investigation. MIR is to be updated to its latest release
-first, then this must be retested.
+Status: fixed by updating the vendored MIR to version 1.1.1 (upstream commit
+`ed184d2b`); awaiting review.
 
-Location: not localised; the stack overwrite is detected on return from
-`rewrite_insn` in `mir/mir-gen.c`.
+Location: `mir/mir-gen.c`, `try_spilled_reg_mem`, inlined into `rewrite_insn`.
 
 Found 2026-12-24 on the Linux Release build of `b5a11ee8`, while investigating
 Bug-5, to which it is unrelated. The process is killed while compiling the
@@ -1693,12 +1692,24 @@ return 1
 
 It depends on the optimisation level: `t[1] = z * z` aborts at `-O2` and `-O3`
 and compiles correctly at `-O0` and `-O1`. The backtrace is `__stack_chk_fail`,
-`rewrite_insn`, `generate_func_code`, `MIR_link`, `mir_compile_C_module`. Which
-buffer is overwritten has not been determined.
+`rewrite_insn`, `generate_func_code`, `MIR_link`, `mir_compile_C_module`.
 
-To retest after the MIR update: run the reproducer and the forms above through
-`compiler.load` at `-O0` to `-O3`. If it no longer aborts, add the forms as a
-regression test; otherwise reduce it to a MIR-only test case.
+**Cause.** An instruction such as `z = z * z` can refer to the same spilled
+register in three operands: the output and both inputs. `try_spilled_reg_mem`
+records the index of each one in `op_nums`, which had room for two. The only
+bound was a `gen_assert`, which is compiled out in Release builds, so the third
+index was written past the end of the array.
+
+**Fix.** Upstream commit `63162948`, "Fix out of bounds write in
+try_spilled_reg_mem" (2026-08-18), enlarges the array to three and checks the
+bound at run time. It is included in the MIR update. No Ravi code was changed.
+
+**Validation** (Linux x86-64, Release). The forms above, and the same with `+`
+and `-`, were run at `-O0` to `-O3`. With the previous MIR the stored forms abort
+at `-O2` and `-O3`; with the updated MIR all of them agree with the interpreter,
+and also in the Debug/ASAN build. Applying only `63162948` to the previous MIR
+also stops the aborts, which confirms the cause. Regression test:
+`tests/comptests/inputs/88_same_operand_float_ops.lua`.
 
 ## Limitations not listed in `ravi-compiler.rst`
 
