@@ -1,0 +1,802 @@
+# Embedded C front end (chibicc) issues
+
+Tested 2026-12-24 at commit `e8cc6341`.
+Scope: `ravicomp/src/chibicc/`, and the code in `ravicomp/src/codegen.c` that calls it. This is a
+companion to `COMPILER_ISSUES.md`; it uses its own ids (`CC-n`) so that the numbering of the two
+files does not clash. CC-1 is the same issue as Bug-13 (#286). No implementation files were
+changed. Nothing here is fixed.
+
+## How Ravi uses chibicc
+
+chibicc only parses and checks embedded C. It does not generate code. Ordinary Ravi code never
+reaches it, and neither does the C that Ravi generates for the rest of a function. The text that
+is compiled is always the C text itself, which goes to the MIR C compiler (c2mir), or to an external
+compiler when generating C ahead of time.
+
+| Ravi construct | Entry point in `codegen.c` | What is parsed | What the result is used for |
+|---|---|---|---|
+| `C__decl [[...]]` | `emit_C__decl` (3719) | `Embedded_C_header` + all `C__decl` text | `analyze_C_declarations`: rejects pointers, unions and objects |
+| `C__unsafe(...) [[...]]` | `emit_op_C__unsafe` (3100), `analyze_C_code` (2920) | as above + dummy variables, then the user code wrapped with the variable loads and stores | `walk_node`: rejects function calls, `return` and computed `goto` |
+| `C__new(name, size)` | `emit_op_C__new` (3177) | `Embedded_C_header` + all `C__decl` text | finds the type, and whether it has a flexible array member |
+
+Consequences:
+
+- Sizes, offsets and constant values that chibicc computes are not used in the output. A wrong value
+  matters only if it makes chibicc reject valid code or crash. No case was found where chibicc
+  silently changes the result of valid embedded C.
+- The bugs that matter are therefore: crashes on input that should give an error message; valid C that
+  is rejected; and code that should be rejected but is accepted.
+- A crash happens while compiling the chunk and ends the process, so `pcall` does not help.
+- Ravi depends on the tokenizer, the parser, `C_add_type` and the constant evaluator. There is no
+  preprocessor; upstream steps that live there are missing (see CC-19).
+- All chibicc memory comes from a dlmalloc arena (`create_mspace`). ASAN does not see overflows inside an
+  arena, so a normal Debug/ASAN build misses several of the bugs below.
+
+## Method
+
+- Built Release and Debug/ASAN (`-DLTESTS=OFF`), Linux x86-64, gcc, MIR backend, outside the repository.
+- Every reproducer below was run on the **unmodified Release** build, each in its own process. "Crash"
+  means the process was killed by the signal shown.
+- CC-1 stops every embedded-C test in the unmodified Debug/ASAN build. To look further, a scratch copy was used
+  with `C_equal` corrected, the arena replaced by `malloc`, and UBSAN enabled. Locations come from that build;
+  line numbers are those of the unmodified source.
+- 85 small valid C snippets were compiled by both gcc and Ravi and the results compared.
+- About 100,000 mutated snippets were run through the parser with ASAN and UBSAN. All failures
+  were cases of the bugs below.
+- Two threads were run through the parser under ThreadSanitizer (CC-27).
+- The proposed fixes marked "prototyped" were tried in another scratch copy: the reproducer then gave a normal
+  error message or the correct result under ASAN and UBSAN, and the five embedded-C tests (`54` to `57` and `83`) passed.
+
+To run a reproducer, save it as `x.lua` and use:
+
+```text
+ravi -e "local f = compiler.loadfile('x.lua') print(pcall(f))"
+```
+
+Priorities are as in `COMPILER_ISSUES.md`: P1 = silent wrong result or memory unsafety in ordinary code;
+P2 = crash, hang or wrong result in edge cases, or valid code rejected; P3 = minor divergence or
+diagnostic quality.
+
+## Summary
+
+| Id | Pri | Issue | Prototyped |
+|---|---|---|---|
+| CC-1 (Bug-13 #286) | P2 | Out-of-bounds read in `C_equal` (ASAN) | yes |
+| CC-2 | P2 | A `//` comment at the end of embedded C crashes the compiler | yes, see note |
+| CC-3 | P2 | A missing `}` in `C__unsafe` crashes the compiler | yes |
+| CC-4 | P2 | An invalid number crashes: `longjmp` to a function that has returned | yes |
+| CC-5 | P2 | `return` and function calls are not detected in loops, `switch` and member access | yes |
+| CC-6 | P2 | A call through a function pointer, or a variable length array, crashes | yes |
+| CC-7 | P2 | Initialising a large array overflows the C stack | yes |
+| CC-8 | P2 | Division by zero in a constant expression raises SIGFPE | yes |
+| CC-9 | P2 | A struct that contains itself causes infinite recursion | yes |
+| CC-10 | P2 | An unnamed bit-field crashes member lookup | yes |
+| CC-11 | P2 | `number - pointer` crashes | yes |
+| CC-12 | P2 | A negative array designator reads out of bounds | yes |
+| CC-13 | P2 | Initialising a wider array from a string reads out of bounds | yes |
+| CC-14 | P2 | Initialising a union that has no members crashes | yes |
+| CC-15 | P2 | An address in an integer constant expression crashes | yes |
+| CC-16 | P2 | Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE | yes |
+| CC-17 | P2 | `C__new` crashes without a `C__decl`, or on an empty or incomplete struct | yes |
+| CC-18 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | yes |
+| CC-19 | P2 | Adjacent string literals are rejected | no |
+| CC-20 | P2 | An array size that uses `%` is treated as variable length | yes |
+| CC-21 | P2 | A compound literal cannot be followed by `[ ]`, `.` or `->` | yes |
+| CC-22 | P3 | `static long double` with an initialiser is an internal error | no |
+| CC-23 | P2 | A block comment in `C__decl` makes every later `C__unsafe` fail | no |
+| CC-24 | P3 | A trailing backslash in `C__decl` reads past the end of the buffer | yes |
+| CC-25 | P3 | A long error message is garbled (`va_list` used twice) | yes |
+| CC-26 | P3 | Reporting an error crashes for two constructs | yes |
+| CC-27 | P3 | Static mutable state: data races, and growth with each compile | no |
+| CC-28 | P3 | Nested parentheses take exponential time, or overflow the stack | no |
+| CC-29 | P2 | A cast to a pointer to a variable length array crashes when indexed | yes |
+
+Suggested order: CC-1 (it blocks all other ASAN testing), then CC-2, CC-3 and CC-4, which are ordinary
+typing mistakes, then CC-5, CC-6 and CC-7. CC-8 to CC-16 are small independent checks.
+
+## Findings
+
+### CC-1 P2 — Out-of-bounds read in `C_equal` (Bug-13, #286)
+
+Location: `chibicc_tokenize.c:139`.
+
+```c
+return memcmp(tok->loc, op, tok->len) == 0 && op[tok->len] == '\0';
+```
+
+Reproduce: run any of `tests/comptests/inputs/54_embed_C.lua` to `57_embed_C.lua`, or
+`83_string_constants.lua`, in the Debug/ASAN build. All five abort with a global-buffer-overflow, a read of size 7.
+
+**Cause.** `memcmp` may read all `tok->len` bytes of `op`, but `op` is usually a shorter literal. For the
+first token of the header after `typedef long long`, `int64_t` (7 bytes) is compared with `";"` (2 bytes).
+If the bytes differ early the result is still right, so Release gives correct results.
+The bug is that memory past the literal is read; it occurs on almost every token.
+
+**Proposed fix.** Compare the length first:
+
+```c
+return strlen(op) == (size_t)tok->len && memcmp(tok->loc, op, tok->len) == 0;
+```
+
+`strncmp(tok->loc, op, tok->len) == 0 && op[tok->len] == '\0'` is also correct. With this change alone the five
+tests above pass under ASAN.
+
+### CC-2 P2 — A `//` comment at the end of embedded C crashes the compiler
+
+Location: `codegen.c`, `emit_op_C__unsafe` (3120–3122); `chibicc_tokenize.c:561`, `C_tokenize`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[ i = 9; // done]]
+return i
+-- expected: 9      compiled: crash, SIGSEGV
+```
+
+```lua
+C__decl [[ typedef struct { int a; } Foo; // trailing]]
+return 1
+-- expected: 1      compiled: crash, SIGSEGV
+```
+
+**Cause.** There are two parts.
+
+1. The code generator puts ` }` straight after the user's text, on the same line, so the comment hides the closing
+   brace. The block is then unclosed, and CC-3 turns that into a crash.
+2. The loop that skips a line comment stops only at a newline. In `C__decl` the comment may be the last
+   thing in the buffer, so the loop runs past the terminating NUL (ASAN: heap-buffer-overflow).
+
+**Proposed fix.** Stop at NUL as well as at newline in `C_tokenize`, and emit a newline after the user's text in
+`emit_op_C__unsafe`. Also add a newline after each `C__decl` text. The right place for this is
+`add_C_declaration` in `linearizer.c`: otherwise a trailing comment in one `C__decl` hides
+the start of the next one.
+Note: the prototype added the newline in `codegen.c`, where the declarations are used, because `linearizer.c` was
+being changed elsewhere at the time. That does not cover a second `C__decl`.
+
+### CC-3 P2 — A missing `}` in `C__unsafe` crashes the compiler
+
+Location: `chibicc_parse.c:1762`, `compound_stmt`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ if (i) { i = 4;
+]]
+return i
+-- expected: a syntax error      compiled: crash, SIGSEGV
+```
+
+**Cause.** In embedded mode the loop also ends at end of input. The function then does `*rest = tok->next`, but the
+end-of-input token has no next token, so the enclosing block continues with a NULL token.
+Ending at end of input is only meant for the outermost block, which Ravi passes without its opening brace.
+
+**Proposed fix.** After the loop, if the token is `TK_EOF` and this is not the outermost block
+(`parser->scope->next->next != NULL`), report `expected '}'`.
+
+### CC-4 P2 — An invalid number crashes
+
+Location: `chibicc_tokenize.c:512`, `C_convert_pp_tokens`; called from `codegen.c` at 2957, 2969, 3198 and 3743.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[ i = 1abc; ]]
+return i
+-- expected: "invalid numeric constant"      compiled: crash, SIGSEGV
+```
+
+**Cause.** Errors are reported with `longjmp(parser->env)`. `C_tokenize_buffer` and `C_parse` each call
+`setjmp`, but `C_convert_pp_tokens` is called between them and does not. The jump goes back into
+`C_tokenize_buffer`, which has already returned. That is undefined behaviour.
+
+**Proposed fix.** Make `C_convert_pp_tokens` call `setjmp` itself and return `false` on error, and check
+the result in the four callers, as is done for the other two functions.
+
+### CC-5 P2 — `return` and function calls are not detected in loops, `switch` and member access
+
+Location: `codegen.c:2766`, `walk_node`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[ for (;;) { return 0; } ]]
+return i
+-- expected: "Trying to return from embedded C code is not allowed"
+-- compiled: accepted; pcall(f) then returns no values at all, not even its status
+```
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ switch (i) { case 3: i = 7; return 0; }
+]]
+return i
+-- same as above
+```
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ int abs(int);
+ for (int k = 0; k < 1; k++) { i = abs(-5); }
+]]
+return i
+-- expected: "Calling functions from embedded C code is not allowed"
+-- compiled: "import of undefined item abs", and the process exits (see "Related" below)
+```
+
+Outside a loop the same `return` and call are correctly rejected.
+
+**Cause.** `walk_node` does not visit every child:
+
+- `ND_FOR` (also used for `while`) visits the init, condition and increment, but not the body (`node->then`).
+- `ND_SWITCH` visits only the statement attached to each `case`, so later statements in the case are missed.
+- `ND_MEMBER` does not visit the expression before the `.`, so the call in `f().a` is missed.
+
+**Proposed fix.** Visit `node->then` for `ND_FOR` and `ND_SWITCH`, and `node->lhs` for `ND_MEMBER`.
+`ND_CAS` and `ND_EXCH` also do not visit their operands.
+
+`goto` out of the block, for example `goto Lraise_error`, is also accepted. The check for it is commented out,
+although `ravi-reference.rst` says `goto` is not allowed. The owner should decide which one is intended.
+
+### CC-6 P2 — A call through a function pointer, or a variable length array, crashes
+
+Location: `codegen.c:2883`, `walk_node`, `ND_FUNCALL`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ int (*fp)(int) = 0;
+ if (0) i = fp(1);
+]]
+return i
+-- expected: "Calling functions from embedded C code is not allowed"
+-- compiled: crash, SIGSEGV
+```
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ int a[i];
+ a[0] = 4;
+ i = a[0];
+]]
+return i
+-- expected: "variable size arrays are not supported" (from c2mir)
+-- compiled: crash, SIGSEGV
+```
+
+**Cause.** The check uses `node->func_ty->name->loc`. The name belongs to the declaration that created the
+function type, and is NULL for a function pointer and for the built-in `alloca`, which chibicc calls
+to allocate a variable length array.
+
+**Proposed fix.** Look at the called expression instead of the type: allow the call only if `node->lhs` is an
+`ND_VAR` whose `var->name` is a built-in. This also makes a pointer to a built-in function count as a call.
+
+### CC-7 P2 — Initialising a large array overflows the C stack
+
+Location: `chibicc_parse.c:1332`, `create_lvar_init`; `chibicc_type.c`, `C_add_type`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ char a[200000] = {0};
+ i = a[5];
+]]
+return i
+-- expected: 0      compiled: crash, SIGSEGV
+```
+
+With the default 8 MB stack, 130,000 elements work and 160,000 crash in Release. The Debug/ASAN build
+fails at 100,000. The limit is lower if the stack is smaller, for example in a thread. The same array without an initialiser
+is fine at 1,000,000 elements.
+
+**Cause.** One comma expression is built per element, each nested inside the next, even for elements that have no
+initialiser. `C_add_type`, and later `walk_node`, recurse once per element.
+
+**Proposed fix.** In the array case of `create_lvar_init`, skip elements for which the result is
+`ND_NULL_EXPR`. This fixes `{0}` and other sparse initialisers. An array with more than 100,000 explicit values
+would still overflow. chibicc generates no code here, so nothing depends on the skipped nodes.
+
+### CC-8 P2 — Division by zero in a constant expression raises SIGFPE
+
+Location: `chibicc_parse.c:1837`, `eval2`, cases `ND_DIV` and `ND_MOD`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ int a[1/0];
+ i = 4;
+]]
+return i
+-- expected: a compile error      compiled: crash, SIGFPE
+```
+
+```lua
+C__decl [[ typedef struct { int a[4/0]; } Foo; ]]
+return 1
+-- same as above
+```
+
+`enum { A = 1%0 }`, `case 1/0:` and `(-9223372036854775807LL-1)/-1` crash in the same way.
+
+**Proposed fix.** Before dividing, report `division by zero in constant expression` when the right side is 0.
+Treat a right side of -1 separately for signed operands (negate as unsigned; the remainder is 0).
+With this fix the `/-1` case reaches c2mir, which has the same fault (see "Related" below).
+
+### CC-9 P2 — A struct that contains itself causes infinite recursion
+
+Location: `chibicc_parse.c:2557`, `struct_members`.
+
+```lua
+C__decl [[ struct A { int x; struct A a; }; ]]
+return 1
+-- expected: a compile error      compiled: crash, SIGSEGV (stack overflow)
+```
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ struct A { int x; struct A; } a;
+ i = a.y;
+]]
+return i
+-- same as above
+```
+
+A likely way to hit this is forgetting the `*` in a list node.
+
+**Cause.** A member of incomplete type is accepted. When the outer struct is finished, `struct_union_decl` copies the
+result over the incomplete type (`*ty2 = *ty`), so the type now contains itself. `analyze_C_types`,
+`get_struct_member` and `new_initializer` then recurse without end.
+
+**Proposed fix.** In `struct_members`, report `member has incomplete type` for a struct or union member whose size is
+negative, in both the named and the anonymous case. Flexible array members are arrays and are not affected.
+
+### CC-10 P2 — An unnamed bit-field crashes member lookup
+
+Location: `chibicc_parse.c:2750`, `get_struct_member`; `chibicc_parse.c:998`, `struct_designator`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ struct { int a; int :3; int b; } s;
+ s.b = 5;
+ i = s.b;
+]]
+return i
+-- expected: 5      compiled: crash, SIGSEGV
+```
+
+This is valid C, and usual when describing a hardware register or a packed format.
+
+**Cause.** `mem->name` is NULL for an unnamed bit-field, and both functions read `mem->name->len`.
+Members before the unnamed one can be found; any later one crashes.
+
+**Proposed fix.** Skip members that have no name in both functions.
+
+### CC-11 P2 — `number - pointer` crashes
+
+Location: `chibicc_parse.c:2401`, `new_sub`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ char *p = 0;
+ i = i - p;
+]]
+return i
+-- expected: "invalid operands"      compiled: crash, SIGSEGV
+```
+
+**Cause.** `lhs->ty->base->kind` is read before checking that the left operand is a pointer. `new_add` has the check.
+
+**Proposed fix.** Report `invalid operands` if `lhs->ty->base` is NULL, before the variable length array case.
+
+### CC-12 P2 — A negative array designator reads out of bounds
+
+Location: `chibicc_parse.c:979`, `array_designator`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ int a[3] = {[-1] = 5};
+ i = a[0];
+]]
+return i
+-- expected: a compile error      compiled: crash, SIGSEGV
+```
+
+**Cause.** Only the upper bound is checked, so `init->children[-1]` is read and then written through.
+
+**Proposed fix.** Also reject `*begin < 0`. The end of a range is already checked against the start.
+
+### CC-13 P2 — Initialising a wider array from a string reads out of bounds
+
+Location: `chibicc_parse.c:922`, `string_initializer`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ int a[] = "abcdefghijklmnopqrstuvwxyz";
+ i = a[0];
+]]
+return i
+-- expected: a compile error
+-- compiled: Release reports an error from c2mir. ASAN with a malloc allocator: heap-buffer-overflow
+```
+
+**Cause.** The string data is read using the element size of the array, not of the string. Here it reads
+27 `int` values from a 27-byte buffer. The overflow stays inside the arena, so the normal ASAN build does not report it.
+
+**Proposed fix.** Report `invalid initializer` if the two element sizes differ.
+
+### CC-14 P2 — Initialising a union that has no members crashes
+
+Location: `chibicc_parse.c:1205`, `union_initializer`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ union V v = {1};
+ i = 1;
+]]
+return i
+-- expected: a compile error, as union V is not declared      compiled: crash, SIGSEGV
+```
+
+`union { } u = {1};` does the same.
+
+**Cause.** `init->children[0]` is used without checking that there is a first member.
+
+**Proposed fix.** Report `invalid initializer` if `init->ty->members` is NULL.
+
+### CC-15 P2 — An address in an integer constant expression crashes
+
+Location: `chibicc_parse.c:1909`, `eval2`, case `ND_LABEL_VAL`; `chibicc_parse.c:1935`, `eval_rval`, case `ND_VAR`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ enum { A = (long)&raviX__error_code };
+ i = 1;
+]]
+return i
+-- expected: "not a compile-time constant"      compiled: crash, SIGSEGV
+```
+
+`enum { A = (long)&&x }; x: i = 1;` does the same.
+
+**Cause.** `label` is NULL when an integer constant is required. `ND_VAR` and `ND_MEMBER` in `eval2` check for
+this, but these two cases write through it.
+
+**Proposed fix.** Add the same check to both.
+
+### CC-16 P2 — Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE
+
+Location: `chibicc_parse.c:2707`, `struct_decl`; `chibicc_parse.c:2611`, `attribute_list`; `chibicc.h:543`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ struct E {};
+ struct { struct E e:1; } s;
+ i = 1;
+]]
+return i
+-- expected: a compile error      compiled: crash, SIGFPE
+```
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ struct __attribute__((packed, aligned(0))) { char c; } s;
+ i = 1;
+]]
+return i
+-- same as above
+```
+
+**Cause.** The first divides by the size of the bit-field's type, which is 0. The second divides by the alignment.
+
+**Proposed fix.** In `struct_members`, reject a bit-field whose type is not an integer. In `attribute_list`, reject an
+alignment that is not a positive power of 2.
+
+### CC-17 P2 — `C__new` crashes without a `C__decl`, or on an empty or incomplete struct
+
+Location: `codegen.c:3184`, `emit_op_C__new`; `codegen.c:3163`, `get_flexible_member`.
+
+```lua
+local u = C__new("Foo", 1)
+return type(u)
+-- expected: "Unknown type 'Foo'"      compiled: crash, SIGSEGV
+```
+
+```lua
+C__decl [[ typedef struct Bar Foo; ]]
+local u = C__new("Foo", 1)
+return type(u)
+-- expected: a compile error      compiled: crash, SIGSEGV
+```
+
+`typedef struct { } Foo;` does the same as the second.
+
+**Cause.** `C_declarations.buf` is NULL if the chunk has no `C__decl`, and is passed to `raviX_buffer_add_string`.
+`get_flexible_member` uses the last member without checking that there is one.
+
+**Proposed fix.** Check both for NULL. The other two places that use `C_declarations.buf` already do.
+
+Related: `emit_op_C__new` finds struct tags as well as typedefs, but then emits `sizeof(Foo)`. For
+`struct Foo { int a; };`, `C__new("Foo", 1)` therefore fails in c2mir with `undeclared identifier Foo`. Either
+emit `struct Foo` for a tag, or report that a typedef is needed.
+
+### CC-18 P2 — `C__decl` restrictions are not applied to arrays, or to short names
+
+Location: `codegen.c:2669`, `analyze_C_types`; `codegen.c:2699`, `is_builtin`.
+
+```lua
+C__decl [[ typedef struct { int *p[2]; } Foo; ]]
+return 1
+-- expected: "Declaring pointer type is not allowed"      compiled: accepted
+```
+
+```lua
+C__decl [[ typedef struct { int *p; } T; ]]
+return 1
+-- expected: as above      compiled: accepted (but rejected if the type is named Foo)
+```
+
+```lua
+C__decl [[ int t; ]]
+return 1
+-- expected: "Declaring objects is not allowed"      compiled: accepted (but rejected for int zed)
+```
+
+**Cause.** `analyze_C_types` does not look at the element type of an array, so arrays of pointers and
+unions pass. `is_builtin` compares only `keylen` characters, so any name that is the start of a built-in name counts as
+built-in and is not checked: `T` (`TValue`), `t` (`ttisstring`), `i` (`int64_t`), `s`, `R` and so on. `walk_node` uses the same
+function to allow calls.
+
+**Proposed fix.** Handle `TY_ARRAY` by checking `ty->base`. In `is_builtin` also require `builtins[i][keylen] == '\0'`.
+This will reject existing code that relied on the gap.
+
+### CC-19 P2 — Adjacent string literals are rejected
+
+Location: `chibicc_parse.c:2997`, `primary`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ const char *s = "ab" "cd";
+ i = s[2];
+]]
+return i
+-- expected: 99      compiled: error "expected ','"
+```
+
+**Cause.** Upstream joins adjacent literals in `preprocess.c`, which Ravi does not include.
+
+**Proposed fix.** Join them at the end of `C_convert_pp_tokens`, as upstream's `join_adjacent_string_literals` does.
+Not prototyped.
+
+### CC-20 P2 — An array size that uses `%` is treated as variable length
+
+Location: `chibicc_parse.c:1954`, `is_const_expr`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ int a[7 % 4] = {1,2,3};
+ i = a[2];
+]]
+return i
+-- expected: 3      compiled: error "variable-sized object may not be initialized"
+```
+
+**Cause.** `ND_MOD` is missing from the list of binary operators.
+
+**Proposed fix.** Add it.
+
+### CC-21 P2 — A compound literal cannot be followed by `[ ]`, `.` or `->`
+
+Location: `chibicc_parse.c:2820`, `postfix`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ i = (int[]){4,5,6}[1];
+]]
+return i
+-- expected: 5      compiled: error "expected ';'"
+```
+
+**Cause.** The compound literal case returns at once and does not reach the loop that handles postfix operators.
+
+**Proposed fix.** Assign the result to `node` and continue into the loop.
+
+### CC-22 P3 — `static long double` with an initialiser is an internal error
+
+Location: `chibicc_parse.c:1405`, `write_buf`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ static long double x = 1.0L;
+ i = (int)x;
+]]
+return i
+-- expected: 1      compiled: "internal error at .../chibicc_parse.c:1415"
+```
+
+**Cause.** `write_gvar_data` handles `float` and `double` but not `long double`, which reaches `write_buf` with size 16.
+
+**Proposed fix.** Add a `TY_LDOUBLE` case. The data is not used by Ravi, so it is enough to evaluate the expression.
+Not prototyped.
+
+### CC-23 P2 — A block comment in `C__decl` makes every later `C__unsafe` fail
+
+Location: `chibicc_tokenize.c:570`; `codegen.c:2949`, `analyze_C_code`.
+
+```lua
+C__decl [[ typedef struct { int a; } Foo; /* c */ ]]
+local i: integer = 3
+C__unsafe(i) [[ i = 4; ]]
+return i
+-- expected: 4
+-- compiled: error "block comment not allowed in this mode", pointing at the C__decl text
+```
+
+The `C__decl` alone, or with only `C__new`, is accepted.
+
+**Cause.** Block comments are rejected only when `parser.embedded_mode` is set. `analyze_C_code` sets it before parsing the
+declarations again.
+
+**Proposed fix.** The owner should decide whether block comments are allowed. The error is raised deliberately, but
+no reason is given and none was found: the text is not placed inside another comment. If they are not
+allowed, `emit_C__decl` should reject them too. Not prototyped.
+
+### CC-24 P3 — A trailing backslash in `C__decl` reads past the end of the buffer
+
+Location: `chibicc_tokenize.c:812`, `convert_universal_chars`; also `string_literal_end` (291) and `read_char_literal` (378).
+
+```lua
+C__decl "typedef int Foo; \\"
+return 1
+-- expected: an error about the backslash
+-- compiled: error "variable name omitted". ASAN with a malloc allocator: heap-buffer-overflow
+```
+
+**Cause.** After a backslash the next character is copied without checking for NUL, so copying continues past the end of the string
+until another NUL is found. The other two functions skip the character after a backslash in the same way.
+`C__unsafe` is not affected, because Ravi adds text after the user's code.
+
+**Proposed fix.** Check that the character after the backslash is not NUL in all three places.
+
+### CC-25 P3 — A long error message is garbled
+
+Location: `chibicc_tokenize.c:53`, `error_vsprintf`.
+
+```lua
+local n = "f" .. string.rep("x", 200)
+return pcall(compiler.load, "C__decl [[ int " .. n .. "(void){return 1;} int " .. n .. "(void){return 1;} ]]")
+-- expected message: "redefinition of fxxx..."      actual: "redefinition of (null)"
+```
+
+(Run this one with `load`, or directly with `ravi`.)
+
+**Cause.** If the text does not fit in 128 bytes, `vsnprintf` is called again with the same `va_list`, which the first
+call has already used up. This is undefined behaviour and could also crash. `error_sprintf` restarts its list correctly.
+
+**Proposed fix.** Use `va_copy` for each attempt.
+
+### CC-26 P3 — Reporting an error crashes for two constructs
+
+Location: `chibicc_parse.c:3165`, `create_param_lvars`, caused by `func_params` (584); `chibicc_type.c:331`, `ND_EXCH`.
+
+```lua
+C__decl [[ int f(int []) { return 0; } ]]
+return 1
+-- expected: "parameter name omitted"      compiled: crash, SIGSEGV
+```
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[ __builtin_atomic_exchange(1, 2); ]]
+return i
+-- expected: "pointer expected"      compiled: crash, SIGSEGV
+```
+
+**Cause.** `func_params` replaces an array or function parameter by a pointer type and copies `name` but not
+`name_pos`. `ND_EXCH` reports the error at `node->cas_addr`, which only `ND_CAS` sets.
+
+**Proposed fix.** Copy `name_pos` as well, and use `node->lhs->tok`.
+
+### CC-27 P3 — Static mutable state: data races, and growth with each compile
+
+Location: `chibicc_tokenize.c:871` (`file_no`); `chibicc_parse.c:326` (`id`); `chibicc_parse.c:702`, `declarator`, writing to
+the shared types in `chibicc_type.c`.
+
+There is no Lua reproducer. Two threads that parse at the same time, each with its own `C_Parser`, give ThreadSanitizer reports
+for all three. This matters only to programs that compile in several Lua states on different threads.
+
+**Cause.**
+
+- `file_no` is an index into `parser->input_files`, but it is shared by all parsers and never reset. Each parse therefore
+  allocates `8 * (file_no + 2)` bytes, where `file_no` counts every buffer tokenized so far by the process. If
+  another thread changes it between the `realloc` and the writes, the writes go outside the allocation.
+- `declarator` stores `ty->name` and `ty->name_pos` in `C_ty_int` and the other global types. Two threads overwrite each other's
+  names. After the arena is freed the pointers are left dangling; no code was found that reads them before
+  they are set again.
+- `id` only makes names for labels that Ravi does not use.
+
+**Proposed fix.** Remove `input_files`, which nothing reads, together with `file_no`; `parser->file_no` exists if a number is needed.
+Move `id` into `C_Parser`. Copy the type in `declarator` before setting the name. Copying affects `is_function`,
+which passes a dummy type, so it needs care. Not prototyped.
+
+### CC-28 P3 — Nested parentheses take exponential time, or overflow the stack
+
+Location: `chibicc_parse.c:681`, `declarator`; `chibicc_parse.c:708`, `abstract_declarator`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ int ((((((((((((((((((((((((((((x))))))))))))))))))))))))))));
+ i = 1;
+]]
+return i
+-- 28 levels. expected: 1      compiled: did not finish in 10 seconds
+```
+
+**Cause.** For each `(` the inner declarator is parsed twice, first to find the matching `)` and then with the
+right type, so the time doubles with each level. Separately, a very long or deeply nested expression (20,000 parentheses, or a sum of
+100,000 terms) crashes in Release with a stack overflow; that crash was not localised to chibicc rather than c2mir.
+
+**Proposed fix.** Limit the nesting depth of declarators, for example to 12, and report an error. Real code rarely needs
+more than 3. Not prototyped. Low priority: such code is not written by accident.
+
+### CC-29 P2 — A cast to a pointer to a variable length array crashes when indexed
+
+Location: `chibicc_parse.c:2360`, `new_add`; `new_sub` (2392) has the same code.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ char *p = (char *)&i;
+ i = ((char (*)[i])p)[0][0];
+]]
+return i
+-- expected: a compile error      compiled: crash, SIGSEGV
+```
+
+This is a common way to index a matrix held in a flat buffer.
+
+**Cause.** The size variable of a variable length array type (`vla_size`) is created only for declarations and `sizeof`, not
+for casts. `new_add` uses it without checking.
+
+**Proposed fix.** Report `variable-length array type is not supported here` if `vla_size` is NULL. c2mir does not
+support variable length arrays in any case.
+
+## Related problems outside chibicc
+
+These were found by the same tests, but the cause is elsewhere. They need their own entries if they are to be fixed.
+
+- **Copying a struct ends the process.** `y = x` for two structs is valid C and chibicc accepts it, but
+  c2mir compiles it to a call to `memcpy`, which `import_resolver` in `src/ravi_mirjit.c` does not provide. MIR's default error function
+  then prints `import of undefined item memcpy` and calls `exit(1)`, so `pcall` does not help. `char s[] = "hello"` is affected
+  as well. P2, and probably more often met than most of the above. Two changes are suggested: add `memcpy` (and `memset`, `memmove`)
+  to the table, and install an error function with `MIR_set_error_func` that does not exit.
+- **c2mir also divides without checking for overflow.** `i = (-9223372036854775807LL-1) / -1;` raises SIGFPE in `c2mir.c`. This should
+  be reported upstream. `i = 1/0;` is handled correctly.
+- **`raviX_buffer_addc` has an off-by-one assertion** (`ravicomp/src/membuf.h:50`). It checks `pos < capacity` after the increment, so it fails when a
+  token exactly fills the lexer's buffer. The write itself is in bounds. In Debug builds a string constant of 5,000 characters, which
+  includes a long `C__unsafe` block, aborts; so does `21_matrixmul.lua` in the test suite. The check should come before the increment.
+
+## Limitations
+
+- `_Static_assert` is not supported; it is reported as an undeclared function.
+- There is no preprocessor. This is documented.
+- If a line has invalid UTF-8 before the position of another error, the message says `invalid UTF-8 sequence` instead of the real error, because
+  the bytes are decoded to work out the column.
+- c2mir itself rejects compound literals of scalar type, such as `&(int){7}`, and character constants with several characters.
+
+## Not covered
+
+Embedded C in ahead-of-time output; macOS and Windows, where `long` is 32 bits but chibicc assumes 64 and parses numbers with
+`strtoul`; 32-bit builds; failure to allocate memory, which chibicc does not check for.
