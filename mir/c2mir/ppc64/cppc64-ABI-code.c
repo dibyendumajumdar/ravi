@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2018-2024 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
    ppc64 call ABI target specific code.
 */
 
@@ -251,14 +251,16 @@ static void target_add_arg_proto (c2m_ctx_t c2m_ctx, const char *name, struct ty
 }
 
 static void target_add_call_arg_op (c2m_ctx_t c2m_ctx, struct type *arg_type,
-                                    target_arg_info_t *arg_info MIR_UNUSED, op_t arg) {
+                                    target_arg_info_t *arg_info MIR_UNUSED, op_t arg,
+                                    int vararg_p) {
   gen_ctx_t gen_ctx = c2m_ctx->gen_ctx;
   MIR_context_t ctx = c2m_ctx->ctx;
   MIR_type_t type;
   op_t temp;
   int n;
 
-  if (((type = fp_homogeneous_type (c2m_ctx, arg_type, &n)) == MIR_T_F || type == MIR_T_D)
+  if (!vararg_p
+      && ((type = fp_homogeneous_type (c2m_ctx, arg_type, &n)) == MIR_T_F || type == MIR_T_D)
       && n <= 8) {
     assert (arg.mir_op.mode == MIR_OP_MEM);
     arg = mem_to_address (c2m_ctx, arg, TRUE);

@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2018-2024 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
    A common include file for mir-ppc64.c and mir-gen-ppc64.c
 */
 
@@ -44,10 +44,12 @@ static const MIR_reg_t FP_HARD_REG = R31_HARD_REG;
 
 /* Hard regs not used in machinized code, preferably call used ones. */
 static const MIR_reg_t TEMP_INT_HARD_REG1 = R11_HARD_REG, TEMP_INT_HARD_REG2 = R12_HARD_REG;
-static const MIR_reg_t TEMP_FLOAT_HARD_REG1 = F11_HARD_REG, TEMP_FLOAT_HARD_REG2 = F12_HARD_REG;
-static const MIR_reg_t TEMP_DOUBLE_HARD_REG1 = F11_HARD_REG, TEMP_DOUBLE_HARD_REG2 = F12_HARD_REG;
-static const MIR_reg_t TEMP_LDOUBLE_HARD_REG1 = F11_HARD_REG;  //???
-static const MIR_reg_t TEMP_LDOUBLE_HARD_REG2 = F12_HARD_REG;
+/* F1-F13 are call argument registers; use non-argument F15/F16
+   (callee-saved, saved by the prologue when used). */
+static const MIR_reg_t TEMP_FLOAT_HARD_REG1 = F15_HARD_REG, TEMP_FLOAT_HARD_REG2 = F16_HARD_REG;
+static const MIR_reg_t TEMP_DOUBLE_HARD_REG1 = F15_HARD_REG, TEMP_DOUBLE_HARD_REG2 = F16_HARD_REG;
+static const MIR_reg_t TEMP_LDOUBLE_HARD_REG1 = F15_HARD_REG;  //???
+static const MIR_reg_t TEMP_LDOUBLE_HARD_REG2 = F16_HARD_REG;
 
 static inline int target_hard_reg_type_ok_p (MIR_reg_t hard_reg, MIR_type_t type) {
   assert (hard_reg <= MAX_HARD_REG);

@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2018-2024 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
    s390x call ABI target specific code.
 */
 
@@ -37,9 +37,27 @@ static int reg_aggregate_p (c2m_ctx_t c2m_ctx, struct type *arg_type) {
   return size == 1 || size == 2 || size == 4 || size == 8;
 }
 
-static MIR_type_t target_get_blk_type (c2m_ctx_t c2m_ctx MIR_UNUSED,
-                                       struct type *arg_type MIR_UNUSED) {
-  return MIR_T_BLK; /* one BLK is enough */
+/* Transfer a small aggregate between memory and its right-aligned value in an I64 reg. Used instead
+   of gen_multiple_load_store so the bytes keep their big-endian order in the register too.  */
+static void gen_reg_aggregate (c2m_ctx_t c2m_ctx, struct type *type, MIR_op_t var_op,
+                               MIR_op_t mem_op, int load_p) {
+  gen_ctx_t gen_ctx = c2m_ctx->gen_ctx;
+  MIR_context_t ctx = c2m_ctx->ctx;
+  size_t size = type_size (c2m_ctx, type);
+  MIR_type_t mtype = size == 1   ? MIR_T_U8
+                     : size == 2 ? MIR_T_U16
+                     : size == 4 ? MIR_T_U32
+                                 : MIR_T_I64;
+  MIR_op_t agg_op = MIR_new_mem_op (ctx, mtype, mem_op.u.mem.disp, mem_op.u.mem.base,
+                                    mem_op.u.mem.index, mem_op.u.mem.scale);
+
+  MIR_append_insn (ctx, curr_func,
+                   MIR_new_insn (ctx, MIR_MOV, load_p ? var_op : agg_op, load_p ? agg_op : var_op));
+}
+
+static MIR_type_t target_get_blk_type (c2m_ctx_t c2m_ctx, struct type *arg_type) {
+  /* BLK+1 tells va_block_arg_builtin the aggregate is passed by value.  */
+  return MIR_T_BLK + (reg_aggregate_p (c2m_ctx, arg_type) ? 1 : 0);
 }
 
 static void target_add_arg_proto (c2m_ctx_t c2m_ctx, const char *name, struct type *arg_type,
@@ -61,7 +79,8 @@ static void target_add_arg_proto (c2m_ctx_t c2m_ctx, const char *name, struct ty
 }
 
 static void target_add_call_arg_op (c2m_ctx_t c2m_ctx, struct type *arg_type,
-                                    target_arg_info_t *arg_info MIR_UNUSED, op_t arg) {
+                                    target_arg_info_t *arg_info MIR_UNUSED, op_t arg,
+                                    int vararg_p MIR_UNUSED) {
   gen_ctx_t gen_ctx = c2m_ctx->gen_ctx;
   op_t temp;
 
@@ -70,7 +89,7 @@ static void target_add_call_arg_op (c2m_ctx_t c2m_ctx, struct type *arg_type,
   } else if (reg_aggregate_p (c2m_ctx, arg_type)) {
     assert (arg.mir_op.mode == MIR_OP_MEM);
     temp = get_new_temp (c2m_ctx, MIR_T_I64);
-    gen_multiple_load_store (c2m_ctx, arg_type, &temp.mir_op, arg.mir_op, TRUE);
+    gen_reg_aggregate (c2m_ctx, arg_type, temp.mir_op, arg.mir_op, TRUE);
     VARR_PUSH (MIR_op_t, call_ops, temp.mir_op);
   } else {
     assert (arg.mir_op.mode == MIR_OP_MEM);
@@ -94,9 +113,9 @@ static int target_gen_gather_arg (c2m_ctx_t c2m_ctx, const char *name, struct ty
   assert (!param_decl->reg_p);
   reg_var = get_reg_var (c2m_ctx, MIR_T_I64, name, NULL);
   param_op = MIR_new_reg_op (ctx, reg_var.reg);
-  gen_multiple_load_store (c2m_ctx, arg_type, &param_op,
-                           MIR_new_mem_op (ctx, MIR_T_UNDEF, param_decl->offset,
-                                           MIR_reg (ctx, FP_NAME, curr_func->u.func), 0, 1),
-                           FALSE);
+  gen_reg_aggregate (c2m_ctx, arg_type, param_op,
+                     MIR_new_mem_op (ctx, MIR_T_UNDEF, param_decl->offset,
+                                     MIR_reg (ctx, FP_NAME, curr_func->u.func), 0, 1),
+                     FALSE);
   return TRUE;
 }

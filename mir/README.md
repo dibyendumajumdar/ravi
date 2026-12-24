@@ -4,4 +4,4 @@ project. Following changes have been made:
 * A CMake build script added to create a library
 * Unused files / tests have been removed to avoid clutter
 
-Last update: 7th Jan 2021
+Last update: 24th Dec 2026, from upstream commit `ed184d2b` (version 1.1.1)

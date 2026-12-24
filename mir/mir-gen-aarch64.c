@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2020-2024 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2020-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 */
 
 static void fancy_abort (int code) {
@@ -237,7 +237,7 @@ static void machinize_call (gen_ctx_t gen_ctx, MIR_insn_t call_insn) {
   MIR_func_t func = curr_func_item->u.func;
   MIR_proto_t proto = call_insn->ops[0].u.ref->u.proto;
   size_t nargs, nops = MIR_insn_nops (ctx, call_insn), start = proto->nres + 2;
-  size_t int_arg_num = 0, fp_arg_num = 0, mem_size = 0, blk_offset = 0, qwords;
+  size_t int_arg_num = 0, fp_arg_num = 0, mem_size = 0, blk_offset = 0, qwords, hfa_n;
   MIR_type_t type, mem_type;
   MIR_op_mode_t mode;
   MIR_var_t *arg_vars = NULL;
@@ -249,7 +249,7 @@ static void machinize_call (gen_ctx_t gen_ctx, MIR_insn_t call_insn) {
   MIR_insn_t curr_prev_call_insn = prev_call_insn;
   uint32_t n_iregs, n_vregs;
 
-  if (call_insn->code == MIR_INLINE) call_insn->code = MIR_CALL;
+  if (call_insn->code == MIR_INLAY || call_insn->code == MIR_INLINE) call_insn->code = MIR_CALL;
   if (proto->args == NULL) {
     nargs = 0;
   } else {
@@ -286,7 +286,16 @@ static void machinize_call (gen_ctx_t gen_ctx, MIR_insn_t call_insn) {
 #if defined(__APPLE__)                              /* all varargs are passed on stack */
     if (i - start == nargs) int_arg_num = fp_arg_num = 8;
 #endif
-    if (MIR_blk_type_p (type) && (qwords = (call_insn->ops[i].u.var_mem.disp + 7) / 8) <= 2) {
+    if ((hfa_n = target_hfa_members (type, call_insn->ops[i].u.var_mem.disp)) != 0) {
+      if (fp_arg_num + hfa_n <= 8) {
+        fp_arg_num += hfa_n;
+      } else { /* on the stack in memory layout: */
+        fp_arg_num = 8;
+        if (target_hfa_el_size (type) == 16) blk_offset = (blk_offset + 15) / 16 * 16;
+        blk_offset += target_hfa_stack_size (type, call_insn->ops[i].u.var_mem.disp);
+      }
+    } else if (MIR_blk_type_p (type)
+               && (qwords = (call_insn->ops[i].u.var_mem.disp + 7) / 8) <= 2) {
       if (int_arg_num + qwords > 8) blk_offset += qwords * 8;
       int_arg_num += qwords;
     } else if (get_arg_reg (type, &int_arg_num, &fp_arg_num, &new_insn_code) == MIR_NON_VAR) {
@@ -329,6 +338,36 @@ static void machinize_call (gen_ctx_t gen_ctx, MIR_insn_t call_insn) {
                _MIR_new_var_op (ctx, arg_op.u.var_mem.base));
       call_insn->ops[i] = arg_reg_op;
       continue;
+    } else if ((hfa_n = target_hfa_members (type, arg_op.u.var_mem.disp)) != 0) {
+      MIR_type_t el_type = target_hfa_el_type (type);
+      size_t el_size = target_hfa_el_size (type);
+
+      if (fp_arg_num + hfa_n <= 8) { /* members in consecutive FP arg regs: */
+        new_insn_code = el_type == MIR_T_F ? MIR_FMOV : el_type == MIR_T_D ? MIR_DMOV : MIR_LDMOV;
+        for (size_t n = 0; n < hfa_n; n++) {
+          arg_reg = V0_HARD_REG + fp_arg_num++;
+          new_insn = MIR_new_insn (ctx, new_insn_code, _MIR_new_var_op (ctx, arg_reg),
+                                   _MIR_new_var_mem_op (ctx, el_type, n * el_size,
+                                                        arg_op.u.var_mem.base, MIR_NON_VAR, 1));
+          gen_add_insn_before (gen_ctx, call_insn, new_insn);
+          setup_call_hard_reg_args (gen_ctx, call_insn, arg_reg);
+        }
+        call_insn->ops[i].u.var_mem.base = MIR_NON_VAR; /* not used anymore */
+      } else { /* give up the FP arg regs and copy it to the stack in memory layout: */
+        size_t stack_size = target_hfa_stack_size (type, arg_op.u.var_mem.disp);
+
+        fp_arg_num = 8;
+        if (el_size == 16) mem_size = (mem_size + 15) / 16 * 16;
+        gen_blk_mov (gen_ctx, call_insn, mem_size, SP_HARD_REG, 0, arg_op.u.var_mem.base,
+                     stack_size / 8, int_arg_num);
+        call_insn->ops[i]
+          = _MIR_new_var_mem_op (ctx, MIR_T_UNDEF,
+                                 mem_size, /* we don't care about valid mem disp here */
+                                 SP_HARD_REG, MIR_NON_VAR, 1);
+        mem_size += stack_size;
+        blk_offset += stack_size;
+      }
+      continue;
     } else if (MIR_blk_type_p (type)) {
       qwords = (arg_op.u.var_mem.disp + 7) / 8;
       if (qwords <= 2) {
@@ -362,15 +401,22 @@ static void machinize_call (gen_ctx_t gen_ctx, MIR_insn_t call_insn) {
         }
         continue;
       }
-      gen_blk_mov (gen_ctx, call_insn, blk_offset, SP_HARD_REG, 0, arg_op.u.var_mem.base, qwords,
-                   int_arg_num);
+      /* Pass by reference.  The copy and the address computation must stay
+         BEFORE all the argument hard reg loads: for qwords > 16 the copy is
+         a call to mir.blk_mov, which would clobber argument values already
+         loaded into caller-saved regs (v0-v7, x0-x7) if emitted next to the
+         call insn, so no save_regs band-aid can make that placement work.
+         Advance curr_prev_call_insn to the ADD itself so several block args
+         keep this prologue region contiguous.  */
+      MIR_reg_t blk_base_reg = arg_op.u.var_mem.base;
       arg_op = _MIR_new_var_op (ctx, gen_new_temp_reg (gen_ctx, MIR_T_I64, func));
       gen_assert (curr_prev_call_insn
                   != NULL); /* call_insn should not be 1st after simplification */
       new_insn = MIR_new_insn (gen_ctx->ctx, MIR_ADD, arg_op, _MIR_new_var_op (ctx, SP_HARD_REG),
                                MIR_new_int_op (ctx, blk_offset));
       gen_add_insn_after (gen_ctx, curr_prev_call_insn, new_insn);
-      curr_prev_call_insn = DLIST_NEXT (MIR_insn_t, new_insn);
+      gen_blk_mov (gen_ctx, new_insn, blk_offset, SP_HARD_REG, 0, blk_base_reg, qwords, 0);
+      curr_prev_call_insn = new_insn;
       blk_offset += qwords * 8;
     }
     if ((arg_reg = get_arg_reg (type, &int_arg_num, &fp_arg_num, &new_insn_code)) != MIR_NON_VAR) {
@@ -708,6 +754,8 @@ struct target_ctx {
   VARR (label_ref_t) * label_refs;
   VARR (uint64_t) * abs_address_locs;
   VARR (MIR_code_reloc_t) * relocs;
+  bitmap_t far_label_refs;           /* short branches to relax, see target_translate */
+  VARR (uint64_t) * far_need_counts; /* work array of mark_far_label_refs */
 };
 
 #define alloca_p gen_ctx->target_ctx->alloca_p
@@ -723,6 +771,8 @@ struct target_ctx {
 #define label_refs gen_ctx->target_ctx->label_refs
 #define abs_address_locs gen_ctx->target_ctx->abs_address_locs
 #define relocs gen_ctx->target_ctx->relocs
+#define far_label_refs gen_ctx->target_ctx->far_label_refs
+#define far_need_counts gen_ctx->target_ctx->far_need_counts
 
 static MIR_disp_t target_get_stack_slot_offset (gen_ctx_t gen_ctx, MIR_type_t type MIR_UNUSED,
                                                 MIR_reg_t slot) {
@@ -761,7 +811,7 @@ static void target_machinize (gen_ctx_t gen_ctx) {
   MIR_var_t var;
   MIR_reg_t ret_reg, arg_reg;
   MIR_op_t ret_reg_op, arg_reg_op, mem_op, temp_op;
-  size_t i, int_arg_num, fp_arg_num, mem_size, qwords;
+  size_t i, int_arg_num, fp_arg_num, mem_size, qwords, hfa_n;
 
   assert (curr_func_item->item_type == MIR_func_item);
   func = curr_func_item->u.func;
@@ -776,6 +826,38 @@ static void target_machinize (gen_ctx_t gen_ctx) {
     if (type == MIR_T_RBLK && i == 0) { /* hidden arg */
       arg_reg_op = _MIR_new_var_op (ctx, R8_HARD_REG);
       gen_mov (gen_ctx, anchor, MIR_MOV, _MIR_new_var_op (ctx, i + MAX_HARD_REG + 1), arg_reg_op);
+      continue;
+    } else if ((hfa_n = target_hfa_members (type, var.size)) != 0) {
+      MIR_type_t el_type = target_hfa_el_type (type);
+      size_t el_size = target_hfa_el_size (type);
+
+      if (fp_arg_num + hfa_n <= 8) { /* store the FP arg regs into a block in the frame: */
+        small_aggregate_save_area = (small_aggregate_save_area + var.size + 15) / 16 * 16;
+        new_insn = MIR_new_insn (ctx, MIR_SUB, _MIR_new_var_op (ctx, i + MAX_HARD_REG + 1),
+                                 _MIR_new_var_op (ctx, FP_HARD_REG),
+                                 MIR_new_int_op (ctx, small_aggregate_save_area));
+        gen_add_insn_before (gen_ctx, anchor, new_insn);
+        new_insn_code = el_type == MIR_T_F ? MIR_FMOV : el_type == MIR_T_D ? MIR_DMOV : MIR_LDMOV;
+        for (size_t n = 0; n < hfa_n; n++)
+          gen_mov (gen_ctx, anchor, new_insn_code,
+                   _MIR_new_var_mem_op (ctx, el_type, n * el_size, i + MAX_HARD_REG + 1,
+                                        MIR_NON_VAR, 1),
+                   _MIR_new_var_op (ctx, V0_HARD_REG + fp_arg_num++));
+      } else { /* on the stack in memory layout: */
+        fp_arg_num = 8;
+        if (!block_arg_func_p) {
+          block_arg_func_p = TRUE;
+          gen_mov (gen_ctx, anchor, MIR_MOV, _MIR_new_var_op (ctx, R8_HARD_REG),
+                   _MIR_new_var_mem_op (ctx, MIR_T_I64, 16, FP_HARD_REG, MIR_NON_VAR, 1));
+        }
+        if (el_size == 16) mem_size = (mem_size + 15) / 16 * 16;
+        gen_add_insn_before (gen_ctx, anchor,
+                             MIR_new_insn (ctx, MIR_ADD,
+                                           _MIR_new_var_op (ctx, i + MAX_HARD_REG + 1),
+                                           _MIR_new_var_op (ctx, R8_HARD_REG),
+                                           MIR_new_int_op (ctx, mem_size)));
+        mem_size += target_hfa_stack_size (type, var.size);
+      }
       continue;
     } else if (MIR_blk_type_p (type) && (qwords = (var.size + 7) / 8) <= 2) {
       if (int_arg_num + qwords <= 8) {
@@ -903,9 +985,7 @@ static void target_machinize (gen_ctx_t gen_ctx) {
         gen_delete_insn (gen_ctx, insn);
       }
     } else if (code == MIR_VA_START) {
-#if !defined(__APPLE__)
       MIR_op_t treg_op = _MIR_new_var_op (ctx, gen_new_temp_reg (gen_ctx, MIR_T_I64, func));
-#endif
       MIR_op_t prev_sp_op = _MIR_new_var_op (ctx, gen_new_temp_reg (gen_ctx, MIR_T_I64, func));
       MIR_op_t va_op = insn->ops[0];
       MIR_reg_t va_reg;
@@ -928,15 +1008,12 @@ static void target_machinize (gen_ctx_t gen_ctx) {
       /* __stack: prev_sp = mem64[fp + 16] */
       gen_mov (gen_ctx, insn, MIR_MOV, prev_sp_op,
                _MIR_new_var_mem_op (ctx, MIR_T_I64, 16, FP_HARD_REG, MIR_NON_VAR, 1));
-#if defined(__APPLE__)
-      gen_mov (gen_ctx, insn, MIR_MOV,
-               _MIR_new_var_mem_op (ctx, MIR_T_I64, 0, va_reg, MIR_NON_VAR, 1), prev_sp_op);
-#else
-      /* mem64[va_reg].__stack = prev_sp + mem_size */
+      /* mem64[va_reg].__stack (APPLE: arg_area) = prev_sp + mem_size */
       new_insn = MIR_new_insn (ctx, MIR_ADD, treg_op, prev_sp_op, MIR_new_int_op (ctx, mem_size));
       gen_add_insn_before (gen_ctx, insn, new_insn);
       gen_mov (gen_ctx, insn, MIR_MOV,
                _MIR_new_var_mem_op (ctx, MIR_T_I64, 0, va_reg, MIR_NON_VAR, 1), treg_op);
+#if !defined(__APPLE__)
       /* __gr_top: mem64[va_reg].__gr_top = prev_sp */
       gen_mov (gen_ctx, insn, MIR_MOV,
                _MIR_new_var_mem_op (ctx, MIR_T_I64, 8, va_reg, MIR_NON_VAR, 1), prev_sp_op);
@@ -1028,8 +1105,10 @@ static void target_make_prolog_epilog (gen_ctx_t gen_ctx, bitmap_t used_hard_reg
       else
         saved_fregs_num++;
     }
+  /* lr is allocatable and call-used: a leaf function that uses it needs the prologue, which saves it */
   if (leaf_p && !alloca_p && saved_iregs_num == 0 && saved_fregs_num == 0 && !func->vararg_p
-      && stack_slots_num == 0 && !block_arg_func_p && small_aggregate_save_area == 0)
+      && stack_slots_num == 0 && !block_arg_func_p && small_aggregate_save_area == 0
+      && !bitmap_bit_p (used_hard_regs, LINK_HARD_REG))
     return;
   sp_reg_op = _MIR_new_var_op (ctx, SP_HARD_REG);
   fp_reg_op = _MIR_new_var_op (ctx, FP_HARD_REG);
@@ -1740,10 +1819,9 @@ static const struct pattern patterns[] = {
   {MIR_D2F, "r r", "1e624000:fffffc00 vd0 vn1"},  /* fcvt Sd,Dn */
   // i2ld, ui2ld, ld2i, f2ld, d2ld, ld2f, ld2d are builtins
 
+  /* MIR_INLINE and MIR_INLAY are machinized into MIR_CALL: */
   {MIR_CALL, "X r $", "d63f0000:fffffc1f rn1"},   /* blr *Rn */
   {MIR_CALL, "X L $", "94000000:fc000000 rn1"},   /* bl address */
-  {MIR_INLINE, "X r $", "d63f0000:fffffc1f rn1"}, /* blr *Rn */
-  {MIR_INLINE, "X L $", "94000000:fc000000 rn1"}, /* bl address */
   {MIR_RET, "$", "d65f0000:fffffc1f hn1e"},       /* ret R30  */
 
   {MIR_JCALL, "X r $", "d61f0000:fffffc00 rn1"}, /* br r1 */
@@ -1808,15 +1886,16 @@ static int pattern_index_cmp (const void *a1, const void *a2) {
 }
 
 static void patterns_init (gen_ctx_t gen_ctx) {
+  MIR_alloc_t alloc = gen_alloc (gen_ctx);
   int i, ind, n = sizeof (patterns) / sizeof (struct pattern);
   MIR_insn_code_t prev_code, code;
   insn_pattern_info_t *info_addr;
   insn_pattern_info_t pinfo = {0, 0};
 
-  VARR_CREATE (int, pattern_indexes, 0);
+  VARR_CREATE (int, pattern_indexes, alloc, 0);
   for (i = 0; i < n; i++) VARR_PUSH (int, pattern_indexes, i);
   qsort (VARR_ADDR (int, pattern_indexes), n, sizeof (int), pattern_index_cmp);
-  VARR_CREATE (insn_pattern_info_t, insn_pattern_info, 0);
+  VARR_CREATE (insn_pattern_info_t, insn_pattern_info, alloc, 0);
   for (i = 0; i < ARM_INSN_BOUND; i++) VARR_PUSH (insn_pattern_info_t, insn_pattern_info, pinfo);
   info_addr = VARR_ADDR (insn_pattern_info_t, insn_pattern_info);
   for (prev_code = ARM_INSN_BOUND, i = 0; i < n; i++) {
@@ -2155,6 +2234,16 @@ static uint32_t check_and_set_mask (uint32_t opcode_mask, uint32_t mask) {
   return opcode_mask | mask;
 }
 
+/* Return the short branch (b.cond, cbz or cbnz) taken exactly when OPCODE is not.  */
+static uint32_t invert_short_branch (uint32_t opcode) {
+  if ((opcode & 0xff000010) == 0x54000000) { /* b.cond */
+    gen_assert ((opcode & 0xe) != 0xe);      /* not al or nv */
+    return opcode ^ 1;                       /* eq<->ne, cs<->cc, ..., gt<->le */
+  }
+  gen_assert ((opcode & 0x7e000000) == 0x34000000); /* cbz or cbnz */
+  return opcode ^ (1 << 24);                        /* cbz<->cbnz */
+}
+
 static void out_insn (gen_ctx_t gen_ctx, MIR_insn_t insn, const char *replacement,
                       void **jump_addrs) {
   MIR_context_t ctx = gen_ctx->ctx;
@@ -2167,7 +2256,8 @@ static void out_insn (gen_ctx_t gen_ctx, MIR_insn_t insn, const char *replacemen
       && (insn->ops[1].mode == MIR_OP_INT || insn->ops[1].mode == MIR_OP_UINT))
     insn->ops[1].u.u = (insn->ops[1].u.u + 15) & -16;
   for (insn_str = replacement;; insn_str = p + 1) {
-    char ch, ch2, start_ch, d;
+    char ch, ch2, start_ch;
+    int d; /* hex_value () result: -1 ends a digit run, so not a char (unsigned on linux) */
     uint32_t opcode = 0, opcode_mask = 0xffffffff;
     int rd = -1, rn = -1, rm = -1, ra = -1, disp = -1, scale = -1;
     int immr = -1, imms = -1, imm16 = -1, imm16_shift = -1, imm12 = -1, imm12_shift = -1;
@@ -2337,7 +2427,8 @@ static void out_insn (gen_ctx_t gen_ctx, MIR_insn_t insn, const char *replacemen
       case 'l':
       case 'L': {
         int nop = 0;
-        if (insn->code == MIR_LADDR || insn->code == MIR_CALL || insn->code == MIR_INLINE) nop = 1;
+        if (insn->code == MIR_LADDR || insn->code == MIR_CALL)
+          nop = 1;
         op = insn->ops[nop];
         gen_assert (op.mode == MIR_OP_LABEL || (start_ch == 'L' && op.mode == MIR_OP_REF));
         lr.abs_addr_p = FALSE;
@@ -2414,6 +2505,16 @@ static void out_insn (gen_ctx_t gen_ctx, MIR_insn_t insn, const char *replacemen
       opcode |= imm12_shift << 22;
       opcode_mask = check_and_set_mask (opcode_mask, 0x3 << 22);
     }
+    if (label_ref_num >= 0 && jump_addrs == NULL
+        && bitmap_bit_p (far_label_refs, (size_t) label_ref_num)) {
+      /* target_translate found this branch's label beyond the +-1MB reach of
+         b.cond, cbz and cbnz: branch on the opposite condition over a b, which
+         reaches +-128MB.  */
+      gen_assert (VARR_GET (label_ref_t, label_refs, label_ref_num).short_p);
+      put_uint64 (gen_ctx, invert_short_branch (opcode) | (2 << 5), 4); /* skip the b */
+      VARR_ADDR (label_ref_t, label_refs)[label_ref_num].short_p = FALSE;
+      opcode = 0x14000000; /* b */
+    }
     if (label_ref_num >= 0) VARR_ADDR (label_ref_t, label_refs)
     [label_ref_num].label_val_disp = VARR_LENGTH (uint8_t, result_code);
 
@@ -2445,7 +2546,11 @@ static int target_memory_ok_p (gen_ctx_t gen_ctx, MIR_op_t *op_ref) {
   gen_assert (op_ref->mode == MIR_OP_VAR_MEM);
   MIR_context_t ctx = gen_ctx->ctx;
   size_t size = _MIR_type_size (ctx, op_ref->u.var_mem.type);
-  int scale = gen_int_log2 ((int64_t) size);
+  /* The scaled forms encode disp/size and require mem.scale == size:
+     pattern_match_p checks both with `1 << (ch - '0')`, i.e. the access size
+     in bytes.  Comparing against its log2 here made this disagree with the
+     encoder in both directions.  */
+  int scale = (int) size;
 
   if (op_ref->u.var_mem.disp == 0
       && ((op_ref->u.var_mem.index == MIR_NON_VAR || op_ref->u.var_mem.scale == 1
@@ -2463,6 +2568,81 @@ static int target_insn_ok_p (gen_ctx_t gen_ctx, MIR_insn_t insn) {
 
 static void target_split_insns (gen_ctx_t gen_ctx MIR_UNUSED) {}
 
+/* Return the byte offset from LR's insn to its label.  */
+static int64_t label_ref_offset (gen_ctx_t gen_ctx, const label_ref_t *lr) {
+  return (int64_t) get_label_disp (gen_ctx, lr->u.label) - (int64_t) lr->label_val_disp;
+}
+
+/* Return TRUE if LR's insn reaches a label OFFSET bytes away: a 19-bit offset in 4-byte words
+   (b.cond, cbz, cbnz) or a 21-bit byte offset (adr) reaches +-1MB, a 26-bit word offset (b)
+   +-128MB.  */
+static int label_ref_reach_p (const label_ref_t *lr, int64_t offset) {
+  int64_t reach = lr->short_p ? (int64_t) 1 << 20 : (int64_t) 1 << 27;
+  return -reach <= offset && offset < reach;
+}
+
+/* Return how many relaxed branches it takes to push label ref LR out of reach: 0 if it is out
+   already, and N + 1 if it is not a short branch (b.cond, cbz or cbnz) or N relaxed branches
+   cannot.  An adr (MIR_LADDR) is never relaxed; check_label_refs_reach reports it.
+
+   Each relaxed branch moves the code after it by 4 bytes, and a MIR_SWITCH's
+   table, which out_insn aligns to 8 bytes, can turn that into 8 or 0 past it.
+   So past any point the code moves by 0 to 8 bytes per relaxed branch, and an
+   offset changes by at most that much.  */
+static size_t far_label_ref_need (gen_ctx_t gen_ctx, const label_ref_t *lr, size_t n) {
+  if (lr->abs_addr_p || !lr->short_p) return n + 1;
+  uint32_t insn = *(uint32_t *) (VARR_ADDR (uint8_t, result_code) + lr->label_val_disp);
+  if ((insn & 0x9f000000) == 0x10000000) return n + 1; /* adr */
+  int64_t offset = label_ref_offset (gen_ctx, lr), reach = (int64_t) 1 << 20;
+  /* The most growth with which it still reaches (see label_ref_reach_p): */
+  int64_t slack = offset + reach < reach - 1 - offset ? offset + reach : reach - 1 - offset;
+  if (slack < 0) return 0;
+  uint64_t need = (uint64_t) slack / 8 + 1; /* the fewest m with 8m > slack */
+  return need > n ? n + 1 : (size_t) need;
+}
+
+/* Mark in far_label_refs the short branches to relax and return TRUE if there are any.  With m
+   branches relaxed, an offset changes by at most 8m bytes (see far_label_ref_need), so take the
+   least m such that exactly m short branches have far_label_ref_need <= m, and relax those.  This
+   can relax more branches than strictly necessary.  */
+static int mark_far_label_refs (gen_ctx_t gen_ctx) {
+  size_t n = VARR_LENGTH (label_ref_t, label_refs), i, m;
+  uint64_t *count;
+
+  if (VARR_LENGTH (uint8_t, result_code) < ((size_t) 1 << 20)) return FALSE; /* all in reach */
+  VARR_TRUNC (uint64_t, far_need_counts, 0);
+  for (i = 0; i <= n + 1; i++) VARR_PUSH (uint64_t, far_need_counts, 0);
+  count = VARR_ADDR (uint64_t, far_need_counts);
+  for (i = 0; i < n; i++)
+    count[far_label_ref_need (gen_ctx, &VARR_ADDR (label_ref_t, label_refs)[i], n)]++;
+  for (i = 1; i <= n; i++) count[i] += count[i - 1]; /* count[m]: how many need <= m */
+  for (m = count[0]; count[m] != m; m = count[m])    /* nondecreasing, at most n */
+    ;
+  if (m == 0) return FALSE;
+  for (i = 0; i < n; i++)
+    if (far_label_ref_need (gen_ctx, &VARR_ADDR (label_ref_t, label_refs)[i], n) <= m)
+      bitmap_set_bit_p (far_label_refs, i);
+  return TRUE;
+}
+
+/* Report through the error function an insn that cannot reach its label, rather
+   than encode a wrapped offset.  */
+static void check_label_refs_reach (gen_ctx_t gen_ctx) {
+  for (size_t i = 0; i < VARR_LENGTH (label_ref_t, label_refs); i++) {
+    const label_ref_t *lr = &VARR_ADDR (label_ref_t, label_refs)[i];
+    if (lr->abs_addr_p) continue;
+    int64_t offset = label_ref_offset (gen_ctx, lr);
+    if (label_ref_reach_p (lr, offset)) continue;
+    (*MIR_get_error_func (gen_ctx->ctx)) (MIR_invalid_insn_error,
+                                          "function %s is too large for aarch64: a branch or "
+                                          "adr at byte %llu of its code cannot reach its label "
+                                          "%lld bytes away",
+                                          curr_func_item->u.func->name,
+                                          (unsigned long long) lr->label_val_disp,
+                                          (long long) offset);
+  }
+}
+
 static uint8_t *target_translate (gen_ctx_t gen_ctx, size_t *len) {
   MIR_context_t ctx = gen_ctx->ctx;
   size_t i;
@@ -2470,25 +2650,35 @@ static uint8_t *target_translate (gen_ctx_t gen_ctx, size_t *len) {
   const char *replacement;
 
   gen_assert (curr_func_item->item_type == MIR_func_item);
-  VARR_TRUNC (uint8_t, result_code, 0);
-  VARR_TRUNC (label_ref_t, label_refs, 0);
-  VARR_TRUNC (uint64_t, abs_address_locs, 0);
-  for (insn = DLIST_HEAD (MIR_insn_t, curr_func_item->u.func->insns); insn != NULL;
-       insn = DLIST_NEXT (MIR_insn_t, insn)) {
-    if (insn->code == MIR_LABEL) {
-      set_label_disp (gen_ctx, insn, VARR_LENGTH (uint8_t, result_code));
-    } else if (insn->code != MIR_USE) {
-      replacement = find_insn_pattern_replacement (gen_ctx, insn);
-      if (replacement == NULL) {
-        fprintf (stderr, "fatal failure in matching insn:");
-        MIR_output_insn (ctx, stderr, insn, curr_func_item->u.func, TRUE);
-        exit (1);
-      } else {
-        gen_assert (replacement != NULL);
-        out_insn (gen_ctx, insn, replacement, NULL);
+  /* A b.cond, cbz or cbnz reaches a label at most 1MB away, and a b at most 128MB
+     away.  Translate a second time if any short branch is farther from its label,
+     with each such branch relaxed (see out_insn), and report what is still out of
+     reach.  */
+  bitmap_clear (far_label_refs);
+  for (int relaxed_p = FALSE;; relaxed_p = TRUE) {
+    VARR_TRUNC (uint8_t, result_code, 0);
+    VARR_TRUNC (label_ref_t, label_refs, 0);
+    VARR_TRUNC (uint64_t, abs_address_locs, 0);
+    for (insn = DLIST_HEAD (MIR_insn_t, curr_func_item->u.func->insns); insn != NULL;
+         insn = DLIST_NEXT (MIR_insn_t, insn)) {
+      if (insn->code == MIR_LABEL) {
+        set_label_disp (gen_ctx, insn, VARR_LENGTH (uint8_t, result_code));
+      } else if (insn->code != MIR_USE) {
+        replacement = find_insn_pattern_replacement (gen_ctx, insn);
+        if (replacement == NULL) {
+          fprintf (stderr, "fatal failure in matching insn:");
+          MIR_output_insn (ctx, stderr, insn, curr_func_item->u.func, TRUE);
+          exit (1);
+        } else {
+          gen_assert (replacement != NULL);
+          out_insn (gen_ctx, insn, replacement, NULL);
+        }
       }
     }
+    if (relaxed_p || !mark_far_label_refs (gen_ctx)) break;
   }
+  bitmap_clear (far_label_refs);
+  check_label_refs_reach (gen_ctx);
   /* Setting up labels */
   for (i = 0; i < VARR_LENGTH (label_ref_t, label_refs); i++) {
     label_ref_t lr = VARR_GET (label_ref_t, label_refs, i);
@@ -2651,25 +2841,31 @@ static void target_redirect_bb_origin_branch (gen_ctx_t gen_ctx, target_bb_versi
 }
 
 static void target_init (gen_ctx_t gen_ctx) {
+  MIR_alloc_t alloc = gen_alloc (gen_ctx);
   MIR_context_t ctx = gen_ctx->ctx;
 
   gen_ctx->target_ctx = gen_malloc (gen_ctx, sizeof (struct target_ctx));
-  VARR_CREATE (uint8_t, result_code, 0);
-  VARR_CREATE (label_ref_t, label_refs, 0);
-  VARR_CREATE (uint64_t, abs_address_locs, 0);
-  VARR_CREATE (MIR_code_reloc_t, relocs, 0);
+  VARR_CREATE (uint8_t, result_code, alloc, 0);
+  VARR_CREATE (label_ref_t, label_refs, alloc, 0);
+  VARR_CREATE (uint64_t, abs_address_locs, alloc, 0);
+  VARR_CREATE (MIR_code_reloc_t, relocs, alloc, 0);
+  far_label_refs = bitmap_create (alloc);
+  VARR_CREATE (uint64_t, far_need_counts, alloc, 0);
   patterns_init (gen_ctx);
   temp_jump = MIR_new_insn (ctx, MIR_JMP, MIR_new_label_op (ctx, NULL));
   temp_jump_replacement = find_insn_pattern_replacement (gen_ctx, temp_jump);
 }
 
 static void target_finish (gen_ctx_t gen_ctx) {
+  MIR_alloc_t alloc = gen_alloc (gen_ctx);
   patterns_finish (gen_ctx);
   _MIR_free_insn (gen_ctx->ctx, temp_jump);
   VARR_DESTROY (uint8_t, result_code);
   VARR_DESTROY (label_ref_t, label_refs);
   VARR_DESTROY (uint64_t, abs_address_locs);
   VARR_DESTROY (MIR_code_reloc_t, relocs);
-  free (gen_ctx->target_ctx);
+  bitmap_destroy (far_label_refs);
+  VARR_DESTROY (uint64_t, far_need_counts);
+  MIR_free (alloc, gen_ctx->target_ctx);
   gen_ctx->target_ctx = NULL;
 }

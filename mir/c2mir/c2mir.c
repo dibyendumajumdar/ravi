@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2018-2024 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 */
 
 /* C to MIR compiler.  It is a four pass compiler:
@@ -22,6 +22,8 @@
 #include <setjmp.h>
 #include <math.h>
 #include <wchar.h>
+#include "mir-alloc.h"
+#include "mir.h"
 #include "time.h"
 
 #include "c2mir.h"
@@ -59,11 +61,7 @@ typedef enum {
 
 DEF_VARR (char);
 
-typedef struct pos {
-  const char *fname;
-  int lno, ln_pos;
-} pos_t;
-
+typedef c2mir_pos pos_t;
 static const pos_t no_pos = {NULL, -1, -1};
 
 typedef struct c2m_ctx *c2m_ctx_t;
@@ -140,11 +138,11 @@ DEF_VARR (pos_t);
 struct c2m_ctx {
   MIR_context_t ctx;
   struct c2mir_options *options;
-  jmp_buf env; /* put it first as it might need 16-byte malloc allignment */
+  jmp_buf env; /* it might need 16-byte allocation alignment */
   VARR (char_ptr_t) * headers;
   VARR (char_ptr_t) * system_headers;
   const char **header_dirs, **system_header_dirs;
-  void (*error_func) (c2m_ctx_t, C_error_code_t code, const char *message);
+  void (*error_func) (c2m_ctx_t, C_error_code_t code, const char *format, ...);
   VARR (void_ptr_t) * reg_memory;
   VARR (stream_t) * streams; /* stack of streams */
   stream_t cs, eof_s;        /* current stream and stream corresponding the last EOF */
@@ -207,7 +205,7 @@ static inline c2m_ctx_t *c2m_ctx_loc (MIR_context_t ctx) {
 }
 
 static void alloc_error (c2m_ctx_t c2m_ctx, const char *message) {
-  error_func (c2m_ctx, C_alloc_error, message);
+  error_func (c2m_ctx, C_alloc_error, "%s", message);
 }
 
 static const int max_nested_includes = 32;
@@ -346,16 +344,30 @@ typedef struct {
 #error "undefined or unsupported generation target for C"
 #endif
 
+static inline MIR_alloc_t c2m_alloc (c2m_ctx_t c2m_ctx) { return MIR_get_alloc (c2m_ctx->ctx); }
+
 static void *reg_malloc (c2m_ctx_t c2m_ctx, size_t s) {
-  void *mem = malloc (s);
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
+  void *mem = MIR_malloc (alloc, s);
 
   if (mem == NULL) alloc_error (c2m_ctx, "no memory");
   VARR_PUSH (void_ptr_t, reg_memory, mem);
   return mem;
 }
 
+/* Like reg_malloc, but the caller frees the memory with MIR_free.  A failure goes to
+   alloc_error, as in reg_malloc, so call it only inside c2mir_compile.  */
+static void *c2mir_malloc (c2m_ctx_t c2m_ctx, size_t s) {
+  void *mem = MIR_malloc (c2m_alloc (c2m_ctx), s);
+
+  if (mem == NULL) alloc_error (c2m_ctx, "no memory");
+  return mem;
+}
+
 static void reg_memory_pop (c2m_ctx_t c2m_ctx, size_t mark) {
-  while (VARR_LENGTH (void_ptr_t, reg_memory) > mark) free (VARR_POP (void_ptr_t, reg_memory));
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
+  while (VARR_LENGTH (void_ptr_t, reg_memory) > mark)
+    MIR_free (alloc, VARR_POP (void_ptr_t, reg_memory));
 }
 
 static size_t MIR_UNUSED reg_memory_mark (c2m_ctx_t c2m_ctx) {
@@ -366,7 +378,10 @@ static void reg_memory_finish (c2m_ctx_t c2m_ctx) {
   VARR_DESTROY (void_ptr_t, reg_memory);
 }
 
-static void reg_memory_init (c2m_ctx_t c2m_ctx) { VARR_CREATE (void_ptr_t, reg_memory, 4096); }
+static void reg_memory_init (c2m_ctx_t c2m_ctx) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
+  VARR_CREATE (void_ptr_t, reg_memory, alloc, 4096);
+}
 
 static int char_is_signed_p (void) { return MIR_CHAR_MAX == MIR_SCHAR_MAX; }
 
@@ -388,8 +403,9 @@ static htab_hash_t str_key_hash (tab_str_t str, void *arg MIR_UNUSED) {
 static str_t uniq_cstr (c2m_ctx_t c2m_ctx, const char *str);
 
 static void str_init (c2m_ctx_t c2m_ctx) {
-  HTAB_CREATE (tab_str_t, str_tab, 1000, str_hash, str_eq, NULL);
-  HTAB_CREATE (tab_str_t, str_key_tab, 200, str_key_hash, str_key_eq, NULL);
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
+  HTAB_CREATE (tab_str_t, str_tab, alloc, 1000, str_hash, str_eq, NULL);
+  HTAB_CREATE (tab_str_t, str_key_tab, alloc, 200, str_key_hash, str_key_eq, NULL);
   empty_str = uniq_cstr (c2m_ctx, "");
 }
 
@@ -434,27 +450,32 @@ static void str_finish (c2m_ctx_t c2m_ctx) {
 }
 
 static void *c2mir_calloc (c2m_ctx_t c2m_ctx, size_t size) {
-  void *res = calloc (1, size);
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
+  void *res = MIR_calloc (alloc, 1, size);
 
   if (res == NULL) (*MIR_get_error_func (c2m_ctx->ctx)) (MIR_alloc_error, "no memory");
   return res;
 }
 
 void c2mir_init (MIR_context_t ctx) {
+  MIR_alloc_t alloc = MIR_get_alloc (ctx);
   struct c2m_ctx **c2m_ctx_ptr = c2m_ctx_loc (ctx), *c2m_ctx;
 
-  *c2m_ctx_ptr = c2m_ctx = c2mir_calloc (NULL, sizeof (struct c2m_ctx));
+  *c2m_ctx_ptr = c2m_ctx = MIR_calloc (alloc, 1, sizeof (struct c2m_ctx));
+  if (c2m_ctx == NULL) (*MIR_get_error_func (ctx)) (MIR_alloc_error, "no memory");
+
   c2m_ctx->ctx = ctx;
   reg_memory_init (c2m_ctx);
   str_init (c2m_ctx);
 }
 
 void c2mir_finish (MIR_context_t ctx) {
+  MIR_alloc_t alloc = MIR_get_alloc (ctx);
   struct c2m_ctx **c2m_ctx_ptr = c2m_ctx_loc (ctx), *c2m_ctx = *c2m_ctx_ptr;
 
   str_finish (c2m_ctx);
   reg_memory_finish (c2m_ctx);
-  free (c2m_ctx);
+  MIR_free (alloc, c2m_ctx);
   *c2m_ctx_ptr = NULL;
 }
 
@@ -866,7 +887,7 @@ static const char *get_token_name (c2m_ctx_t c2m_ctx, int token_code) {
   case T_DOTS: return "...";
   default:
     if ((s = str_find_by_key (c2m_ctx, token_code)) != NULL) return s;
-    if (isprint (token_code))
+    if (token_code >= 0 && token_code < 256 && isprint (token_code))
       sprintf (temp_str_buff, "%c", token_code);
     else
       sprintf (temp_str_buff, "%d", token_code);
@@ -874,58 +895,95 @@ static const char *get_token_name (c2m_ctx_t c2m_ctx, int token_code) {
   }
 }
 
-static void error (c2m_ctx_t c2m_ctx, pos_t pos, const char *format, ...) {
-  va_list args;
+static void log_message (c2m_ctx_t c2m_ctx, c2mir_log_type type, const pos_t *pos,
+                         const char *message, va_list args) {
   FILE *f;
+  if ((f = c2m_options->message_file) != NULL) {
+    va_list f_args;
+    va_copy (f_args, args);
+    if (pos != NULL && pos->lno >= 0) fprintf (f, "%s:%d:%d: ", pos->fname, pos->lno, pos->ln_pos);
+    if (type == c2mir_log_warning) fprintf (f, "warning -- ");
+    vfprintf (f, message, f_args);
+    fprintf (f, "\n");
+    va_end (f_args);
+  }
+  if (c2m_options->console_log != NULL) {
+    va_list cb_args;
+    va_copy (cb_args, args);
+    c2m_options->console_log (c2m_options->console_instance, type, pos, message, cb_args);
+    va_end (cb_args);
+  }
+}
 
-  if ((f = c2m_options->message_file) == NULL) return;
-  n_errors++;
+static void fatal_error (c2m_ctx_t c2m_ctx, C_error_code_t code MIR_UNUSED, const char *format,
+                         ...) {
+  va_list args;
   va_start (args, format);
-  print_pos (f, pos, TRUE);
-  vfprintf (f, format, args);
+  log_message (c2m_ctx, c2mir_log_fatal_error, NULL, format, args);
   va_end (args);
-  fprintf (f, "\n");
+  longjmp (c2m_ctx->env, 1);
+}
+
+static void syntax_error_core (c2m_ctx_t c2m_ctx, pos_t pos, const char *format, ...) {
+  n_errors++;
+  va_list args;
+  va_start (args, format);
+  log_message (c2m_ctx, c2mir_log_syntax_error, &pos, format, args);
+  va_end (args);
+}
+
+static void error (c2m_ctx_t c2m_ctx, pos_t pos, const char *format, ...) {
+  n_errors++;
+  va_list args;
+  va_start (args, format);
+  log_message (c2m_ctx, c2mir_log_error, &pos, format, args);
+  va_end (args);
 }
 
 static void warning (c2m_ctx_t c2m_ctx, pos_t pos, const char *format, ...) {
-  va_list args;
-  FILE *f;
-
-  if ((f = c2m_options->message_file) == NULL) return;
   n_warnings++;
-  if (!c2m_options->ignore_warnings_p) {
+  if (c2m_options->ignore_warnings_p) return;
+  va_list args;
+  va_start (args, format);
+  log_message (c2m_ctx, c2mir_log_warning, &pos, format, args);
+  va_end (args);
+}
+
+static void verbose (c2m_ctx_t c2m_ctx, const char *format, ...) {
+  if (c2m_options->verbose_p) {
+    va_list args;
     va_start (args, format);
-    print_pos (f, pos, TRUE);
-    fprintf (f, "warning -- ");
-    vfprintf (f, format, args);
+    log_message (c2m_ctx, c2mir_log_verbose, NULL, format, args);
     va_end (args);
-    fprintf (f, "\n");
   }
 }
 
 #define TAB_STOP 8
 
 static void init_streams (c2m_ctx_t c2m_ctx) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   cs = eof_s = NULL;
-  VARR_CREATE (stream_t, streams, 32);
+  VARR_CREATE (stream_t, streams, alloc, 32);
 }
 
-static void free_stream (stream_t s) {
+static void free_stream (c2m_ctx_t c2m_ctx, stream_t s) {
+  if (s->f != NULL && s->f != stdin) fclose (s->f);
   VARR_DESTROY (char, s->ln);
-  free (s);
+  MIR_free (c2m_alloc (c2m_ctx), s);
 }
 
 static void finish_streams (c2m_ctx_t c2m_ctx) {
-  if (eof_s != NULL) free_stream (eof_s);
+  if (eof_s != NULL) free_stream (c2m_ctx, eof_s);
   if (streams == NULL) return;
-  while (VARR_LENGTH (stream_t, streams) != 0) free_stream (VARR_POP (stream_t, streams));
+  while (VARR_LENGTH (stream_t, streams) != 0) free_stream (c2m_ctx, VARR_POP (stream_t, streams));
   VARR_DESTROY (stream_t, streams);
 }
 
-static stream_t new_stream (FILE *f, const char *fname, int (*getc_func) (c2m_ctx_t)) {
-  stream_t s = malloc (sizeof (struct stream));
+static stream_t new_stream (c2m_ctx_t c2m_ctx, FILE *f, const char *fname,
+                            int (*getc_func) (c2m_ctx_t)) {
+  stream_t s = c2mir_malloc (c2m_ctx, sizeof (struct stream));
 
-  VARR_CREATE (char, s->ln, 128);
+  VARR_CREATE (char, s->ln, c2m_alloc (c2m_ctx), 128);
   s->f = f;
   s->fname = s->pos.fname = fname;
   s->pos.lno = 0;
@@ -944,13 +1002,13 @@ static void add_stream (c2m_ctx_t c2m_ctx, FILE *f, const char *fname,
     fclose (cs->f);
     cs->f = NULL;
   }
-  cs = new_stream (f, fname, getc_func);
+  cs = new_stream (c2m_ctx, f, fname, getc_func);
   VARR_PUSH (stream_t, streams, cs);
 }
 
 static int str_getc (c2m_ctx_t c2m_ctx) {
   if (*cs->curr == '\0') return EOF;
-  return *cs->curr++;
+  return (unsigned char) *cs->curr++;
 }
 
 static void add_string_stream (c2m_ctx_t c2m_ctx, const char *pos_fname, const char *str) {
@@ -994,7 +1052,7 @@ static void remove_trigraphs (c2m_ctx_t c2m_ctx) {
 }
 
 static int ln_get (c2m_ctx_t c2m_ctx) {
-  if (cs->f == NULL) return cs->getc_func (c2m_ctx); /* top level */
+  if (cs->f == NULL) return cs->getc_func (c2m_ctx); /* top level or string stream */
   return fgetc (cs->f);
 }
 
@@ -1034,7 +1092,9 @@ static int cs_get (c2m_ctx_t c2m_ctx) {
       assert (VARR_GET (char, cs->ln, 0) == '\n');
     } else if (len > 0) {
       cs->pos.ln_pos++;
-      return VARR_POP (char, cs->ln);
+      /* A source byte as unsigned char, the way fgetc returns it: where char is signed,
+         byte 0xFF would otherwise read back as -1, i.e. EOF. */
+      return (unsigned char) VARR_POP (char, cs->ln);
     }
     if (cs->fname == NULL || !get_line (c2m_ctx)) return EOF;
     len = VARR_LENGTH (char, cs->ln);
@@ -1045,6 +1105,9 @@ static int cs_get (c2m_ctx_t c2m_ctx) {
 }
 
 static void cs_unget (c2m_ctx_t c2m_ctx, int c) {
+  /* EOF never entered the line buffer, so it is not pushed back: the next cs_get finds the
+     end again.  Stored in a char it would read back as a byte (255 where char is unsigned). */
+  if (c == EOF) return;
   cs->pos.ln_pos--;
   VARR_PUSH (char, cs->ln, c);
 }
@@ -1052,7 +1115,7 @@ static void cs_unget (c2m_ctx_t c2m_ctx, int c) {
 static void set_string_stream (c2m_ctx_t c2m_ctx, const char *str, pos_t pos,
                                void (*transform) (const char *, VARR (char) *)) {
   /* read from string str */
-  cs = new_stream (NULL, NULL, NULL);
+  cs = new_stream (c2m_ctx, NULL, NULL, NULL);
   VARR_PUSH (stream_t, streams, cs);
   cs->pos = pos;
   if (transform != NULL) {
@@ -1064,7 +1127,7 @@ static void set_string_stream (c2m_ctx_t c2m_ctx, const char *str, pos_t pos,
 
 static void remove_string_stream (c2m_ctx_t c2m_ctx) {
   assert (cs->f == NULL && cs->f == NULL);
-  free_stream (VARR_POP (stream_t, streams));
+  free_stream (c2m_ctx, VARR_POP (stream_t, streams));
   cs = VARR_LAST (stream_t, streams);
 }
 
@@ -1211,8 +1274,10 @@ static void set_string_val (c2m_ctx_t c2m_ctx, token_t t, VARR (char) * temp, in
           (c2m_options->pedantic_p ? error : warning) (c2m_ctx, t->pos,
                                                        "too big hexadecimal char 0x%x", v);
         curr_c = max_char;
+        last_c = curr_c;
+      } else {
+        last_c = curr_c = v;
       }
-      last_c = curr_c = v;
       i--;
       break;
     }
@@ -1545,7 +1610,7 @@ static token_t get_next_pptoken_1 (c2m_ctx_t c2m_ctx, int header_p) {
     case ']': return new_token (c2m_ctx, cs->pos, "]", curr_c, N_IGNORE);
     case EOF: {
       pos = cs->pos;
-      if (eof_s != NULL) free_stream (eof_s);
+      if (eof_s != NULL) free_stream (c2m_ctx, eof_s);
       if (eof_s != cs && cs->f != stdin && cs->f != NULL) {
         fclose (cs->f);
         cs->f = NULL;
@@ -1557,8 +1622,7 @@ static token_t get_next_pptoken_1 (c2m_ctx_t c2m_ctx, int header_p) {
       cs = VARR_LAST (stream_t, streams);
       if (cs->f == NULL && cs->fname != NULL && !string_stream_p (cs)) {
         if ((cs->f = fopen (cs->fname, "rb")) == NULL) {
-          if (c2m_options->message_file != NULL)
-            fprintf (c2m_options->message_file, "cannot reopen file %s -- good bye\n", cs->fname);
+          error (c2m_ctx, no_pos, "cannot reopen file %s -- good bye", cs->fname);
           longjmp (c2m_ctx->env, 1);  // ???
         }
         fsetpos (cs->f, &cs->fpos);
@@ -1780,6 +1844,23 @@ static void destringify (const char *repr, VARR (char) * to) {
 }
 
 /* TS - vector, T defines position for empty vector */
+/* True when the backslash at s is followed by a character that forms an escape sequence, looking at
+   s[1] first and only then at the first character of an immediately adjacent next token. */
+static int escape_following_p (const char *s, VARR (token_t) * ts, size_t i) {
+  int c;
+
+  if (s[1] != 0) {
+    c = (unsigned char) s[1];
+  } else if (i + 1 < VARR_LENGTH (token_t, ts) && VARR_GET (token_t, ts, i + 1)->code != ' '
+             && VARR_GET (token_t, ts, i + 1)->code != '\n') {
+    c = (unsigned char) VARR_GET (token_t, ts, i + 1)->repr[0];
+  } else {
+    return FALSE;
+  }
+  return (c == '\\' || c == 'a' || c == 'b' || c == 'f' || c == 'n' || c == 'r' || c == 'v'
+          || c == 't' || c == '?' || c == 'e' || ('0' <= c && c <= '7') || c == 'x' || c == 'X');
+}
+
 static token_t token_stringify (c2m_ctx_t c2m_ctx, token_t t, VARR (token_t) * ts) {
   if (VARR_LENGTH (token_t, ts) != 0) t = VARR_GET (token_t, ts, 0);
   t = new_node_token (c2m_ctx, t->pos, "", T_STR, new_str_node (c2m_ctx, N_STR, empty_str, t->pos));
@@ -1790,16 +1871,18 @@ static token_t token_stringify (c2m_ctx_t c2m_ctx, token_t t, VARR (token_t) * t
     if (VARR_GET (token_t, ts, i)->code == ' ' || VARR_GET (token_t, ts, i)->code == '\n') {
       VARR_PUSH (char, temp_string, ' ');
     } else {
-      for (const char *s = VARR_GET (token_t, ts, i)->repr; *s != 0; s++) {
-        int c = VARR_LENGTH (token_t, ts) == i + 1 ? '\0' : VARR_GET (token_t, ts, i + 1)->repr[0];
+      {
+        int in_literal
+          = VARR_GET (token_t, ts, i)->code == T_STR || VARR_GET (token_t, ts, i)->code == T_CH;
 
-        /* It is an implementation defined behaviour analogous GCC/Clang (see set_string_val): */
-        if (*s == '\"'
-            || (*s == '\\' && c != '\\' && c != 'a' && c != 'b' && c != 'f' && c != 'n' && c != 'r'
-                && c != 'v' && c != 't' && c != '?' && c != 'e' && !('0' <= c && c <= '7')
-                && c != 'x' && c != 'X'))
-          VARR_PUSH (char, temp_string, '\\');
-        VARR_PUSH (char, temp_string, *s);
+        for (const char *s = VARR_GET (token_t, ts, i)->repr; *s != 0; s++) {
+          /* The stringified text is decoded again by set_string_val. Inside a string/char literal
+             every quote and backslash must be escaped, so that e.g. the token "a\nb" stringifies to
+             text containing a backslash, not a real newline. */
+          if (*s == '\"' || (*s == '\\' && (in_literal || !escape_following_p (s, ts, i))))
+            VARR_PUSH (char, temp_string, '\\');
+          VARR_PUSH (char, temp_string, *s);
+        }
       }
     }
   VARR_PUSH (char, temp_string, '"');
@@ -1957,7 +2040,7 @@ DEF_HTAB (macro_t);
 
 typedef struct ifstate {
   int skip_p, true_p, else_p; /* ??? flags that we are in a else part and in a false part */
-  pos_t if_pos;               /* pos for #if and last #else, #elif */
+  pos_t if_pos;               /* pos of the #if/#ifdef/#ifndef that opened this entry */
 } *ifstate_t;
 
 DEF_VARR (ifstate_t);
@@ -1985,7 +2068,7 @@ struct pre_ctx {
   VARR (ifstate_t) * ifs; /* stack of ifstates */
   int no_out_p;           /* don't output lexs -- put them into buffer */
   int skip_if_part_p;
-  token_t if_id; /* last processed token #if or #elif: used for error messages */
+  token_t if_id; /* last processed token #if or #elif (currently unused) */
   char date_str[50], time_str[50], date_str_repr[50], time_str_repr[50];
   VARR (token_t) * output_buffer;
   VARR (macro_call_t) * macro_call_stack;
@@ -2052,21 +2135,22 @@ static void new_std_macro (c2m_ctx_t c2m_ctx, const char *id_str) {
 }
 
 static void init_macros (c2m_ctx_t c2m_ctx) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   pre_ctx_t pre_ctx = c2m_ctx->pre_ctx;
   VARR (token_t) * params;
 
-  VARR_CREATE (macro_t, macros, 2048);
-  HTAB_CREATE (macro_t, macro_tab, 2048, macro_hash, macro_eq, NULL);
+  VARR_CREATE (macro_t, macros, alloc, 2048);
+  HTAB_CREATE (macro_t, macro_tab, alloc, 2048, macro_hash, macro_eq, NULL);
   /* Standard macros : */
   new_std_macro (c2m_ctx, "__DATE__");
   new_std_macro (c2m_ctx, "__TIME__");
   new_std_macro (c2m_ctx, "__FILE__");
   new_std_macro (c2m_ctx, "__LINE__");
   if (!c2m_options->pedantic_p) {
-    VARR_CREATE (token_t, params, 1);
+    VARR_CREATE (token_t, params, alloc, 1);
     VARR_PUSH (token_t, params, new_id_token (c2m_ctx, no_pos, "$"));
     new_macro (c2m_ctx, new_id_token (c2m_ctx, no_pos, "__has_include"), params, NULL);
-    VARR_CREATE (token_t, params, 1);
+    VARR_CREATE (token_t, params, alloc, 1);
     VARR_PUSH (token_t, params, new_id_token (c2m_ctx, no_pos, "$"));
     new_macro (c2m_ctx, new_id_token (c2m_ctx, no_pos, "__has_builtin"), params, NULL);
   }
@@ -2075,7 +2159,7 @@ static void init_macros (c2m_ctx_t c2m_ctx) {
 static macro_t new_macro (c2m_ctx_t c2m_ctx, token_t id, VARR (token_t) * params,
                           VARR (token_t) * replacement) {
   pre_ctx_t pre_ctx = c2m_ctx->pre_ctx;
-  macro_t tab_m, m = malloc (sizeof (struct macro));
+  macro_t tab_m, m = c2mir_malloc (c2m_ctx, sizeof (struct macro));
 
   m->id = id;
   m->params = params;
@@ -2095,25 +2179,26 @@ static void finish_macros (c2m_ctx_t c2m_ctx) {
 
       if (m->params != NULL) VARR_DESTROY (token_t, m->params);
       if (m->replacement != NULL) VARR_DESTROY (token_t, m->replacement);
-      free (m);
+      MIR_free (c2m_alloc (c2m_ctx), m);
     }
     VARR_DESTROY (macro_t, macros);
   }
   if (macro_tab != NULL) HTAB_DESTROY (macro_t, macro_tab);
 }
 
-static macro_call_t new_macro_call (macro_t m, pos_t pos) {
-  macro_call_t mc = malloc (sizeof (struct macro_call));
+static macro_call_t new_macro_call (c2m_ctx_t c2m_ctx, macro_t m, pos_t pos) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
+  macro_call_t mc = c2mir_malloc (c2m_ctx, sizeof (struct macro_call));
 
   mc->macro = m;
   mc->pos = pos;
   mc->repl_pos = 0;
   mc->args = NULL;
-  VARR_CREATE (token_t, mc->repl_buffer, 64);
+  VARR_CREATE (token_t, mc->repl_buffer, alloc, 64);
   return mc;
 }
 
-static void free_macro_call (macro_call_t mc) {
+static void free_macro_call (c2m_ctx_t c2m_ctx, macro_call_t mc) {
   VARR_DESTROY (token_t, mc->repl_buffer);
   if (mc->args != NULL) {
     while (VARR_LENGTH (token_arr_t, mc->args) != 0) {
@@ -2122,11 +2207,11 @@ static void free_macro_call (macro_call_t mc) {
     }
     VARR_DESTROY (token_arr_t, mc->args);
   }
-  free (mc);
+  MIR_free (c2m_alloc (c2m_ctx), mc);
 }
 
-static ifstate_t new_ifstate (int skip_p, int true_p, int else_p, pos_t if_pos) {
-  ifstate_t ifstate = malloc (sizeof (struct ifstate));
+static ifstate_t new_ifstate (c2m_ctx_t c2m_ctx, int skip_p, int true_p, int else_p, pos_t if_pos) {
+  ifstate_t ifstate = c2mir_malloc (c2m_ctx, sizeof (struct ifstate));
 
   ifstate->skip_p = skip_p;
   ifstate->true_p = true_p;
@@ -2138,10 +2223,11 @@ static ifstate_t new_ifstate (int skip_p, int true_p, int else_p, pos_t if_pos) 
 static void pop_ifstate (c2m_ctx_t c2m_ctx) {
   pre_ctx_t pre_ctx = c2m_ctx->pre_ctx;
   ifstate_t ifstate = VARR_POP (ifstate_t, ifs);
-  free (ifstate);
+  MIR_free (c2m_alloc (c2m_ctx), ifstate);
 }
 
 static void pre_init (c2m_ctx_t c2m_ctx) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   pre_ctx_t pre_ctx;
   time_t t, time_loc;
   struct tm *tm, tm_loc MIR_UNUSED;
@@ -2165,12 +2251,12 @@ static void pre_init (c2m_ctx_t c2m_ctx) {
   date_str[strlen (date_str) - 1] = '\0';
   strcpy (time_str, time_str_repr + 1);
   time_str[strlen (time_str) - 1] = '\0';
-  VARR_CREATE (char_ptr_t, once_include_files, 64);
-  VARR_CREATE (token_t, temp_tokens, 128);
-  VARR_CREATE (token_t, output_buffer, 2048);
+  VARR_CREATE (char_ptr_t, once_include_files, alloc, 64);
+  VARR_CREATE (token_t, temp_tokens, alloc, 128);
+  VARR_CREATE (token_t, output_buffer, alloc, 2048);
   init_macros (c2m_ctx);
-  VARR_CREATE (ifstate_t, ifs, 512);
-  VARR_CREATE (macro_call_t, macro_call_stack, 512);
+  VARR_CREATE (ifstate_t, ifs, alloc, 512);
+  VARR_CREATE (macro_call_t, macro_call_stack, alloc, 512);
 }
 
 static void pre_finish (c2m_ctx_t c2m_ctx) {
@@ -2187,10 +2273,11 @@ static void pre_finish (c2m_ctx_t c2m_ctx) {
   }
   if (macro_call_stack != NULL) {
     while (VARR_LENGTH (macro_call_t, macro_call_stack) != 0)
-      free_macro_call (VARR_POP (macro_call_t, macro_call_stack));
+      free_macro_call (c2m_ctx, VARR_POP (macro_call_t, macro_call_stack));
     VARR_DESTROY (macro_call_t, macro_call_stack);
   }
-  free (c2m_ctx->pre_ctx);
+  MIR_free (c2m_alloc (c2m_ctx), c2m_ctx->pre_ctx);
+  c2m_ctx->pre_ctx = NULL;
 }
 
 static void add_include_stream (c2m_ctx_t c2m_ctx, const char *fname, const char *content,
@@ -2202,8 +2289,7 @@ static void add_include_stream (c2m_ctx_t c2m_ctx, const char *fname, const char
     if (strcmp (fname, VARR_GET (char_ptr_t, once_include_files, i)) == 0) return;
   assert (fname != NULL);
   if (content == NULL && (f = fopen (fname, "rb")) == NULL) {
-    if (c2m_options->message_file != NULL)
-      error (c2m_ctx, err_pos, "error in opening file %s", fname);
+    error (c2m_ctx, err_pos, "error in opening file %s", fname);
     longjmp (c2m_ctx->env, 1);  // ???
   }
   if (content == NULL)
@@ -2265,6 +2351,7 @@ static int replacement_eq_p (VARR (token_t) * r1, VARR (token_t) * r2) {
 }
 
 static void define (c2m_ctx_t c2m_ctx) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   pre_ctx_t pre_ctx = c2m_ctx->pre_ctx;
   VARR (token_t) * repl, *params;
   token_t id, t;
@@ -2281,10 +2368,10 @@ static void define (c2m_ctx_t c2m_ctx) {
   }
   id = t;
   t = get_next_pptoken (c2m_ctx);
-  VARR_CREATE (token_t, repl, 64);
+  VARR_CREATE (token_t, repl, alloc, 64);
   params = NULL;
   if (t->code == '(') {
-    VARR_CREATE (token_t, params, 16);
+    VARR_CREATE (token_t, params, alloc, 16);
     t = get_next_pptoken (c2m_ctx); /* skip '(' */
     if (t->code == ' ') t = get_next_pptoken (c2m_ctx);
     if (t->code != ')') {
@@ -2399,10 +2486,33 @@ static void copy_and_push_back (c2m_ctx_t c2m_ctx, VARR (token_t) * tokens, pos_
            VARR_LENGTH (macro_call_t, macro_call_stack));
 #endif
   for (int i = (int) VARR_LENGTH (token_t, tokens) - 1; i >= 0; i--) {
+    token_t t = VARR_GET (token_t, tokens, i);
 #ifdef C2MIR_PREPRO_DEBUG
-    fprintf (stderr, " <%s>", get_token_str (VARR_GET (token_t, tokens, i)));
+    fprintf (stderr, " <%s>", get_token_str (t));
 #endif
-    unget_next_pptoken (c2m_ctx, copy_token (c2m_ctx, VARR_GET (token_t, tokens, i), pos));
+    unget_next_pptoken (c2m_ctx, copy_token (c2m_ctx, t, pos));
+  }
+#ifdef C2MIR_PREPRO_DEBUG
+  fprintf (stderr, "\n");
+  print_output_buffer (c2m_ctx);
+#endif
+}
+
+/* Copy the macro argument tokens and push them back for rescan, keeping each token's own source
+   position: a __LINE__ inside a macro argument refers to the line of the argument token itself, not
+   to the macro call.  Copying also keeps the rescan from mutating the argument arrays. */
+static void copy_args_and_push_back (c2m_ctx_t c2m_ctx, VARR (token_t) * tokens) {
+#ifdef C2MIR_PREPRO_DEBUG
+  pre_ctx_t pre_ctx = c2m_ctx->pre_ctx;
+  fprintf (stderr, "# copy args & push back (macro call depth %d):",
+           VARR_LENGTH (macro_call_t, macro_call_stack));
+#endif
+  for (int i = (int) VARR_LENGTH (token_t, tokens) - 1; i >= 0; i--) {
+    token_t t = VARR_GET (token_t, tokens, i);
+#ifdef C2MIR_PREPRO_DEBUG
+    fprintf (stderr, " <%s>", get_token_str (t));
+#endif
+    unget_next_pptoken (c2m_ctx, copy_token (c2m_ctx, t, t->pos));
   }
 #ifdef C2MIR_PREPRO_DEBUG
   fprintf (stderr, "\n");
@@ -2575,10 +2685,11 @@ static void pop_macro_call (c2m_ctx_t c2m_ctx) {
   fprintf (stderr, "finish call of macro %s\n", mc->macro->id->repr);
 #endif
   mc->macro->ignore_p = FALSE;
-  free_macro_call (mc);
+  free_macro_call (c2m_ctx, mc);
 }
 
 static void find_args (c2m_ctx_t c2m_ctx, macro_call_t mc) { /* we have just read a parenthesis */
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   macro_t m;
   token_t t;
   int va_p, level = 0;
@@ -2587,8 +2698,8 @@ static void find_args (c2m_ctx_t c2m_ctx, macro_call_t mc) { /* we have just rea
   VARR (token_t) * arg, *temp_arr;
 
   m = mc->macro;
-  VARR_CREATE (token_arr_t, args, 16);
-  VARR_CREATE (token_t, arg, 16);
+  VARR_CREATE (token_arr_t, args, alloc, 16);
+  VARR_CREATE (token_t, arg, alloc, 16);
   params_len = VARR_LENGTH (token_t, m->params);
   va_p = params_len == 1 && VARR_GET (token_t, m->params, 0)->code == T_DOTS;
 #ifdef C2MIR_PREPRO_DEBUG
@@ -2615,7 +2726,7 @@ static void find_args (c2m_ctx_t c2m_ctx, macro_call_t mc) { /* we have just rea
 #ifdef C2MIR_PREPRO_DEBUG
       fprintf (stderr, "\n#    arg %d:", VARR_LENGTH (token_arr_t, args));
 #endif
-      VARR_CREATE (token_t, arg, 16);
+      VARR_CREATE (token_t, arg, alloc, 16);
       if (VARR_LENGTH (token_arr_t, args) == params_len - 1
           && strcmp (VARR_GET (token_t, m->params, params_len - 1)->repr, "...") == 0)
         va_p = 1;
@@ -2659,7 +2770,7 @@ static void find_args (c2m_ctx_t c2m_ctx, macro_call_t mc) { /* we have just rea
     error (c2m_ctx, t->pos, "too many args for call of macro %s", m->id->repr);
   } else if (VARR_LENGTH (token_arr_t, args) < params_len) {
     for (; VARR_LENGTH (token_arr_t, args) < params_len;) {
-      VARR_CREATE (token_t, arg, 16);
+      VARR_CREATE (token_t, arg, alloc, 16);
       VARR_PUSH (token_arr_t, args, arg);
     }
     error (c2m_ctx, t->pos, "not enough args for call of macro %s", m->id->repr);
@@ -2829,7 +2940,7 @@ static void process_replacement (c2m_ctx_t c2m_ctx, macro_call_t mc) {
 #ifdef C2MIR_PREPRO_DEBUG
           fprintf (stderr, "# push back <EOA> for macro %s call\n", mc->macro->id->repr);
 #endif
-          copy_and_push_back (c2m_ctx, arg, mc->pos);
+          copy_args_and_push_back (c2m_ctx, arg);
           unget_next_pptoken (c2m_ctx, new_token (c2m_ctx, t->pos, "", T_BOA, N_IGNORE));
 #ifdef C2MIR_PREPRO_DEBUG
           fprintf (stderr, "# push back <BOA> for macro %s call\n", mc->macro->id->repr);
@@ -2941,14 +3052,12 @@ static void transform_to_header (c2m_ctx_t c2m_ctx, VARR (token_t) * buffer) {
   token_t t;
   pos_t pos;
 
-  for (i = 0; i < VARR_LENGTH (token_t, buffer) && VARR_GET (token_t, buffer, i)->code == ' '; i++)
-    ;
+  for (i = 0; i < VARR_LENGTH (token_t, buffer) && VARR_GET (token_t, buffer, i)->code == ' '; i++);
   if (i >= VARR_LENGTH (token_t, buffer)) return;
   if ((t = VARR_GET (token_t, buffer, i))->node_code != N_LT) return;
   pos = t->pos;
   for (j = i + 1;
-       j < VARR_LENGTH (token_t, buffer) && VARR_GET (token_t, buffer, j)->node_code != N_GT; j++)
-    ;
+       j < VARR_LENGTH (token_t, buffer) && VARR_GET (token_t, buffer, j)->node_code != N_GT; j++);
   if (j >= VARR_LENGTH (token_t, buffer)) return;
   VARR_TRUNC (char, symbol_text, 0);
   VARR_TRUNC (char, temp_string, 0);
@@ -2992,6 +3101,7 @@ static const char *get_header_name (c2m_ctx_t c2m_ctx, VARR (token_t) * buffer, 
 }
 
 static void process_directive (c2m_ctx_t c2m_ctx) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   pre_ctx_t pre_ctx = c2m_ctx->pre_ctx;
   token_t t, t1;
   int true_p;
@@ -3009,7 +3119,7 @@ static void process_directive (c2m_ctx_t c2m_ctx) {
     skip_nl (c2m_ctx, NULL, NULL);
     return;
   }
-  VARR_CREATE (token_t, temp_buffer, 64);
+  VARR_CREATE (token_t, temp_buffer, alloc, 64);
   if (strcmp (t->repr, "ifdef") == 0 || strcmp (t->repr, "ifndef") == 0) {
     t1 = t;
     if (VARR_LENGTH (ifstate_t, ifs) != 0 && VARR_LAST (ifstate_t, ifs)->skip_p) {
@@ -3033,7 +3143,7 @@ static void process_directive (c2m_ctx_t c2m_ctx) {
       if (strcmp (t1->repr, "ifdef") == 0) skip_if_part_p = !skip_if_part_p;
       true_p = !skip_if_part_p;
     }
-    VARR_PUSH (ifstate_t, ifs, new_ifstate (skip_if_part_p, true_p, FALSE, t1->pos));
+    VARR_PUSH (ifstate_t, ifs, new_ifstate (c2m_ctx, skip_if_part_p, true_p, FALSE, t1->pos));
   } else if (strcmp (t->repr, "endif") == 0 || strcmp (t->repr, "else") == 0) {
     t1 = t;
     t = get_next_pptoken (c2m_ctx);
@@ -3067,7 +3177,7 @@ static void process_directive (c2m_ctx_t c2m_ctx) {
                && VARR_LAST (ifstate_t, ifs)->skip_p) {
       skip_if_part_p = true_p = TRUE;
       skip_nl (c2m_ctx, NULL, NULL);
-      VARR_PUSH (ifstate_t, ifs, new_ifstate (skip_if_part_p, true_p, FALSE, t->pos));
+      VARR_PUSH (ifstate_t, ifs, new_ifstate (c2m_ctx, skip_if_part_p, true_p, FALSE, t->pos));
     } else if (strcmp (t->repr, "elif") == 0 && VARR_LAST (ifstate_t, ifs)->true_p) {
       VARR_LAST (ifstate_t, ifs)->skip_p = skip_if_part_p = TRUE;
       skip_nl (c2m_ctx, NULL, NULL);
@@ -3080,7 +3190,7 @@ static void process_directive (c2m_ctx_t c2m_ctx) {
       true_p = val.uns_p ? val.u.u_val != 0 : val.u.i_val != 0;
       skip_if_part_p = !true_p;
       if (strcmp (t->repr, "if") == 0)
-        VARR_PUSH (ifstate_t, ifs, new_ifstate (skip_if_part_p, true_p, FALSE, t->pos));
+        VARR_PUSH (ifstate_t, ifs, new_ifstate (c2m_ctx, skip_if_part_p, true_p, FALSE, t->pos));
       else {
         VARR_LAST (ifstate_t, ifs)->skip_p = skip_if_part_p;
         VARR_LAST (ifstate_t, ifs)->true_p = true_p;
@@ -3350,6 +3460,7 @@ static void replace_defined (c2m_ctx_t c2m_ctx, VARR (token_t) * expr_buffer) {
 static struct val eval (c2m_ctx_t c2m_ctx, node_t tree);
 
 static struct val eval_expr (c2m_ctx_t c2m_ctx, VARR (token_t) * expr_buffer, token_t if_token) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   pre_ctx_t pre_ctx = c2m_ctx->pre_ctx;
   size_t i, j;
   token_t t, ppt;
@@ -3368,7 +3479,7 @@ static struct val eval_expr (c2m_ctx_t c2m_ctx, VARR (token_t) * expr_buffer, to
   replace_defined (c2m_ctx, output_buffer);
   no_out_p = FALSE;
   reverse_move_tokens (expr_buffer, output_buffer);
-  VARR_CREATE (token_t, temp_buffer, VARR_LENGTH (token_t, expr_buffer));
+  VARR_CREATE (token_t, temp_buffer, alloc, VARR_LENGTH (token_t, expr_buffer));
   for (i = j = 0; i < VARR_LENGTH (token_t, expr_buffer); i++) {
     int change_p = TRUE;
 
@@ -3418,6 +3529,35 @@ static int eval_binop_operands (c2m_ctx_t c2m_ctx, node_t tree, struct val *v1, 
     v1->u.u_val = v1->u.i_val;
   }
   return v1->uns_p;
+}
+
+/* Determine the type of an unselected #if conditional operand without evaluating it. Preprocessing
+   integers have only two arithmetic types: intmax_t and uintmax_t. */
+static int pp_unsigned_p (node_t tree) {
+  switch (tree->code) {
+  case N_CH: return !char_is_signed_p () || MIR_CHAR_MAX > MIR_INT_MAX;
+  case N_CH16:
+  case N_CH32:
+  case N_U:
+  case N_UL:
+  case N_ULL: return TRUE;
+  case N_LSH:
+  case N_RSH:
+  case N_BITWISE_NOT: return pp_unsigned_p (NL_HEAD (tree->u.ops));
+  case N_COND:
+    return pp_unsigned_p (NL_EL (tree->u.ops, 1)) || pp_unsigned_p (NL_EL (tree->u.ops, 2));
+  case N_ADD:
+  case N_SUB:
+  case N_MUL:
+  case N_DIV:
+  case N_MOD:
+  case N_AND:
+  case N_OR:
+  case N_XOR:
+    return pp_unsigned_p (NL_HEAD (tree->u.ops))
+           || (NL_EL (tree->u.ops, 1) != NULL && pp_unsigned_p (NL_EL (tree->u.ops, 1)));
+  default: return FALSE; /* Signed constants, comparisons and logical operators. */
+  }
 }
 
 static struct val eval (c2m_ctx_t c2m_ctx, node_t tree) {
@@ -3480,13 +3620,24 @@ static struct val eval (c2m_ctx_t c2m_ctx, node_t tree) {
     res.u.u_val = tree->u.ull;
     break;
   case N_BITWISE_NOT: UNOP (~); break;
-  case N_NOT: UNOP (!); break;
-  case N_EQ: BINOP (==); break;
-  case N_NE: BINOP (!=); break;
-  case N_LT: BINOP (<); break;
-  case N_LE: BINOP (<=); break;
-  case N_GT: BINOP (>); break;
-  case N_GE: BINOP (>=); break;
+  case N_NOT:
+    v1 = eval (c2m_ctx, NL_HEAD (tree->u.ops));
+    res.uns_p = FALSE;
+    res.u.i_val = v1.uns_p ? !v1.u.u_val : !v1.u.i_val;
+    break;
+#define CMP(op)                                                                               \
+  do {                                                                                        \
+    res.uns_p = FALSE;                                                                        \
+    res.u.i_val = (eval_binop_operands (c2m_ctx, tree, &v1, &v2) ? v1.u.u_val op v2.u.u_val   \
+                                                                 : v1.u.i_val op v2.u.i_val); \
+  } while (0)
+  case N_EQ: CMP (==); break;
+  case N_NE: CMP (!=); break;
+  case N_LT: CMP (<); break;
+  case N_LE: CMP (<=); break;
+  case N_GT: CMP (>); break;
+  case N_GE: CMP (>=); break;
+#undef CMP
   case N_ADD:
     if (NL_EL (tree->u.ops, 1) == NULL) {
       UNOP (+);
@@ -3504,8 +3655,19 @@ static struct val eval (c2m_ctx_t c2m_ctx, node_t tree) {
   case N_AND: BINOP (&); break;
   case N_OR: BINOP (|); break;
   case N_XOR: BINOP (^); break;
-  case N_LSH: BINOP (<<); break;
-  case N_RSH: BINOP (>>); break;
+  case N_LSH:
+  case N_RSH: {
+    uintmax_t count;
+
+    res = eval (c2m_ctx, NL_HEAD (tree->u.ops));
+    v2 = eval (c2m_ctx, NL_EL (tree->u.ops, 1));
+    count = v2.uns_p ? v2.u.u_val : (uintmax_t) v2.u.i_val;
+    if (res.uns_p)
+      res.u.u_val = tree->code == N_LSH ? res.u.u_val << count : res.u.u_val >> count;
+    else
+      res.u.i_val = tree->code == N_LSH ? res.u.i_val << count : res.u.i_val >> count;
+    break;
+  }
   case N_MUL: BINOP (*); break;
   case N_DIV:
   case N_MOD: {
@@ -3541,6 +3703,10 @@ static struct val eval (c2m_ctx_t c2m_ctx, node_t tree) {
     v1 = eval (c2m_ctx, NL_HEAD (tree->u.ops));
     cond = v1.uns_p ? v1.u.u_val != 0 : v1.u.i_val != 0;
     res = eval (c2m_ctx, NL_EL (tree->u.ops, cond ? 1 : 2));
+    if (!res.uns_p && pp_unsigned_p (NL_EL (tree->u.ops, cond ? 2 : 1))) {
+      res.uns_p = TRUE;
+      res.u.u_val = res.u.i_val;
+    }
     break;
   default:
     res.uns_p = FALSE;
@@ -3569,7 +3735,7 @@ static macro_call_t try_param_macro_call (c2m_ctx_t c2m_ctx, macro_t m, token_t 
     out_token (c2m_ctx, macro_id);
     return NULL;
   }
-  mc = new_macro_call (m, macro_id->pos);
+  mc = new_macro_call (c2m_ctx, m, macro_id->pos);
   find_args (c2m_ctx, mc);
   VARR_PUSH (macro_call_t, macro_call_stack, mc);
   return mc;
@@ -3747,7 +3913,7 @@ static void processing (c2m_ctx_t c2m_ctx, int ignore_directive_p) {
 #ifdef C2MIR_PREPRO_DEBUG
       fprintf (stderr, "# push back <EOR>\n");
 #endif
-      mc = new_macro_call (m, t->pos);
+      mc = new_macro_call (c2m_ctx, m, t->pos);
       add_tokens (mc->repl_buffer, m->replacement);
       copy_and_push_back (c2m_ctx, do_concat (c2m_ctx, mc->repl_buffer), mc->pos);
       m->ignore_p = TRUE;
@@ -3880,9 +4046,8 @@ static void pre (c2m_ctx_t c2m_ctx) {
     }
   }
   pre_out_token_func (c2m_ctx, NULL);
-  if (c2m_options->verbose_p && c2m_options->message_file != NULL)
-    fprintf (c2m_options->message_file, "    preprocessor tokens -- %lu, parse tokens -- %lu\n",
-             pptokens_num, (unsigned long) VARR_LENGTH (token_t, recorded_tokens));
+  verbose (c2m_ctx, "    preprocessor tokens -- %lu, parse tokens -- %lu",
+           (unsigned long) pptokens_num, (unsigned long) VARR_LENGTH (token_t, recorded_tokens));
 }
 
 /* ------------------------- Preprocessor End ------------------------------ */
@@ -3896,6 +4061,8 @@ DEF_HTAB (tpname_t);
 
 struct parse_ctx {
   int record_level;
+  int expr_depth; /* nesting of parenthesized expressions */
+  int depth_error_reported_p;
   size_t next_token_index;
   token_t curr_token;
   node_t curr_scope;
@@ -3939,24 +4106,10 @@ static void record_stop (c2m_ctx_t c2m_ctx, size_t mark, int restore_p) {
 
 static void syntax_error (c2m_ctx_t c2m_ctx, const char *expected_name) {
   parse_ctx_t parse_ctx = c2m_ctx->parse_ctx;
+  const char *token_name = get_token_name (c2m_ctx, curr_token->code);
 
-  FILE *f;
-
-  if ((f = c2m_options->message_file) == NULL) return;
-  print_pos (f, curr_token->pos, TRUE);
-  fprintf (f, "syntax error on %s", get_token_name (c2m_ctx, curr_token->code));
-  fprintf (f, " (expected '%s'):", expected_name);
-#if 0
-  {
-    static const int context_len = 5;
-
-    for (int i = 0; i < context_len && curr_token->code != T_EOFILE; i++) {
-      fprintf (f, " %s", curr_token->repr);
-    }
-  }
-#endif
-  fprintf (f, "\n");
-  n_errors++;
+  syntax_error_core (c2m_ctx, curr_token->pos, "syntax error on %s (expected '%s'):", token_name,
+                     expected_name);
 }
 
 static int tpname_eq (tpname_t tpname1, tpname_t tpname2, void *arg MIR_UNUSED) {
@@ -3970,9 +4123,10 @@ static htab_hash_t tpname_hash (tpname_t tpname, void *arg MIR_UNUSED) {
 }
 
 static void tpname_init (c2m_ctx_t c2m_ctx) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   parse_ctx_t parse_ctx = c2m_ctx->parse_ctx;
 
-  HTAB_CREATE (tpname_t, tpname_tab, 1000, tpname_hash, tpname_eq, NULL);
+  HTAB_CREATE (tpname_t, tpname_tab, alloc, 1000, tpname_hash, tpname_eq, NULL);
 }
 
 static int tpname_find (c2m_ctx_t c2m_ctx, node_t id, node_t scope, tpname_t *res) {
@@ -4123,7 +4277,18 @@ D (primary_expr) {
       P (compound_stmt);
       r = new_node1 (c2m_ctx, N_STMTEXPR, r);
     } else {
+      /* Each '(' re-enters the whole expression grammar. Unbounded nesting exhausts the stack.
+         Reject it with a diagnostic. */
+      if (++parse_ctx->expr_depth > 256) {
+        parse_ctx->expr_depth--;
+        if (!parse_ctx->depth_error_reported_p) {
+          parse_ctx->depth_error_reported_p = TRUE;
+          syntax_error_core (c2m_ctx, curr_token->pos, "expression nesting too deep");
+        }
+        return err_node;
+      }
       P (expr);
+      parse_ctx->expr_depth--;
     }
     if (M (')')) return r;
   } else if (MP (T_GENERIC, pos)) {
@@ -4367,6 +4532,8 @@ static node_t try_attr_spec (c2m_ctx_t c2m_ctx, pos_t pos, node_t *asm_part) {
     else {
       /*warning (c2m_ctx, pos, "GCC attributes are not implemented -- ignoring them")*/
     }
+    node_t r2;
+    while ((r2 = TRY (attr_spec)) != err_node) op_flat_append (c2m_ctx, r, r2);
   }
   return r;
 }
@@ -4497,7 +4664,6 @@ DA (declaration_specs) {
     } else if ((r = TRY_A (type_spec, prev_type_spec)) != err_node) {
       prev_type_spec = r;
     } else if ((r = try_attr_spec (c2m_ctx, spec_pos, FALSE)) != err_node && r != NULL) {
-      continue; /* ignore attrs for declaration specs (type attrs) */
     } else
       break;
     op_append (c2m_ctx, list, r);
@@ -5394,16 +5560,12 @@ D (transl_unit) {
   return new_node1 (c2m_ctx, N_MODULE, list);
 }
 
-static void fatal_error (c2m_ctx_t c2m_ctx, C_error_code_t code MIR_UNUSED, const char *message) {
-  if (c2m_options->message_file != NULL) fprintf (c2m_options->message_file, "%s\n", message);
-  longjmp (c2m_ctx->env, 1);
-}
-
 static void kw_add (c2m_ctx_t c2m_ctx, const char *name, token_code_t tc, size_t flags) {
   str_add (c2m_ctx, name, strlen (name) + 1, tc, flags, TRUE);
 }
 
 static void parse_init (c2m_ctx_t c2m_ctx) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   parse_ctx_t parse_ctx;
 
   c2m_ctx->parse_ctx = parse_ctx = c2mir_calloc (c2m_ctx, sizeof (struct parse_ctx));
@@ -5412,8 +5574,8 @@ static void parse_init (c2m_ctx_t c2m_ctx) {
   record_level = 0;
   curr_uid = 0;
   init_streams (c2m_ctx);
-  VARR_CREATE (token_t, recorded_tokens, 32);
-  VARR_CREATE (token_t, buffered_tokens, 32);
+  VARR_CREATE (token_t, recorded_tokens, alloc, 32);
+  VARR_CREATE (token_t, buffered_tokens, alloc, 32);
   pre_init (c2m_ctx);
   kw_add (c2m_ctx, "_Bool", T_BOOL, 0);
   kw_add (c2m_ctx, "_Complex", T_COMPLEX, 0);
@@ -5490,7 +5652,8 @@ static void parse_finish (c2m_ctx_t c2m_ctx) {
   pre_finish (c2m_ctx);
   tpname_finish (c2m_ctx);
   finish_streams (c2m_ctx);
-  free (c2m_ctx->parse_ctx);
+  MIR_free (c2m_alloc (c2m_ctx), c2m_ctx->parse_ctx);
+  c2m_ctx->parse_ctx = NULL;
 }
 
 #undef P
@@ -5588,8 +5751,9 @@ static htab_hash_t symbol_hash (symbol_t s, void *arg MIR_UNUSED) {
 static void symbol_clear (symbol_t sym, void *arg MIR_UNUSED) { VARR_DESTROY (node_t, sym.defs); }
 
 static void symbol_init (c2m_ctx_t c2m_ctx) {
-  HTAB_CREATE_WITH_FREE_FUNC (symbol_t, symbol_tab, 5000, symbol_hash, symbol_eq, symbol_clear,
-                              NULL);
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
+  HTAB_CREATE_WITH_FREE_FUNC (symbol_t, symbol_tab, alloc, 5000, symbol_hash, symbol_eq,
+                              symbol_clear, NULL);
 }
 
 static int symbol_find (c2m_ctx_t c2m_ctx, enum symbol_mode mode, node_t id, node_t scope,
@@ -5607,6 +5771,7 @@ static int symbol_find (c2m_ctx_t c2m_ctx, enum symbol_mode mode, node_t id, nod
 
 static void symbol_insert (c2m_ctx_t c2m_ctx, enum symbol_mode mode, node_t id, node_t scope,
                            node_t def_node, node_t aux_node) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   symbol_t el, symbol;
 
   symbol.mode = mode;
@@ -5614,16 +5779,17 @@ static void symbol_insert (c2m_ctx_t c2m_ctx, enum symbol_mode mode, node_t id, 
   symbol.scope = scope;
   symbol.def_node = def_node;
   symbol.aux_node = aux_node;
-  VARR_CREATE (node_t, symbol.defs, 4);
+  VARR_CREATE (node_t, symbol.defs, alloc, 4);
   VARR_PUSH (node_t, symbol.defs, def_node);
   HTAB_DO (symbol_t, symbol_tab, symbol, HTAB_INSERT, el);
 }
 
 static void symbol_def_replace (c2m_ctx_t c2m_ctx, symbol_t symbol, node_t def_node) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   symbol_t el;
   VARR (node_t) * defs;
 
-  VARR_CREATE (node_t, defs, 4);
+  VARR_CREATE (node_t, defs, alloc, 4);
   for (size_t i = 0; i < VARR_LENGTH (node_t, symbol.defs); i++)
     VARR_PUSH (node_t, defs, VARR_GET (node_t, symbol.defs, i));
   symbol.defs = defs;
@@ -5687,6 +5853,10 @@ static int char_type_p (const struct type *type) {
   return (type->mode == TM_BASIC
           && (type->u.basic_type == TP_CHAR || type->u.basic_type == TP_SCHAR
               || type->u.basic_type == TP_UCHAR));
+}
+
+static int bool_type_p (const struct type *type) {
+  return (type->mode == TM_BASIC && type->u.basic_type == TP_BOOL);
 }
 
 static int standard_integer_type_p (const struct type *type) {
@@ -5831,9 +6001,9 @@ struct expr {
 struct decl_spec {
   unsigned int typedef_p : 1, extern_p : 1, static_p : 1;
   unsigned int auto_p : 1, register_p : 1, thread_local_p : 1;
-  unsigned int inline_p : 1, no_return_p : 1; /* func specifiers  */
-  int align;                                  // negative value means undefined
-  node_t align_node;                          //  strictest valid N_ALIGNAS node
+  unsigned int inline_p : 1, always_inline_p : 1, no_return_p : 1; /* func specifiers  */
+  int align;                                                       // negative value means undefined
+  node_t align_node;    //  strictest valid N_ALIGNAS node
   node_code_t linkage;  // N_IGNORE - none, N_STATIC - internal, N_EXTERN - external
   struct type *type;
 };
@@ -5859,16 +6029,12 @@ struct node_scope {
 struct decl {
   /* true if address is taken, reg can be used or is used: */
   unsigned addr_p : 1, reg_p : 1, asm_p : 1, used_p : 1;
-  int bit_offset, width; /* for bitfields, -1 bit_offset for non bitfields. */
-  mir_size_t offset;     /* var offset in frame or bss */
-  node_t scope;          /* declaration scope */
-  /* The next 2 members are used only for param decls. The 1st member is number of the start MIR
-     func arg. The 2nd one is number or MIR func args used to pass param value, it is positive
-     only for aggregates passed by value.  */
-  uint32_t param_args_start, param_args_num;
+  int bit_offset, width;                     /* for bitfields, -1 bit_offset for non bitfields. */
+  mir_size_t offset;                         /* var offset in frame or bss */
+  node_t scope;                              /* declaration scope */
+  uint32_t param_args_start, param_args_num; /* currently unused */
   struct decl_spec decl_spec;
-  /* Unnamed member if this scope is anon struct/union for the member,
-     NULL otherwise: */
+  /* Unnamed member if this scope is anon struct/union for the member, NULL otherwise: */
   node_t containing_unnamed_anon_struct_union_member;
   union {
     const char *asm_str; /* register name for global reg used and defined only if asm_p */
@@ -6079,11 +6245,10 @@ static void aux_set_type_align (c2m_ctx_t c2m_ctx, struct type *type) {
         if (member->code == N_MEMBER) {
           decl_t decl = member->attr;
           node_t width = NL_EL (member->u.ops, 3);
-          struct expr *expr;
 
-          if (type->mode == TM_UNION && width->code != N_IGNORE && (expr = width->attr)->const_p
-              && expr->c.u_val == 0)
-            continue;
+          /* Unnamed bitfields affect the position of following members, but do not affect the
+             alignment of the containing type. */
+          if (width->code != N_IGNORE && NL_EL (member->u.ops, 1)->code == N_IGNORE) continue;
           member_align = type_align (decl->decl_spec.type);
           if (align < member_align) align = member_align;
         }
@@ -6114,56 +6279,6 @@ static mir_size_t var_size (c2m_ctx_t c2m_ctx, struct type *type) {
   mir_size_t size = raw_type_size (c2m_ctx, type);
 
   return round_size (size, var_align (c2m_ctx, type));
-}
-
-/* BOUND_BIT is used only if BF_P and updated only if BITS >= 0  */
-static void update_field_layout (int *bf_p, mir_size_t *overall_size, mir_size_t *offset,
-                                 int *bound_bit, mir_size_t prev_field_type_size,
-                                 mir_size_t field_type_size, int field_type_align, int bits) {
-  mir_size_t start_offset, curr_offset, prev_field_offset = *offset;
-
-  assert (field_type_size > 0 && field_type_align > 0);
-  start_offset = curr_offset
-    = (*overall_size + field_type_align - 1) / field_type_align * field_type_align;
-  if ((long) start_offset < field_type_align && bits >= 0) *bound_bit = 0;
-  for (;; start_offset = curr_offset) {
-    if ((long) curr_offset < field_type_align) {
-      if (bits >= 0) *bound_bit += bits;
-      break;
-    }
-    curr_offset -= field_type_align;
-    if (!*bf_p) { /* previous is a regular field: */
-      if (curr_offset < prev_field_offset + prev_field_type_size) {
-        if (bits >= 0) {
-          *bound_bit
-            = (int) (prev_field_offset + prev_field_type_size - curr_offset) * MIR_CHAR_BIT;
-          if (*bound_bit + bits <= (long) field_type_size * MIR_CHAR_BIT) continue;
-          *bound_bit = bits;
-          if (prev_field_offset + prev_field_type_size > start_offset)
-            *bound_bit
-              += (int) (prev_field_offset + prev_field_type_size - start_offset) * MIR_CHAR_BIT;
-        }
-        break;
-      }
-    } else if (bits < 0) { /* bitfield then regular field: */
-      if (curr_offset < prev_field_offset + (*bound_bit + MIR_CHAR_BIT - 1) / MIR_CHAR_BIT) break;
-    } else { /* bitfield then another bitfield: */
-      if ((curr_offset + field_type_size) * MIR_CHAR_BIT
-          < prev_field_offset * MIR_CHAR_BIT + *bound_bit + bits) {
-        if (start_offset * MIR_CHAR_BIT >= prev_field_offset * MIR_CHAR_BIT + *bound_bit) {
-          *bound_bit = bits;
-        } else {
-          *bound_bit = (int) (prev_field_offset * MIR_CHAR_BIT + *bound_bit + bits
-                              - start_offset * MIR_CHAR_BIT);
-        }
-        break;
-      }
-    }
-  }
-  *bf_p = bits >= 0;
-  *offset = start_offset;
-  if (*overall_size < start_offset + field_type_size)
-    *overall_size = start_offset + field_type_size;
 }
 
 /* Update offsets inside unnamed anonymous struct/union member. */
@@ -6206,8 +6321,8 @@ static void set_type_layout (c2m_ctx_t c2m_ctx, struct type *type) {
   } else if (type->mode == TM_UNDEF) {
     overall_size = sizeof (int); /* error type */
   } else {
-    int bf_p = FALSE, bits = -1, bound_bit = 0;
-    mir_size_t offset = 0, prev_size = 0;
+    mir_size_t bit_pos = 0, raw_end = 0;
+    int union_p = type->mode == TM_UNION;
 
     assert (type->mode == TM_STRUCT || type->mode == TM_UNION);
     if (incomplete_type_p (c2m_ctx, type)) {
@@ -6217,8 +6332,8 @@ static void set_type_layout (c2m_ctx_t c2m_ctx, struct type *type) {
            el = NL_NEXT (el))
         if (el->code == N_MEMBER) {
           decl_t decl = el->attr;
-          int member_align;
-          mir_size_t member_size;
+          int member_align, bits = -1, named_p;
+          mir_size_t member_size, type_bits;
           node_t width = NL_EL (el->u.ops, 3);
           struct expr *expr;
           int anon_process_p = (!type->unnamed_anon_struct_union_member_type_p
@@ -6227,25 +6342,89 @@ static void set_type_layout (c2m_ctx_t c2m_ctx, struct type *type) {
 
           if (anon_process_p) update_members_offset (decl->decl_spec.type, MIR_SIZE_MAX);
           set_type_layout (c2m_ctx, decl->decl_spec.type);
-          if ((member_size = type_size (c2m_ctx, decl->decl_spec.type)) == 0) continue;
+          member_size = type_size (c2m_ctx, decl->decl_spec.type);
+          /* An unspecified array bound is a flexible array member here, not one element of storage.
+           */
+          if (decl->decl_spec.type->mode == TM_ARR
+              && decl->decl_spec.type->u.arr_type->size->code == N_IGNORE)
+            member_size = 0;
           member_align = type_align (decl->decl_spec.type);
+          if (member_size == 0) {
+            /* Zero-size member occupies no storage, but still has a position. Do not let it grow
+             * the type. */
+            mir_size_t pos = bit_pos;
+
+            if (!union_p) {
+              pos = (pos + MIR_CHAR_BIT - 1) / MIR_CHAR_BIT * MIR_CHAR_BIT;
+              if (decl->decl_spec.align > member_align) member_align = decl->decl_spec.align;
+              pos = (pos + member_align * MIR_CHAR_BIT - 1) / (member_align * MIR_CHAR_BIT)
+                    * (member_align * MIR_CHAR_BIT);
+            }
+            decl->offset = union_p ? 0 : pos / MIR_CHAR_BIT;
+            decl->bit_offset = -1;
+            decl->width = -1;
+            bit_pos = union_p ? 0 : pos;
+            continue;
+          }
+          assert (member_align > 0);
+          type_bits = member_size * MIR_CHAR_BIT;
           bits
             = width->code == N_IGNORE || !(expr = width->attr)->const_p ? -1 : (int) expr->c.u_val;
-          update_field_layout (&bf_p, &overall_size, &offset, &bound_bit, prev_size, member_size,
-                               member_align, bits);
-          prev_size = member_size;
-          decl->offset = offset;
-          decl->bit_offset = bits < 0 ? -1 : bound_bit - bits;
-          if (bits == 0) bf_p = FALSE;
-          decl->width = bits;
-          if (type->mode == TM_UNION) {
-            offset = prev_size = 0;
-            bf_p = FALSE;
-            bits = -1;
-            bound_bit = 0;
+          named_p = NL_EL (el->u.ops, 1)->code != N_IGNORE;
+          if (union_p) bit_pos = 0; /* Each union member starts at bit zero. */
+
+          if (bits < 0) { /* A regular member, including an anonymous aggregate. */
+            /* A regular member cannot share a byte with a bitfield. */
+            bit_pos = (bit_pos + MIR_CHAR_BIT - 1) / MIR_CHAR_BIT * MIR_CHAR_BIT;
+            bit_pos = (bit_pos + member_align * MIR_CHAR_BIT - 1) / (member_align * MIR_CHAR_BIT)
+                      * (member_align * MIR_CHAR_BIT);
+            decl->offset = union_p ? 0 : bit_pos / MIR_CHAR_BIT;
+            decl->bit_offset = -1;
+            decl->width = -1;
+            bit_pos += type_bits;
+            if (union_p) {
+              if (raw_end < member_size) raw_end = member_size;
+            } else if (raw_end < bit_pos / MIR_CHAR_BIT) {
+              raw_end = bit_pos / MIR_CHAR_BIT;
+            }
+          } else if (bits == 0) { /* An unnamed zero-width bitfield. */
+            bit_pos = (bit_pos + type_bits - 1) / type_bits * type_bits;
+            decl->offset = union_p ? 0 : bit_pos / MIR_CHAR_BIT;
+            decl->bit_offset = union_p ? 0 : bit_pos % MIR_CHAR_BIT;
+            decl->width = 0;
+            /* A zero-width union bitfield has no extent.  In a struct the aligned position still
+               contributes to the final extent. */
+            if (!union_p && raw_end < (bit_pos + MIR_CHAR_BIT - 1) / MIR_CHAR_BIT)
+              raw_end = (bit_pos + MIR_CHAR_BIT - 1) / MIR_CHAR_BIT;
+          } else { /* A nonzero bitfield. */
+            mir_size_t start, base;
+
+            /* A bitfield may not span more declared-type units than its type itself. Equality fits,
+               otherwise move to the next unit. */
+            if (bit_pos % type_bits + bits > type_bits)
+              bit_pos = (bit_pos + type_bits - 1) / type_bits * type_bits;
+            start = bit_pos;
+            base = union_p ? 0 : (start / (member_align * MIR_CHAR_BIT)) * member_align;
+            decl->offset = base;
+            decl->bit_offset = start - base * MIR_CHAR_BIT;
+            decl->width = bits;
+            bit_pos = start + bits;
+            if (union_p) {
+              mir_size_t extent = named_p ? member_size : (bits + MIR_CHAR_BIT - 1) / MIR_CHAR_BIT;
+
+              if (raw_end < extent) raw_end = extent;
+            } else {
+              /* Keep full declared storage for named bitfields: local and global initialization may
+                 need to clear the whole object. Unnamed bitfields need only their actual bit
+                 extent. */
+              if (named_p && raw_end < base + member_size) raw_end = base + member_size;
+              if (raw_end < (bit_pos + MIR_CHAR_BIT - 1) / MIR_CHAR_BIT)
+                raw_end = (bit_pos + MIR_CHAR_BIT - 1) / MIR_CHAR_BIT;
+            }
           }
           if (anon_process_p) update_members_offset (decl->decl_spec.type, decl->offset);
         }
+      overall_size = raw_end;
     }
   }
   /* we might need raw_size for alignment calculations */
@@ -6281,8 +6460,7 @@ static int incomplete_type_p (c2m_ctx_t c2m_ctx, struct type *type) {
 
     if (NL_EL (n->u.ops, 1)->code == N_IGNORE) return TRUE;
     for (scope = curr_scope; scope != NULL && scope != top_scope && scope != n;
-         scope = ((struct node_scope *) scope->attr)->scope)
-      ;
+         scope = ((struct node_scope *) scope->attr)->scope);
     return scope == n;
   }
   case TM_PTR: return FALSE;
@@ -6315,7 +6493,7 @@ static void cast_value (struct expr *to_e, struct expr *from_e, struct type *to)
     CONV (TP_BOOL, mir_bool, u_val, mfrom) CONV (TP_UCHAR, mir_uchar, u_val, mfrom);     \
     CONV (TP_USHORT, mir_ushort, u_val, mfrom) CONV (TP_UINT, mir_uint, u_val, mfrom);   \
     CONV (TP_ULONG, mir_ulong, u_val, mfrom) CONV (TP_ULLONG, mir_ullong, u_val, mfrom); \
-    CONV (TP_SCHAR, mir_char, i_val, mfrom);                                             \
+    CONV (TP_SCHAR, mir_schar, i_val, mfrom);                                            \
     CONV (TP_SHORT, mir_short, i_val, mfrom) CONV (TP_INT, mir_int, i_val, mfrom);       \
     CONV (TP_LONG, mir_long, i_val, mfrom) CONV (TP_LLONG, mir_llong, i_val, mfrom);     \
     CONV (TP_FLOAT, mir_float, d_val, mfrom) CONV (TP_DOUBLE, mir_double, d_val, mfrom); \
@@ -6365,6 +6543,15 @@ static void cast_value (struct expr *to_e, struct expr *from_e, struct type *to)
     temp2.u.basic_type = get_enum_basic_type (from);
     from = &temp2;
   }
+  if (bool_type_p (to)) {
+    /* C 6.3.1.2: conversion to _Bool yields 0 for zero and 1 otherwise. A plain truncation (e.g.
+       (uint8_t) 256 == 0, (uint8_t) 2.5 == 2) is wrong for integers and floats alike. */
+    to_e->c.u_val = (from->mode == TM_PTR           ? from_e->c.u_val != 0
+                     : floating_type_p (from)       ? from_e->c.d_val != 0.0
+                     : signed_integer_type_p (from) ? from_e->c.i_val != 0
+                                                    : from_e->c.u_val != 0);
+    return;
+  }
   if (to->mode == from->mode && (from->mode == TM_PTR || from->mode == TM_ENUM)) {
     to_e->c = from_e->c;
   } else if (from->mode == TM_PTR) {
@@ -6405,7 +6592,7 @@ static void convert_value (struct expr *e, struct type *to) { cast_value (e, e, 
 
 static int non_reg_decl_spec_p (struct decl_spec *ds) {
   return (ds->typedef_p || ds->extern_p || ds->static_p || ds->auto_p || ds->thread_local_p
-          || ds->inline_p || ds->no_return_p || ds->align_node);
+          || ds->inline_p || ds->always_inline_p || ds->no_return_p || ds->align_node);
 }
 
 static void create_node_scope (c2m_ctx_t c2m_ctx, node_t node) {
@@ -6559,8 +6746,7 @@ static void make_type_complete (c2m_ctx_t c2m_ctx, struct type *type) {
 
 static node_t skip_struct_scopes (node_t scope) {
   for (; scope != NULL && (scope->code == N_STRUCT || scope->code == N_UNION);
-       scope = ((struct node_scope *) scope->attr)->scope)
-    ;
+       scope = ((struct node_scope *) scope->attr)->scope);
   return scope;
 }
 static void check (c2m_ctx_t c2m_ctx, node_t node, node_t context);
@@ -6583,7 +6769,7 @@ static struct decl_spec check_decl_spec (c2m_ctx_t c2m_ctx, node_t r, node_t dec
   r->attr = res = reg_malloc (c2m_ctx, sizeof (struct decl_spec));
   res->typedef_p = res->extern_p = res->static_p = FALSE;
   res->auto_p = res->register_p = res->thread_local_p = FALSE;
-  res->inline_p = res->no_return_p = FALSE;
+  res->inline_p = res->always_inline_p = res->no_return_p = FALSE;
   res->align = -1;
   res->align_node = NULL;
   res->linkage = N_IGNORE;
@@ -6893,6 +7079,23 @@ static struct decl_spec check_decl_spec (c2m_ctx_t c2m_ctx, node_t r, node_t dec
         if (align != 0 && res->align < align) {
           res->align = align;
           res->align_node = n;
+        }
+      }
+      break;
+    }
+    case N_LIST: {
+      node_t attr;
+      for (attr = NL_HEAD (n->u.ops); attr != NULL; attr = NL_NEXT (attr)) {
+        node_t attr_id;
+        if (attr->code != N_ATTR) continue;
+        attr_id = NL_HEAD (attr->u.ops);
+        if (attr_id->code != N_ID) continue;
+        if (strcmp (attr_id->u.s.s, "always_inline") == 0
+            || strcmp (attr_id->u.s.s, "__always_inline__") == 0) {
+          if (!func_p)
+            error (c2m_ctx, POS (n), "non-function declaration with always_inline");
+          else
+            res->always_inline_p = TRUE;
         }
       }
       break;
@@ -7334,13 +7537,14 @@ static node_t get_adjacent_member (node_t member, int next_p) {
 }
 
 static int update_init_object_path (c2m_ctx_t c2m_ctx, size_t mark, struct type *value_type,
-                                    int list_p) {
+                                    int list_p, int *descended_p) {
   init_object_t init_object;
   struct type *el_type;
   node_t size_node;
   mir_llong size_val;
   struct expr *sexpr;
 
+  if (descended_p != NULL) *descended_p = FALSE;
   for (;;) {
     for (;;) {
       if (mark == VARR_LENGTH (init_object_t, init_object_path)) return FALSE;
@@ -7367,8 +7571,7 @@ static int update_init_object_path (c2m_ctx_t c2m_ctx, size_t mark, struct type 
                && (init_object.u.curr_member->code != N_MEMBER
                    || (NL_EL (init_object.u.curr_member->u.ops, 1)->code == N_IGNORE
                        && !anon_struct_union_type_member_p (init_object.u.curr_member)));
-               init_object.u.curr_member = NL_NEXT (init_object.u.curr_member))
-            ;
+               init_object.u.curr_member = NL_NEXT (init_object.u.curr_member));
         } else if (init_object.container_type->mode == TM_UNION
                    && !init_object.field_designator_p) { /* no next union member: */
           init_object.u.curr_member = NULL;
@@ -7397,6 +7600,7 @@ static int update_init_object_path (c2m_ctx_t c2m_ctx, size_t mark, struct type 
     } else {
       init_object.u.curr_member = NULL;
     }
+    if (descended_p != NULL) *descended_p = TRUE;
     VARR_PUSH (init_object_t, init_object_path, init_object);
   }
 }
@@ -7426,11 +7630,13 @@ static int update_path_and_do (c2m_ctx_t c2m_ctx, int go_inside_p,
   init_object_t init_object;
   mir_llong index;
   struct type *el_type;
+  int descended_p = FALSE, string_array_p = FALSE;
   struct expr *value_expr = value->attr;
 
   if (!update_init_object_path (c2m_ctx, mark, value_expr == NULL ? NULL : value_expr->type,
                                 !go_inside_p || value->code == N_LIST
-                                  || value->code == N_COMPOUND_LITERAL)) {
+                                  || value->code == N_COMPOUND_LITERAL,
+                                &descended_p)) {
     error (c2m_ctx, pos, "excess elements in %s initializer", detail);
     return FALSE;
   }
@@ -7438,10 +7644,10 @@ static int update_path_and_do (c2m_ctx_t c2m_ctx, int go_inside_p,
   init_object = VARR_LAST (init_object_t, init_object_path);
   if (init_object.container_type->mode == TM_ARR) {
     el_type = init_object.container_type->u.arr_type->el_type;
+    string_array_p = descended_p && init_compatible_string_p (value, el_type);
     action (c2m_ctx, NULL,
-            (init_compatible_string_p (value, el_type)
-               ? &init_object.container_type
-               : &init_object.container_type->u.arr_type->el_type),
+            (string_array_p ? &init_object.container_type
+                            : &init_object.container_type->u.arr_type->el_type),
             value, const_only_p, FALSE);
   } else if (init_object.container_type->mode == TM_STRUCT
              || init_object.container_type->mode == TM_UNION) {
@@ -7455,6 +7661,9 @@ static int update_path_and_do (c2m_ctx_t c2m_ctx, int go_inside_p,
         && *max_index < (index = init_object.u.curr_index))
       *max_index = index;
   }
+  /* A string initializes the whole array element, so its array frame must not affect the path for
+     the next element. */
+  if (string_array_p) VARR_POP (init_object_t, init_object_path);
   return TRUE;
 }
 
@@ -7481,7 +7690,11 @@ static int check_const_addr_p (c2m_ctx_t c2m_ctx, node_t r, node_t *base, mir_ll
     *base = r;
     *offset = 0;
     *deref = 0;
-    return curr_scope == top_scope;
+    /* A string literal has static storage duration at ANY scope (C11
+       6.4.5p6), so its address is a valid address constant in a static
+       initializer even inside a function.  The static-init data emitter
+       handles an N_STR base at any scope (get_string_data). */
+    return TRUE;
   case N_LABEL_ADDR:
     *base = r;
     *offset = 0;
@@ -7670,8 +7883,11 @@ static void check_initializer (c2m_ctx_t c2m_ctx, decl_t member_decl MIR_UNUSED,
   int addr_p = FALSE; /* to remove an uninitialized warning */
 
   literal = get_compound_literal (initializer, &addr_p);
-  if (literal != NULL && !addr_p && initializer->code != N_STR && initializer->code != N_STR16
-      && initializer->code != N_STR32) {
+  if (literal != NULL && !addr_p && type->mode != TM_PTR && initializer->code != N_STR
+      && initializer->code != N_STR16 && initializer->code != N_STR32) {
+    /* Unwrap only for non-pointer targets.  For a pointer target the literal itself must be
+       initialized (its address), not its elements: unwrapping made `int *p = (int[]){42}` store 42
+       and `int *p = (int[]){7, 8}` a spurious excess-elements error. */
     cexpr = initializer->attr;
     check_assignment_types (c2m_ctx, type, NULL, cexpr, initializer);
     initializer = NL_EL (literal->u.ops, 1);
@@ -7680,12 +7896,22 @@ check_one_value:
   if (initializer->code != N_LIST
       && !(type->mode == TM_ARR
            && init_compatible_string_p (initializer, type->u.arr_type->el_type))) {
+    if ((initializer->code == N_STR || initializer->code == N_STR16 || initializer->code == N_STR32)
+        && type->mode != TM_ARR && type->mode != TM_PTR) {
+      error (c2m_ctx, POS (initializer), "string initializer for non-array type");
+      return;
+    }
     if ((cexpr = initializer->attr)->const_p || initializer->code == N_STR
         || initializer->code == N_STR16 || initializer->code == N_STR32 || !const_only_p) {
       check_assignment_types (c2m_ctx, type, NULL, cexpr, initializer);
     } else {
       setup_const_addr_p (c2m_ctx, initializer);
-      if ((cexpr = initializer->attr)->const_addr_p || (literal != NULL && addr_p))
+      /* A bare array compound literal is a constant address when used as a pointer initializer (its
+         storage has static storage duration), even though check_const_addr_p has no literal case.
+       */
+      if ((cexpr = initializer->attr)->const_addr_p || (literal != NULL && addr_p)
+          || (literal != NULL && type->mode == TM_PTR && cexpr->type->mode == TM_PTR
+              && cexpr->type->arr_type != NULL))
         check_assignment_types (c2m_ctx, type, NULL, cexpr, initializer);
       else
         error (c2m_ctx, POS (initializer),
@@ -7703,7 +7929,7 @@ check_one_value:
            && ((str = NL_EL (init->u.ops, 1))->code == N_STR || str->code == N_STR16
                || str->code == N_STR32)))
       && type->mode == TM_ARR && init_compatible_string_p (str, type->u.arr_type->el_type)) {
-    len = str->u.s.len;
+    len = str->u.s.len / (str->code == N_STR ? 1 : str->code == N_STR16 ? 2 : 4);
     if (incomplete_type_p (c2m_ctx, type)) {
       assert (len < MIR_INT_MAX);
       type->u.arr_type->size = new_i_node (c2m_ctx, (long) len, POS (type->u.arr_type->size));
@@ -7910,11 +8136,10 @@ static void create_decl (c2m_ctx_t c2m_ctx, node_t scope, node_t decl_node,
     if (scope != top_scope && decl->decl_spec.linkage == N_EXTERN)
       def_symbol (c2m_ctx, S_REGULAR, id, top_scope, decl_node, N_EXTERN);
     if (func_p && decl->decl_spec.thread_local_p) {
-      error (c2m_ctx, POS (id), "thread local function declaration");
-      if (c2m_options->message_file != NULL) {
-        if (id->code != N_IGNORE) fprintf (c2m_options->message_file, " of %s", id->u.s.s);
-        fprintf (c2m_options->message_file, "\n");
-      }
+      if (id->code != N_IGNORE)
+        error (c2m_ctx, POS (id), "thread local function declaration of %s", id->u.s.s);
+      else
+        error (c2m_ctx, POS (id), "thread local function declaration");
     }
   }
   if (initializer == NULL || initializer->code == N_IGNORE) return;
@@ -8404,6 +8629,10 @@ static const char *check_attrs (c2m_ctx_t c2m_ctx, node_t r, decl_t decl, node_t
     assert (n->code == N_ATTR);
     id = NL_HEAD (n->u.ops);
     assert (id->code == N_ID);
+    if (strcmp (id->u.s.s, "always_inline") == 0 || strcmp (id->u.s.s, "__always_inline__") == 0) {
+      if (check_p) decl->decl_spec.always_inline_p = TRUE;
+      continue;
+    }
     if (strcmp (id->u.s.s, "antialias") != 0) continue;
     list = NL_NEXT (id);
     assert (list->code == N_LIST);
@@ -8526,7 +8755,7 @@ static void check (c2m_ctx_t c2m_ctx, node_t r, node_t context) {
     arr_type->el_type->pos_node = r;
     arr_type->el_type->mode = TM_BASIC;
     arr_type->el_type->u.basic_type = size == 1 ? TP_CHAR : get_uint_basic_type (size);
-    arr_type->size = new_i_node (c2m_ctx, (long) r->u.s.len, POS (r));
+    arr_type->size = new_i_node (c2m_ctx, (long) (r->u.s.len / size), POS (r));
     check (c2m_ctx, arr_type->size, NULL);
     break;
   }
@@ -9139,8 +9368,7 @@ static void check (c2m_ctx_t c2m_ctx, node_t r, node_t context) {
     for (n_spec_index = (int) VARR_LENGTH (node_t, context_stack) - 1;
          n_spec_index >= 0 && (n = VARR_GET (node_t, context_stack, n_spec_index)) != NULL
          && n->code != N_SPEC_DECL;
-         n_spec_index--)
-      ;
+         n_spec_index--);
     if (n_spec_index < (int) VARR_LENGTH (node_t, context_stack) - 1
         && (n_spec_index < 0
             || !get_compound_literal (VARR_GET (node_t, context_stack, n_spec_index + 1), &addr_p)
@@ -9435,8 +9663,7 @@ static void check (c2m_ctx_t c2m_ctx, node_t r, node_t context) {
         error (c2m_ctx, POS (r), "asm register decl should be at the top level");
       } else {
         asm_str = NL_HEAD (asm_part->u.ops)->u.s.s;
-        for (i = 0; asm_str[i] != '\0' && _MIR_name_char_p (c2m_ctx->ctx, asm_str[i], i == 0); i++)
-          ;
+        for (i = 0; asm_str[i] != '\0' && _MIR_name_char_p (c2m_ctx->ctx, asm_str[i], i == 0); i++);
         if (asm_str[i] != '\0') {
           error (c2m_ctx, POS (r), "asm register name %s contains wrong char '%c'", asm_str,
                  asm_str[i]);
@@ -9725,6 +9952,18 @@ static void check (c2m_ctx_t c2m_ctx, node_t r, node_t context) {
     t1 = e1->type;
     e = create_expr (c2m_ctx, r);
     *e->type = *t1;
+    /* Reserve a frame slot for struct/union results so that sibling statement-expressions get
+       independent storage without a dynamic ALLOCA (which would overflow the stack in a loop): */
+    if (func_block_scope != NULL && (t1->mode == TM_STRUCT || t1->mode == TM_UNION)) {
+      struct node_scope *fns = func_block_scope->attr;
+      mir_size_t size = type_size (c2m_ctx, t1);
+      mir_size_t align = var_align (c2m_ctx, t1);
+
+      fns->size = round_size (fns->size, align);
+      e->c.u_val = fns->size;
+      fns->size += size;
+      fns->stack_var_p = TRUE;
+    }
     break;
   }
   case N_BLOCK:
@@ -10031,20 +10270,21 @@ static void do_context (c2m_ctx_t c2m_ctx, node_t r) {
 }
 
 static void context_init (c2m_ctx_t c2m_ctx) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   check_ctx_t check_ctx;
 
   c2m_ctx->check_ctx = check_ctx = c2mir_calloc (c2m_ctx, sizeof (struct check_ctx));
   n_i1_node = new_i_node (c2m_ctx, 1, no_pos);
-  VARR_CREATE (node_t, context_stack, 64);
+  VARR_CREATE (node_t, context_stack, alloc, 64);
   check (c2m_ctx, n_i1_node, NULL);
   func_block_scope = curr_scope = NULL;
-  VARR_CREATE (node_t, label_uses, 0);
+  VARR_CREATE (node_t, label_uses, alloc, 0);
   symbol_init (c2m_ctx);
   in_params_p = FALSE;
   curr_unnamed_anon_struct_union_member = NULL;
-  HTAB_CREATE (case_t, case_tab, 100, case_hash, case_eq, NULL);
-  VARR_CREATE (decl_t, func_decls_for_allocation, 1024);
-  VARR_CREATE (node_t, possible_incomplete_decls, 512);
+  HTAB_CREATE (case_t, case_tab, alloc, 100, case_hash, case_eq, NULL);
+  VARR_CREATE (decl_t, func_decls_for_allocation, alloc, 1024);
+  VARR_CREATE (node_t, possible_incomplete_decls, alloc, 512);
 }
 
 static void context_finish (c2m_ctx_t c2m_ctx) {
@@ -10057,7 +10297,8 @@ static void context_finish (c2m_ctx_t c2m_ctx) {
   if (case_tab != NULL) HTAB_DESTROY (case_t, case_tab);
   if (func_decls_for_allocation != NULL) VARR_DESTROY (decl_t, func_decls_for_allocation);
   if (possible_incomplete_decls != NULL) VARR_DESTROY (node_t, possible_incomplete_decls);
-  free (c2m_ctx->check_ctx);
+  MIR_free (c2m_alloc (c2m_ctx), c2m_ctx->check_ctx);
+  c2m_ctx->check_ctx = NULL;
 }
 
 /* ------------------------ Context Checker Finish ---------------------------- */
@@ -10072,8 +10313,8 @@ static const char *RET_ADDR_NAME = "Ret_Addr";
 /* New attribute for non-empty label LIST is a MIR label.  */
 
 /* MIR var naming:
-   {I|U|i|u|f|d}_<integer> -- temporary of I64, U64, I32, U32, F, D type
-   {I|U|i|u|f|d}<scope_number>_<name> -- variable with of original <name> of the corresponding
+   {I|U|i|u|f|d|D}_<integer> -- temporary of I64, U64, I32, U32, F, D, LD type
+   {I|U|i|u|f|d|D}<scope_number>_<name> -- variable with of original <name> of the corresponding
    type in scope with <scope_number>
 */
 
@@ -10124,6 +10365,12 @@ struct gen_ctx {
   int reg_free_mark;
   MIR_label_t continue_label, break_label;
   op_t top_gen_last_op;
+  node_t stmtexpr_last_expr; /* the value-producing last expression of the
+                               statement-expression currently being gen'd, so
+                               its expression-statement is evaluated in value
+                               context (val_p) -- needed for ops that only
+                               materialize their result when used (post ++/--).
+                               Saved/restored across nested statement exprs. */
   struct {
     int res_ref_p; /* flag of returning an aggregate by reference */
     VARR (MIR_type_t) * ret_types;
@@ -10149,6 +10396,7 @@ struct gen_ctx {
 #define continue_label gen_ctx->continue_label
 #define break_label gen_ctx->break_label
 #define top_gen_last_op gen_ctx->top_gen_last_op
+#define stmtexpr_last_expr gen_ctx->stmtexpr_last_expr
 #define proto_info gen_ctx->proto_info
 #define init_els gen_ctx->init_els
 #define memset_proto gen_ctx->memset_proto
@@ -10179,10 +10427,11 @@ static int reg_var_eq (reg_var_t r1, reg_var_t r2, void *arg MIR_UNUSED) {
 }
 
 static void init_reg_vars (c2m_ctx_t c2m_ctx) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   gen_ctx_t gen_ctx = c2m_ctx->gen_ctx;
 
   reg_free_mark = 0;
-  HTAB_CREATE (reg_var_t, reg_var_tab, 128, reg_var_hash, reg_var_eq, NULL);
+  HTAB_CREATE (reg_var_t, reg_var_tab, alloc, 128, reg_var_hash, reg_var_eq, NULL);
 }
 
 static void finish_curr_func_reg_vars (c2m_ctx_t c2m_ctx) {
@@ -10408,6 +10657,23 @@ static void get_type_alias_name (c2m_ctx_t c2m_ctx, struct type *type, VARR (cha
   }
 }
 
+/* The OUTERMOST anonymous union a member is declared inside (NULL if none):
+   the member's storage overlaps every other member of that union, so its
+   accesses belong to the union's alias class.  An anonymous struct on the way
+   changes nothing (its members do not overlap); an anonymous union nested in
+   another anonymous union is covered by the outer one. */
+static struct type *enclosing_anon_union_type (decl_t decl) {
+  struct type *res = NULL;
+
+  for (node_t m = decl->containing_unnamed_anon_struct_union_member; m != NULL;) {
+    decl_t md = m->attr;
+
+    if (md->decl_spec.type->mode == TM_UNION) res = md->decl_spec.type;
+    m = md->containing_unnamed_anon_struct_union_member;
+  }
+  return res;
+}
+
 static MIR_alias_t get_type_alias (c2m_ctx_t c2m_ctx, struct type *type) {
   MIR_context_t ctx = c2m_ctx->ctx;
   gen_ctx_t gen_ctx = c2m_ctx->gen_ctx;
@@ -10431,6 +10697,35 @@ static MIR_alias_t get_type_alias (c2m_ctx_t c2m_ctx, struct type *type) {
   return MIR_alias (ctx, VARR_ADDR (char, temp_string));
 }
 
+/* Return the alias class of the union whose storage NODE designates (through structs and arrays
+   nested in the union), or 0 if NODE is not in a union. Array elements of a union member need the
+   union's alias class too: after array-to-pointer conversion an element access would otherwise use
+   only the element type's class, so GVN/DSE would miss its conflict with another union member (e.g.
+   serializing a long double through a union of uint64_t[2] and long double). */
+static MIR_alias_t union_member_alias (c2m_ctx_t c2m_ctx, node_t node) {
+  node_t base;
+  struct type *base_type, *union_type;
+  decl_t decl;
+
+  switch (node->code) {
+  case N_FIELD:
+  case N_DEREF_FIELD:
+    decl = ((struct expr *) node->attr)->u.lvalue_node->attr;
+    union_type = enclosing_anon_union_type (decl);
+    if (union_type != NULL) return get_type_alias (c2m_ctx, union_type);
+    base = NL_HEAD (node->u.ops);
+    base_type = ((struct expr *) base->attr)->type;
+    if (node->code == N_DEREF_FIELD) {
+      if (base_type->mode != TM_PTR) return 0;
+      base_type = base_type->u.ptr_type;
+    }
+    if (base_type->mode == TM_UNION) return get_type_alias (c2m_ctx, base_type);
+    return union_member_alias (c2m_ctx, base);
+  case N_IND: return union_member_alias (c2m_ctx, NL_HEAD (node->u.ops));
+  default: return 0;
+  }
+}
+
 static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_t false_label,
                  int val_p, op_t *desirable_dest, int *expect_res);
 
@@ -10445,7 +10740,7 @@ static int push_const_val (c2m_ctx_t c2m_ctx, node_t r, op_t *res) {
 
   if (!e->const_p) return FALSE;
   if (floating_type_p (e->type)) {
-    /* MIR support only IEEE float and double */
+    /* MIR supports float, double, and long double */
     mir_type = get_mir_type (c2m_ctx, e->type);
     *res = new_op (NULL, (mir_type == MIR_T_F   ? MIR_new_float_op (ctx, (float) e->c.d_val)
                           : mir_type == MIR_T_D ? MIR_new_double_op (ctx, e->c.d_val)
@@ -10693,7 +10988,35 @@ static op_t cast (c2m_ctx_t c2m_ctx, op_t op, MIR_type_t t, int new_op_p) {
   res = get_new_temp (c2m_ctx, t == MIR_T_I8 || t == MIR_T_U8 || t == MIR_T_I16 || t == MIR_T_U16
                                  ? MIR_T_I64
                                  : t);
-  if (insn_code == MIR_INSN_BOUND && insn_code2 == MIR_INSN_BOUND) {
+  if (t == MIR_T_U64 && (insn_code == MIR_F2I || insn_code == MIR_D2I || insn_code == MIR_LD2I)) {
+    /* MIR floating conversions produce signed integers.  For the upper half of the unsigned range,
+     * subtract 2^63 exactly before truncation and restore bit 63. */
+    MIR_context_t ctx = c2m_ctx->ctx;
+    MIR_label_t low = MIR_new_label (ctx), done = MIR_new_label (ctx);
+    int f_p = insn_code == MIR_F2I, d_p = insn_code == MIR_D2I;
+    MIR_op_t limit = (f_p   ? MIR_new_float_op (ctx, 0x1p63f)
+                      : d_p ? MIR_new_double_op (ctx, 0x1p63)
+                            : MIR_new_ldouble_op (ctx, 0x1p63L));
+
+    op_type = f_p ? MIR_T_F : d_p ? MIR_T_D : MIR_T_LD;
+    interm = get_new_temp (c2m_ctx, op_type);
+    if (op.mir_op.mode != MIR_OP_REG) { /* Read a memory operand only once. */
+      emit2 (c2m_ctx, tp_mov (op_type), interm.mir_op, op.mir_op);
+      op = interm;
+    }
+    emit3 (c2m_ctx,
+           f_p   ? MIR_FBLT
+           : d_p ? MIR_DBLT
+                 : MIR_LDBLT,
+           MIR_new_label_op (ctx, low), op.mir_op, limit);
+    emit3 (c2m_ctx, f_p ? MIR_FSUB : d_p ? MIR_DSUB : MIR_LDSUB, interm.mir_op, op.mir_op, limit);
+    emit2 (c2m_ctx, insn_code, res.mir_op, interm.mir_op);
+    emit3 (c2m_ctx, MIR_OR, res.mir_op, res.mir_op, MIR_new_uint_op (ctx, UINT64_C (1) << 63));
+    emit1 (c2m_ctx, MIR_JMP, MIR_new_label_op (ctx, done));
+    emit_label_insn_opt (c2m_ctx, low);
+    emit2 (c2m_ctx, insn_code, res.mir_op, op.mir_op);
+    emit_label_insn_opt (c2m_ctx, done);
+  } else if (insn_code == MIR_INSN_BOUND && insn_code2 == MIR_INSN_BOUND) {
     emit2 (c2m_ctx, tp_mov (t), res.mir_op, op.mir_op);
   } else if (insn_code == MIR_INSN_BOUND) {
     emit2 (c2m_ctx, insn_code2, res.mir_op, op.mir_op);
@@ -10703,6 +11026,72 @@ static op_t cast (c2m_ctx_t c2m_ctx, op_t op, MIR_type_t t, int new_op_p) {
     interm = get_new_temp (c2m_ctx, MIR_T_I64);
     emit2 (c2m_ctx, insn_code, interm.mir_op, op.mir_op);
     emit2 (c2m_ctx, insn_code2, res.mir_op, interm.mir_op);
+  }
+  return res;
+}
+
+/* Like cast(), but when the C destination type is _Bool, normalize the value to 0/1 (C 6.3.1.2)
+   instead of truncating it to 8 bits.  The result is an I64 temp holding 0 or 1, as with cast() to
+   MIR_T_U8. Float sources are tested directly (FNE/DNE/LDNE), not via F2I, so that e.g. 0.5 and NaN
+   correctly become 1. */
+static op_t cast_typed (c2m_ctx_t c2m_ctx, op_t op, struct type *type, int new_op_p) {
+  MIR_context_t ctx = c2m_ctx->ctx;
+  op_t res;
+
+  if (!bool_type_p (type)) return cast (c2m_ctx, op, get_mir_type (c2m_ctx, type), new_op_p);
+  res = get_new_temp (c2m_ctx, MIR_T_I64);
+  /* Materialize the source in a register of the right kind first:
+     NE/FNE families do not take memory, ref or constant operands. */
+  switch (op.mir_op.mode) {
+  case MIR_OP_FLOAT:
+    op = cast (c2m_ctx, op, MIR_T_F, TRUE);
+    emit3 (c2m_ctx, MIR_FNE, res.mir_op, op.mir_op, MIR_new_float_op (ctx, 0.0));
+    break;
+  case MIR_OP_DOUBLE:
+    op = cast (c2m_ctx, op, MIR_T_D, TRUE);
+    emit3 (c2m_ctx, MIR_DNE, res.mir_op, op.mir_op, MIR_new_double_op (ctx, 0.0));
+    break;
+  case MIR_OP_LDOUBLE:
+    op = cast (c2m_ctx, op, MIR_T_LD, TRUE);
+    emit3 (c2m_ctx, MIR_LDNE, res.mir_op, op.mir_op, MIR_new_ldouble_op (ctx, 0.0));
+    break;
+  case MIR_OP_REG: {
+    MIR_type_t op_type = reg_type (c2m_ctx, op.mir_op.u.reg);
+
+    if (op_type == MIR_T_F) {
+      emit3 (c2m_ctx, MIR_FNE, res.mir_op, op.mir_op, MIR_new_float_op (ctx, 0.0));
+    } else if (op_type == MIR_T_D) {
+      emit3 (c2m_ctx, MIR_DNE, res.mir_op, op.mir_op, MIR_new_double_op (ctx, 0.0));
+    } else if (op_type == MIR_T_LD) {
+      emit3 (c2m_ctx, MIR_LDNE, res.mir_op, op.mir_op, MIR_new_ldouble_op (ctx, 0.0));
+    } else {
+      op = cast (c2m_ctx, op, MIR_T_I64, TRUE);
+      emit3 (c2m_ctx, MIR_NE, res.mir_op, op.mir_op, MIR_new_int_op (ctx, 0));
+    }
+    break;
+  }
+  case MIR_OP_MEM: {
+    MIR_type_t op_type = op.mir_op.u.mem.type;
+
+    if (op_type == MIR_T_F) {
+      op = cast (c2m_ctx, op, MIR_T_F, TRUE);
+      emit3 (c2m_ctx, MIR_FNE, res.mir_op, op.mir_op, MIR_new_float_op (ctx, 0.0));
+    } else if (op_type == MIR_T_D) {
+      op = cast (c2m_ctx, op, MIR_T_D, TRUE);
+      emit3 (c2m_ctx, MIR_DNE, res.mir_op, op.mir_op, MIR_new_double_op (ctx, 0.0));
+    } else if (op_type == MIR_T_LD) {
+      op = cast (c2m_ctx, op, MIR_T_LD, TRUE);
+      emit3 (c2m_ctx, MIR_LDNE, res.mir_op, op.mir_op, MIR_new_ldouble_op (ctx, 0.0));
+    } else {
+      op = cast (c2m_ctx, op, MIR_T_I64, TRUE);
+      emit3 (c2m_ctx, MIR_NE, res.mir_op, op.mir_op, MIR_new_int_op (ctx, 0));
+    }
+    break;
+  }
+  default: /* int/uint/pointer literals and refs: widen, then compare */
+    op = cast (c2m_ctx, op, MIR_T_I64, TRUE);
+    emit3 (c2m_ctx, MIR_NE, res.mir_op, op.mir_op, MIR_new_int_op (ctx, 0));
+    break;
   }
   return res;
 }
@@ -10765,10 +11154,17 @@ static op_t force_val (c2m_ctx_t c2m_ctx, op_t op, int arr_p) {
   MIR_context_t ctx = c2m_ctx->ctx;
   op_t temp_op;
   int sh;
+  MIR_type_t t;
 
   if (arr_p && op.mir_op.mode == MIR_OP_MEM) {
     /* an array -- use a pointer: */
     return mem_to_address (c2m_ctx, op, FALSE);
+  }
+  if (op.decl != NULL && op.decl->addr_p && op.mir_op.mode == MIR_OP_REG
+      && integer_type_p (op.decl->decl_spec.type)) {
+    t = get_mir_type (c2m_ctx, op.decl->decl_spec.type);
+    if (t == MIR_T_I8 || t == MIR_T_U8 || t == MIR_T_I16 || t == MIR_T_U16)
+      return cast (c2m_ctx, op, t, TRUE);
   }
   if (op.decl == NULL || op.decl->bit_offset < 0) return op;
   assert (op.mir_op.mode == MIR_OP_MEM);
@@ -11200,7 +11596,8 @@ static void MIR_UNUSED simple_add_arg_proto (c2m_ctx_t c2m_ctx, const char *name
 }
 
 static void MIR_UNUSED simple_add_call_arg_op (c2m_ctx_t c2m_ctx, struct type *arg_type,
-                                               void *arg_info MIR_UNUSED, op_t arg) {
+                                               void *arg_info MIR_UNUSED, op_t arg,
+                                               int vararg_p MIR_UNUSED) {
   gen_ctx_t gen_ctx = c2m_ctx->gen_ctx;
   MIR_type_t type;
 
@@ -11372,8 +11769,8 @@ static void target_add_arg_proto (c2m_ctx_t c2m_ctx, const char *name, struct ty
 }
 /* Add operands to call_ops which pass ARG of ARG_TYPE. */
 static void target_add_call_arg_op (c2m_ctx_t c2m_ctx, struct type *arg_type,
-                                    target_arg_info_t *arg_info, op_t arg) {
-  simple_add_call_arg_op (c2m_ctx, arg_type, arg_info, arg);
+                                    target_arg_info_t *arg_info, op_t arg, int vararg_p) {
+  simple_add_call_arg_op (c2m_ctx, arg_type, arg_info, arg, vararg_p);
 }
 /* Add code to gather aggregate arg with NAME, ARG_TYPE and PARAM_DECL passed by non-block args.
    Return true if it was the case.  */
@@ -11457,18 +11854,20 @@ static void collect_init_els (c2m_ctx_t c2m_ctx, decl_t member_decl, struct type
   init_object_t init_object;
 
   literal = get_compound_literal (initializer, &addr_p);
-  if (literal != NULL && !addr_p && initializer->code != N_STR && initializer->code != N_STR16
-      && initializer->code != N_STR32)
+  if (literal != NULL && !addr_p && type->mode != TM_PTR && initializer->code != N_STR
+      && initializer->code != N_STR16 && initializer->code != N_STR32)
     initializer = NL_EL (literal->u.ops, 1);
 check_one_value:
   if (initializer->code != N_LIST
-      && !(initializer->code == N_STR && type->mode == TM_ARR
+      && !(type->mode == TM_ARR
            && init_compatible_string_p (initializer, type->u.arr_type->el_type))) {
     cexpr = initializer->attr;
     /* static or thread local object initialization should be const expr or addr: */
     assert (initializer->code == N_STR || initializer->code == N_STR16
             || initializer->code == N_STR32 || !const_only_p || cexpr->const_p
-            || cexpr->const_addr_p || (literal != NULL && addr_p));
+            || cexpr->const_addr_p || (literal != NULL && addr_p)
+            || (literal != NULL && type->mode == TM_PTR && cexpr->type->mode == TM_PTR
+                && cexpr->type->arr_type != NULL));
     init_el.c2m_ctx = c2m_ctx;
     init_el.num = VARR_LENGTH (init_el_t, init_els);
     init_el.offset = get_object_path_offset (c2m_ctx);
@@ -11769,16 +12168,23 @@ static void emit_scalar_assign (c2m_ctx_t c2m_ctx, op_t var, op_t *val, MIR_type
   }
 }
 
+/* Pack the bit field's `width` bits of `v` into the 64-bit image `u` of a
+   storage unit holding several bit fields.  The image is the unit's byte
+   array as read natively into a uint64_t: buf[0] is the least significant
+   byte on little-endian and the most significant byte on big-endian.  A
+   field's bit_offset is counted from buf[0]'s low-address end, and a load of
+   any declared type from the unit base sees buf[0] at its most significant
+   end on big-endian, so the field's position in `u` is determined by
+   bit_offset and width alone -- not by the field's declared type size. */
 static void add_bit_field (c2m_ctx_t c2m_ctx, uint64_t *u, uint64_t v, decl_t member_decl) {
   uint64_t mask, mask2;
   int bit_offset = member_decl->bit_offset, width = member_decl->width;
-  size_t MIR_UNUSED size = type_size (c2m_ctx, member_decl->decl_spec.type) * MIR_CHAR_BIT;
 
   mask = 0xffffffffffffffff >> (64 - width);
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
   mask2 = ~(mask << bit_offset);
 #else
-  mask2 = ~(mask << (size - bit_offset - width));
+  mask2 = ~(mask << (64 - bit_offset - width));
 #endif
   *u &= mask2;
   if (signed_integer_type_p (member_decl->decl_spec.type)) {
@@ -11789,7 +12195,7 @@ static void add_bit_field (c2m_ctx_t c2m_ctx, uint64_t *u, uint64_t v, decl_t me
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
   v <<= bit_offset;
 #else
-  v <<= size - bit_offset - width;
+  v <<= 64 - bit_offset - width;
 #endif
   *u |= v;
 }
@@ -11827,13 +12233,26 @@ static MIR_item_t get_string_data (c2m_ctx_t c2m_ctx, node_t n) {
   return data;
 }
 
+static int type_has_bitfield_p (c2m_ctx_t c2m_ctx, struct type *type) {
+  if (type->mode == TM_ARR) return type_has_bitfield_p (c2m_ctx, type->u.arr_type->el_type);
+  if (type->mode != TM_STRUCT && type->mode != TM_UNION) return FALSE;
+  for (node_t el = NL_HEAD (NL_EL (type->u.tag_type->u.ops, 1)->u.ops); el != NULL;
+       el = NL_NEXT (el))
+    if (el->code == N_MEMBER) {
+      if (NL_EL (el->u.ops, 3)->code != N_IGNORE
+          || type_has_bitfield_p (c2m_ctx, ((decl_t) el->attr)->decl_spec.type))
+        return TRUE;
+    }
+  return FALSE;
+}
+
 static void gen_initializer (c2m_ctx_t c2m_ctx, size_t init_start, op_t var,
                              const char *global_name, mir_size_t size, int local_p) {
   gen_ctx_t gen_ctx = c2m_ctx->gen_ctx;
   MIR_context_t ctx = c2m_ctx->ctx;
   op_t val;
   size_t str_len;
-  mir_size_t data_size, el_size, offset = 0, rel_offset = 0, start_offset;
+  mir_size_t data_size, offset = 0, rel_offset = 0;
   init_el_t init_el, next_init_el;
   MIR_reg_t base;
   MIR_type_t t;
@@ -11845,12 +12264,16 @@ static void gen_initializer (c2m_ctx_t c2m_ctx, size_t init_start, op_t var,
     init_el = VARR_GET (init_el_t, init_els, init_start);
     val = val_gen (c2m_ctx, init_el.init);
     t = get_op_type (c2m_ctx, var);
-    val = cast (c2m_ctx, val, get_mir_type (c2m_ctx, init_el.el_type), FALSE);
+    val = cast_typed (c2m_ctx, val, init_el.el_type, FALSE);
     emit_scalar_assign (c2m_ctx, var, &val, t, FALSE);
   } else if (local_p) { /* local variable initialization: */
     assert (var.mir_op.mode == MIR_OP_MEM && var.mir_op.u.mem.index == 0); /*???*/
     offset = var.mir_op.u.mem.disp;
     base = var.mir_op.u.mem.base;
+    /* Bitfield stores preserve the other bits in their declared storage unit.  Clear aggregates
+       containing bitfields first, including omitted nested aggregates and padding. */
+    if (size != 0 && var.decl != NULL && type_has_bitfield_p (c2m_ctx, var.decl->decl_spec.type))
+      gen_memset (c2m_ctx, offset, base, size);
     for (size_t i = init_start; i < VARR_LENGTH (init_el_t, init_els); i++) {
       init_el = VARR_GET (init_el_t, init_els, i);
       t = get_mir_type (c2m_ctx, init_el.el_type);
@@ -11878,16 +12301,43 @@ static void gen_initializer (c2m_ctx_t c2m_ctx, size_t init_start, op_t var,
                                                     ? init_el.container_type
                                                     : init_el.el_type),
                                   0);
-        val = cast (c2m_ctx, val, get_mir_type (c2m_ctx, init_el.el_type), FALSE);
-        emit_scalar_assign (c2m_ctx, new_op (init_el.member_decl, mem), &val, t,
-                            i == init_start || rel_offset == init_el.offset);
+        val = cast_typed (c2m_ctx, val, init_el.el_type, FALSE);
+        emit_scalar_assign (c2m_ctx, new_op (init_el.member_decl, mem), &val, t, FALSE);
         rel_offset = init_el.offset + _MIR_type_size (ctx, t);
       }
     }
     if (rel_offset < size) /* fill the tail: */
       gen_memset (c2m_ctx, offset + rel_offset, base, size - rel_offset);
   } else {
+    VARR (MIR_op_t) * pregen_vals;
+    MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
+
     assert (var.mir_op.mode == MIR_OP_REF);
+    /* gcc/20050929-1.c: pre-compute the element values FIRST, so any out-of-line data a value
+       generates (a compound literal's storage, a string-literal address) is emitted into the module
+       BEFORE this object's own data items.  Otherwise the 2nd+ such sub-object's data is appended
+       into the MIDDLE of this object (the 1st works only because its value is gen'd before this
+       object's first data item exists), and the element's trailing `ref` becomes an anonymous data
+       item attached to the sub-object instead of this object -- truncating it.  Constants gen
+       position-independently, so pre-genning them does not change output.  The pre-pass covers
+       every element, including bit-fields, to keep pregen_vals aligned.  Indexed parallel to
+       init_els[init_start..]. */
+    VARR_CREATE (MIR_op_t, pregen_vals, alloc, VARR_LENGTH (init_el_t, init_els) - init_start);
+    for (size_t k = init_start; k < VARR_LENGTH (init_el_t, init_els); k++) {
+      init_el_t init_el = VARR_GET (init_el_t, init_els, k);
+      struct expr *init_expr = init_el.init->attr;
+      MIR_op_t init_val;
+
+      init_val.mode = MIR_OP_UNDEF; /* unused for const-addr elements */
+      if (!init_expr->const_addr_p) {
+        if (init_expr->const_p) {
+          convert_value (init_expr, init_el.el_type);
+          init_expr->type = init_el.el_type; /* right value in the gen below */
+        }
+        init_val = val_gen (c2m_ctx, init_el.init).mir_op;
+      }
+      VARR_PUSH (MIR_op_t, pregen_vals, init_val);
+    }
     for (size_t i = init_start; i < VARR_LENGTH (init_el_t, init_els); i++) {
       init_el = VARR_GET (init_el_t, init_els, i);
       if (i != init_start && init_el.offset == VARR_GET (init_el_t, init_els, i - 1).offset
@@ -11895,15 +12345,84 @@ static void gen_initializer (c2m_ctx_t c2m_ctx, size_t init_start, op_t var,
         continue;
       e = init_el.init->attr;
       if (!e->const_addr_p) {
-        if (e->const_p) {
-          convert_value (e, init_el.el_type);
-          e->type = init_el.el_type; /* to get the right value in the subsequent gen call */
-        }
-        val = val_gen (c2m_ctx, init_el.init);
+        /* value (and any out-of-line data) already computed in the pre-pass */
+        val.decl = NULL;
+        val.mir_op = VARR_GET (MIR_op_t, pregen_vals, i - init_start);
         assert (val.mir_op.mode == MIR_OP_INT || val.mir_op.mode == MIR_OP_UINT
                 || val.mir_op.mode == MIR_OP_FLOAT || val.mir_op.mode == MIR_OP_DOUBLE
                 || val.mir_op.mode == MIR_OP_LDOUBLE || val.mir_op.mode == MIR_OP_STR
                 || val.mir_op.mode == MIR_OP_REF);
+      }
+      if (init_el.member_decl != NULL && init_el.member_decl->bit_offset >= 0) {
+        mir_size_t group_base = init_el.offset, group_end;
+        size_t group_last = i, group_size;
+        uint8_t *buf;
+        decl_t member_decl = init_el.member_decl;
+
+        if (member_decl->width == 0) continue; /* An unnamed zero-width field. */
+        assert (val.mir_op.mode == MIR_OP_INT || val.mir_op.mode == MIR_OP_UINT);
+        group_end
+          = group_base
+            + (member_decl->bit_offset + member_decl->width + MIR_CHAR_BIT - 1) / MIR_CHAR_BIT;
+        /* Bitfields in one storage unit can have different declared types. Combine all consecutive
+           fields at this offset into one byte array. Do not combine separate union members. */
+        for (size_t j = i + 1; j < VARR_LENGTH (init_el_t, init_els); j++) {
+          next_init_el = VARR_GET (init_el_t, init_els, j);
+          if (init_el.container_type == NULL || init_el.container_type->mode == TM_UNION
+              || next_init_el.offset != group_base
+              || next_init_el.container_type != init_el.container_type
+              || next_init_el.member_decl == NULL || next_init_el.member_decl->bit_offset < 0
+              || next_init_el.member_decl->width <= 0)
+            break;
+          mir_size_t end = next_init_el.offset
+                           + (next_init_el.member_decl->bit_offset + next_init_el.member_decl->width
+                              + MIR_CHAR_BIT - 1)
+                               / MIR_CHAR_BIT;
+          if (group_end < end) group_end = end;
+          group_last = j;
+        }
+        group_size = group_end - group_base;
+        assert (group_size <= sizeof (uint64_t));
+        buf = MIR_malloc (alloc, group_size);
+        memset (buf, 0, group_size);
+        for (size_t j = i; j <= group_last; j++) {
+          init_el_t group_el = VARR_GET (init_el_t, init_els, j);
+          decl_t group_decl = group_el.member_decl;
+          MIR_op_t group_val = VARR_GET (MIR_op_t, pregen_vals, j - init_start);
+          uint64_t uval;
+          uint8_t field_buf[8] = {0};
+
+          assert (group_val.mode == MIR_OP_INT || group_val.mode == MIR_OP_UINT);
+          /* Preserve fields already merged into this storage unit.  Starting with the existing
+             bytes also makes a later duplicate initializer replace, rather than OR into,
+             an earlier value.  Merge through the whole unit image, not only through the bytes
+             of the field's declared type: a field's bits can lie beyond those bytes (a char
+             field packed into a larger unit), and add_bit_field addresses the bits through
+             the full image. */
+          memcpy (field_buf, buf, group_size);
+          memcpy (&uval, field_buf, sizeof (uval));
+          add_bit_field (c2m_ctx, &uval, group_val.u.u, group_decl);
+          memcpy (field_buf, &uval, sizeof (field_buf));
+          memcpy (buf, field_buf, group_size);
+        }
+        if (rel_offset < group_base) { /* fill the gap before the group: */
+          data = MIR_new_bss (ctx, global_name, group_base - rel_offset);
+          if (global_name != NULL) var.decl->u.item = data;
+          global_name = NULL;
+          rel_offset = group_base;
+        }
+        if (rel_offset < group_end) {
+          mir_size_t emit_start = rel_offset;
+
+          data = MIR_new_data (ctx, global_name, MIR_T_U8, group_end - emit_start,
+                               buf + (emit_start - group_base));
+          if (global_name != NULL) var.decl->u.item = data;
+          global_name = NULL;
+          rel_offset = group_end;
+        }
+        MIR_free (alloc, buf);
+        i = group_last;
+        continue;
       }
       if (rel_offset < init_el.offset) { /* fill the gap: */
         data = MIR_new_bss (ctx, global_name, init_el.offset - rel_offset);
@@ -11949,30 +12468,8 @@ static void gen_initializer (c2m_ctx_t c2m_ctx, size_t init_start, op_t var,
           float f;
           double d;
           long double ld;
-          uint8_t data[8];
         } u;
-        start_offset = 0;
-        el_size = data_size = _MIR_type_size (ctx, t);
-        if (init_el.member_decl != NULL && init_el.member_decl->bit_offset >= 0) {
-          uint64_t uval = 0;
-
-          assert (val.mir_op.mode == MIR_OP_INT || val.mir_op.mode == MIR_OP_UINT);
-          assert (init_el.member_decl->bit_offset % 8 == 0); /* first in the group of bitfields */
-          start_offset = init_el.member_decl->bit_offset / 8;
-          add_bit_field (c2m_ctx, &uval, val.mir_op.u.u, init_el.member_decl);
-          for (; i + 1 < VARR_LENGTH (init_el_t, init_els); i++, init_el = next_init_el) {
-            next_init_el = VARR_GET (init_el_t, init_els, i + 1);
-            if (next_init_el.offset != init_el.offset) break;
-            if (next_init_el.member_decl->bit_offset == init_el.member_decl->bit_offset) continue;
-            val = val_gen (c2m_ctx, next_init_el.init);
-            assert (val.mir_op.mode == MIR_OP_INT || val.mir_op.mode == MIR_OP_UINT);
-            add_bit_field (c2m_ctx, &uval, val.mir_op.u.u, next_init_el.member_decl);
-          }
-          val.mir_op.u.u = uval;
-          if (i + 1 < VARR_LENGTH (init_el_t, init_els)
-              && next_init_el.offset - init_el.offset < data_size)
-            data_size = next_init_el.offset - init_el.offset;
-        }
+        data_size = _MIR_type_size (ctx, t);
         switch (t) {
         case MIR_T_I8: u.i8 = (int8_t) val.mir_op.u.i; break;
         case MIR_T_U8: u.u8 = (uint8_t) val.mir_op.u.u; break;
@@ -11987,16 +12484,7 @@ static void gen_initializer (c2m_ctx_t c2m_ctx, size_t init_start, op_t var,
         case MIR_T_LD: u.ld = val.mir_op.u.ld; break;
         default: assert (FALSE);
         }
-        if (start_offset == 0 && data_size == el_size) {
-          data = MIR_new_data (ctx, global_name, t, 1, &u);
-        } else {
-          for (mir_size_t byte_num = start_offset; byte_num < data_size; byte_num++) {
-            if (byte_num == start_offset)
-              data = MIR_new_data (ctx, global_name, MIR_T_U8, 1, &u.data[byte_num]);
-            else
-              MIR_new_data (ctx, NULL, MIR_T_U8, 1, &u.data[byte_num]);
-          }
-        }
+        data = MIR_new_data (ctx, global_name, t, 1, &u);
       } else if (init_el.el_type->mode == TM_ARR) {
         data_size = raw_type_size (c2m_ctx, init_el.el_type);
         str_len = val.mir_op.u.str.len;
@@ -12019,6 +12507,7 @@ static void gen_initializer (c2m_ctx_t c2m_ctx, size_t init_start, op_t var,
       data = MIR_new_bss (ctx, global_name, size - rel_offset);
       if (global_name != NULL) var.decl->u.item = data;
     }
+    VARR_DESTROY (MIR_op_t, pregen_vals);
   }
 }
 
@@ -12156,13 +12645,8 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
   case N_CH16:
   case N_CH32: ll = r->u.ul; goto int_val;
   case N_STR16:
-  case N_STR32: res = new_op (NULL, MIR_new_ref_op (ctx, get_string_data (c2m_ctx, r))); break;
-  case N_STR:
-    res
-      = new_op (NULL,
-                MIR_new_str_op (ctx, (MIR_str_t){r->u.s.len, r->u.s.s}));  //???what to do with decl
-                                                                           // and str in initializer
-    break;
+  case N_STR32:
+  case N_STR: res = new_op (NULL, MIR_new_str_op (ctx, (MIR_str_t){r->u.s.len, r->u.s.s})); break;
   case N_COMMA:
     gen (c2m_ctx, NL_HEAD (r->u.ops), NULL, NULL, FALSE, NULL, NULL);
     res = gen (c2m_ctx, NL_EL (r->u.ops, 1), true_label, false_label,
@@ -12355,7 +12839,7 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
   assign: /* t/val is promoted type/new value of assign expression */
     if (scalar_type_p (((struct expr *) r->attr)->type)) {
       assert (t != MIR_T_UNDEF);
-      val = cast (c2m_ctx, val, get_mir_type (c2m_ctx, ((struct expr *) r->attr)->type), FALSE);
+      val = cast_typed (c2m_ctx, val, ((struct expr *) r->attr)->type, FALSE);
       emit_scalar_assign (c2m_ctx, var, &val, t, FALSE);
       if ((val_p || true_label != NULL) && r->code != N_POST_INC && r->code != N_POST_DEC)
         emit2_noopt (c2m_ctx, tp_mov (t), res.mir_op, val.mir_op);
@@ -12400,6 +12884,7 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
   }
   case N_IND: {
     MIR_type_t ind_t;
+    MIR_alias_t alias;
     node_t arr = NL_HEAD (r->u.ops);
     struct type *el_type = ((struct expr *) r->attr)->type;
     struct type *arr_type = ((struct expr *) arr->attr)->type;
@@ -12430,9 +12915,15 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
     }
     res = op1;
     res.decl = NULL;
+    alias = get_type_alias (c2m_ctx, el_type);
+    if (arr_type->mode == TM_PTR && arr_type->arr_type != NULL) {
+      MIR_alias_t union_alias = union_member_alias (c2m_ctx, arr);
+
+      if (union_alias != 0) alias = union_alias;
+    }
     if (res.mir_op.mode == MIR_OP_REG)
-      res.mir_op = MIR_new_alias_mem_op (ctx, t, 0, res.mir_op.u.reg, 0, 1,
-                                         get_type_alias (c2m_ctx, el_type), arr_type->antialias);
+      res.mir_op
+        = MIR_new_alias_mem_op (ctx, t, 0, res.mir_op.u.reg, 0, 1, alias, arr_type->antialias);
     if (res.mir_op.u.mem.base == 0 && size == 1) {
       res.mir_op.u.mem.base = op2.mir_op.u.reg;
     } else if (res.mir_op.u.mem.index == 0 && size <= MIR_MAX_SCALE) {
@@ -12538,11 +13029,21 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
     decl = def_node->attr;
     op1 = gen (c2m_ctx, NL_HEAD (r->u.ops), NULL, NULL, r->code == N_DEREF_FIELD, NULL, NULL);
     t = get_mir_type (c2m_ctx, decl->decl_spec.type);
+    /* A member reached through an ANONYMOUS union shares storage with that union's other members,
+       so the access carries the UNION's alias class (get_type_alias registers the member-class
+       conflicts), exactly as a named-union access does.  With the member type's own class instead,
+       `struct { union { long long ival; double fval; }; } v; v.fval = 1.5; return v.ival;` read
+       the stale ival at -O2 (GVN saw two non-conflicting classes) -- issue #473. */
+    struct type *anon_union_type = enclosing_anon_union_type (decl);
     if (r->code == N_FIELD) {
       assert (op1.mir_op.mode == MIR_OP_MEM);
+      /* Use the declared member type, not e->type: the checker demotes narrow bitfields to TP_INT,
+         so e->type would give a different alias class ('i') than the 'L' used for stores of the
+         same storage unit -- GVN/DSE then treat load and store as disjoint and delete the store. */
       alias = (op1.mir_op.u.mem.alias != 0 && MIR_alias_name (ctx, op1.mir_op.u.mem.alias)[0] == 'U'
                  ? op1.mir_op.u.mem.alias
-                 : get_type_alias (c2m_ctx, e->type));
+               : anon_union_type != NULL ? get_type_alias (c2m_ctx, anon_union_type)
+                                         : get_type_alias (c2m_ctx, decl->decl_spec.type));
       op1.mir_op
         = MIR_new_alias_mem_op (ctx, t, op1.mir_op.u.mem.disp + decl->offset, op1.mir_op.u.mem.base,
                                 op1.mir_op.u.mem.index, op1.mir_op.u.mem.scale, alias,
@@ -12556,7 +13057,9 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
         = MIR_new_alias_mem_op (ctx, t, decl->offset, op1.mir_op.u.reg, 0, 1,
                                 get_type_alias (c2m_ctx, left->type->u.ptr_type->mode == TM_UNION
                                                            ? left->type->u.ptr_type
-                                                           : e->type),
+                                                         : anon_union_type != NULL
+                                                           ? anon_union_type
+                                                           : decl->decl_spec.type),
                                 decl->decl_spec.type->antialias);
     }
     res = new_op (decl, op1.mir_op);
@@ -12580,7 +13083,7 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
     if (!void_p) {
       if (t != MIR_T_UNDEF) {
         res = get_new_temp (c2m_ctx, t);
-        op1 = cast (c2m_ctx, op1, t, FALSE);
+        op1 = cast_typed (c2m_ctx, op1, cond_res_type, FALSE);
         emit2 (c2m_ctx, tp_mov (t), res.mir_op, op1.mir_op);
       } else if (desirable_dest == NULL) {
         res = get_new_temp (c2m_ctx, MIR_T_I64);
@@ -12596,7 +13099,7 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
     op1 = gen (c2m_ctx, false_expr, NULL, NULL, !void_p && t != MIR_T_UNDEF, NULL, NULL);
     if (!void_p) {
       if (t != MIR_T_UNDEF) {
-        op1 = cast (c2m_ctx, op1, t, FALSE);
+        op1 = cast_typed (c2m_ctx, op1, cond_res_type, FALSE);
         emit2 (c2m_ctx, tp_mov (t), res.mir_op, op1.mir_op);
       } else if (desirable_dest == NULL) {
         addr = mem_to_address (c2m_ctx, op1, FALSE);
@@ -12622,7 +13125,7 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
       res.mir_op.mode = MIR_OP_UNDEF;
     } else {
       t = get_mir_type (c2m_ctx, type);
-      res = cast (c2m_ctx, op1, t, TRUE);
+      res = cast_typed (c2m_ctx, op1, type, TRUE);
     }
     break;
   case N_COMPOUND_LITERAL: {
@@ -12658,8 +13161,7 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
     int local_p
       = decl->scope != top_scope && !decl->decl_spec.static_p && !decl->decl_spec.thread_local_p;
     gen_initializer (c2m_ctx, init_start, var, global_name,
-                     (local_p ? raw_type_size : type_size) (c2m_ctx, decl->decl_spec.type),
-                     local_p);
+                     (local_p ? var_size : type_size) (c2m_ctx, decl->decl_spec.type), local_p);
     VARR_TRUNC (init_el_t, init_els, init_start);
     if (var.mir_op.mode == MIR_OP_REF) var.mir_op.u.ref = var.decl->u.item;
     res = var;
@@ -12686,7 +13188,8 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
     int prop_set_p = call_expr->builtin_call_p && strcmp (func->u.s.s, PROP_SET) == 0;
     int prop_eq_p = call_expr->builtin_call_p && strcmp (func->u.s.s, PROP_EQ) == 0;
     int prop_ne_p = call_expr->builtin_call_p && strcmp (func->u.s.s, PROP_NE) == 0;
-    int builtin_call_p = alloca_p || va_arg_p || va_start_p, inline_p = FALSE;
+    int builtin_call_p = alloca_p || va_arg_p || va_start_p, inline_p = FALSE,
+        always_inline_p = FALSE;
     node_t block = NL_EL (curr_func_def->u.ops, 3);
     struct node_scope *ns = block->attr;
     target_arg_info_t arg_info;
@@ -12788,9 +13291,13 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
       proto_item = func_type->u.func_type->proto_item;  // ???
       VARR_PUSH (MIR_op_t, call_ops, MIR_new_ref_op (ctx, proto_item));
       op1 = val_gen (c2m_ctx, func);
-      if (!jcall_p && op1.mir_op.mode == MIR_OP_REF && func->code == N_ID
-          && ((decl_t) func_expr->def_node->attr)->decl_spec.inline_p)
-        inline_p = TRUE;
+      if (!jcall_p && op1.mir_op.mode == MIR_OP_REF && func->code == N_ID) {
+        struct decl_spec *ds = &((decl_t) func_expr->def_node->attr)->decl_spec;
+        if (ds->always_inline_p)
+          always_inline_p = TRUE;
+        else if (ds->inline_p)
+          inline_p = TRUE;
+      }
       VARR_PUSH (MIR_op_t, call_ops, op1.mir_op);
     }
     target_init_arg_vars (c2m_ctx, &arg_info);
@@ -12830,9 +13337,15 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
       }
       if (type->mode == TM_STRUCT || type->mode == TM_UNION) {
         if (desirable_dest == NULL) {
+          /* A struct/union va_arg used as an rvalue (no destination object)
+             still needs storage to receive the aggregate; allocate a frame
+             temporary and use its address.  Previously this was a stub that
+             moved 0 into res, so va_block_arg wrote the aggregate to address
+             0 (NULL) -- a miscompile / runtime crash. */
           res = get_new_temp (c2m_ctx, MIR_T_I64);
           MIR_append_insn (ctx, curr_func,
-                           MIR_new_insn (ctx, MIR_MOV, res.mir_op, MIR_new_int_op (ctx, 0)));
+                           MIR_new_insn (ctx, MIR_ALLOCA, res.mir_op,
+                                         MIR_new_int_op (ctx, type_size (c2m_ctx, type))));
         } else {
           assert (desirable_dest->mir_op.mode == MIR_OP_MEM);
           res = mem_to_address (c2m_ctx, *desirable_dest, TRUE);
@@ -12842,7 +13355,10 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
                                        MIR_new_int_op (ctx, type_size (c2m_ctx, type)),
                                        MIR_new_int_op (ctx, target_get_blk_type (c2m_ctx, type)
                                                               - MIR_T_BLK)));
-        if (desirable_dest != NULL) res = *desirable_dest;
+        if (desirable_dest != NULL)
+          res = *desirable_dest;
+        else /* present the freshly allocated buffer as the aggregate lvalue */
+          res.mir_op = MIR_new_mem_op (ctx, MIR_T_UNDEF, 0, res.mir_op.u.reg, 0, 1);
       } else {
         MIR_append_insn (ctx, curr_func,
                          MIR_new_insn (ctx, MIR_VA_ARG, op1.mir_op, op2.mir_op,
@@ -12888,6 +13404,7 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
           assert (param->code == N_SPEC_DECL || param->code == N_TYPE);
           decl_spec = get_param_decl_spec (param);
           arg_type = decl_spec->type;
+          if (bool_type_p (arg_type)) op2 = cast_typed (c2m_ctx, op2, arg_type, FALSE);
           t = get_mir_type (c2m_ctx, arg_type);
           t = promote_mir_int_type (t);
           op2 = promote (c2m_ctx, op2, t, FALSE);
@@ -12896,13 +13413,14 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
           t = promote_mir_int_type (t);
           op2 = promote (c2m_ctx, op2, t == MIR_T_F ? MIR_T_D : t, FALSE);
         }
-        target_add_call_arg_op (c2m_ctx, arg_type, &arg_info, op2);
+        target_add_call_arg_op (c2m_ctx, arg_type, &arg_info, op2, param == NULL);
         if (param != NULL) param = NL_NEXT (param);
       }
       call_insn = MIR_new_insn_arr (ctx,
-                                    (jcall_p    ? MIR_JCALL
-                                     : inline_p ? MIR_INLINE
-                                                : MIR_CALL),
+                                    (jcall_p           ? MIR_JCALL
+                                     : always_inline_p ? MIR_INLAY
+                                     : inline_p        ? MIR_INLINE
+                                                       : MIR_CALL),
                                     VARR_LENGTH (MIR_op_t, call_ops) - ops_start,
                                     VARR_ADDR (MIR_op_t, call_ops) + ops_start);
       MIR_append_insn (ctx, curr_func, call_insn);
@@ -12936,16 +13454,28 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
     const char *name;
 
     decl = (decl_t) r->attr;
+    /* C17 6.9.2p1: a file-scope object declaration WITH an initializer is an
+       external DEFINITION even when it also says `extern` -- gcc, clang and
+       MSVC all define the object (gcc and clang warn).  Emitting an import for
+       it dropped the initializer: the object was defined nowhere ("import of
+       undefined item") or, with a definition in another unit, its initializer
+       was silently ignored (issue #472). */
+    int extern_def_p
+      = (declarator != NULL && declarator->code == N_DECL && decl->decl_spec.extern_p
+         && decl->scope == top_scope && decl->decl_spec.type->mode != TM_FUNC
+         && !decl->decl_spec.typedef_p && !decl->asm_p && initializer->code != N_IGNORE);
     if (declarator != NULL && declarator->code != N_IGNORE && decl->u.item == NULL) {
       id = NL_HEAD (declarator->u.ops);
       name = (decl->scope != top_scope && decl->decl_spec.static_p
                 ? get_func_static_var_name (c2m_ctx, id->u.s.s, decl)
                 : id->u.s.s);
+      if (extern_def_p)
+        warning (c2m_ctx, POS (id), "'%s' initialized and declared 'extern'", id->u.s.s);
       if (decl->asm_p) {
       } else if (decl->used_p && decl->scope != top_scope && decl->decl_spec.linkage == N_STATIC) {
         decl->u.item = MIR_new_forward (ctx, name);
         move_item_forward (c2m_ctx, decl->u.item);
-      } else if (decl->used_p && decl->decl_spec.linkage != N_IGNORE) {
+      } else if (decl->used_p && decl->decl_spec.linkage != N_IGNORE && !extern_def_p) {
         if (symbol_find (c2m_ctx, S_REGULAR, id,
                          decl->decl_spec.linkage == N_EXTERN ? top_scope : decl->scope, &sym)
             && (decl->u.item = get_ref_item (c2m_ctx, sym.def_node, name)) == NULL) {
@@ -12958,10 +13488,11 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
         if (decl->scope != top_scope) move_item_forward (c2m_ctx, decl->u.item);
       }
       if (declarator->code == N_DECL && decl->decl_spec.type->mode != TM_FUNC
-          && !decl->decl_spec.typedef_p && !decl->decl_spec.extern_p && !decl->asm_p) {
+          && !decl->decl_spec.typedef_p && (!decl->decl_spec.extern_p || extern_def_p)
+          && !decl->asm_p) {
         if (initializer->code == N_IGNORE) {
           if (decl->scope != top_scope && decl->decl_spec.static_p) {
-            decl->u.item = MIR_new_bss (ctx, name, raw_type_size (c2m_ctx, decl->decl_spec.type));
+            decl->u.item = MIR_new_bss (ctx, name, type_size (c2m_ctx, decl->decl_spec.type));
           } else if (decl->scope == top_scope
                      && symbol_find (c2m_ctx, S_REGULAR, id, top_scope, &sym)
                      && ((curr_decl = sym.def_node->attr)->u.item == NULL
@@ -12974,7 +13505,34 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
                 break;
             }
             if (i >= VARR_LENGTH (node_t, sym.defs)) /* No item yet or no decl with intializer: */
-              decl->u.item = MIR_new_bss (ctx, name, raw_type_size (c2m_ctx, decl->decl_spec.type));
+              decl->u.item = MIR_new_bss (ctx, name, type_size (c2m_ctx, decl->decl_spec.type));
+          } else if (decl->scope != top_scope && !decl->decl_spec.static_p
+                     && !decl->decl_spec.thread_local_p && decl->used_p
+                     && integer_type_p (decl->decl_spec.type)) {
+            /* An uninitialized narrow (i8/u8/i16/u16) auto local homed in a
+               reg starts as stale 64-bit garbage: no extending store ever
+               ran, so a read can yield a value outside the type's range.
+               Extend it once at its declaration so reads keep needing no
+               extension (issue 458 follow-up).  Only register results are
+               extended; non-register results are skipped below. */
+            MIR_type_t vt = get_mir_type (c2m_ctx, decl->decl_spec.type);
+            if (vt == MIR_T_I8 || vt == MIR_T_U8 || vt == MIR_T_I16 || vt == MIR_T_U16) {
+              if (id->attr == NULL) { /* as in the initializer path below */
+                node_t saved_scope = curr_scope;
+
+                curr_scope = decl->scope;
+                check (c2m_ctx, id, NULL);
+                curr_scope = saved_scope;
+              }
+              op_t vr = gen (c2m_ctx, id, NULL, NULL, FALSE, NULL, NULL);
+              if (vr.mir_op.mode == MIR_OP_REG)
+                emit2 (c2m_ctx,
+                       vt == MIR_T_I8    ? MIR_EXT8
+                       : vt == MIR_T_U8  ? MIR_UEXT8
+                       : vt == MIR_T_I16 ? MIR_EXT16
+                                         : MIR_UEXT16,
+                       vr.mir_op, vr.mir_op);
+            }
           }
         } else if (initializer->code != N_IGNORE) {  // ??? general code
           init_start = VARR_LENGTH (init_el_t, init_els);
@@ -13004,7 +13562,7 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
           int local_p = (decl->scope != top_scope && !decl->decl_spec.static_p
                          && !decl->decl_spec.thread_local_p);
           gen_initializer (c2m_ctx, init_start, var, name,
-                           (local_p ? raw_type_size : type_size) (c2m_ctx, decl->decl_spec.type),
+                           (local_p ? var_size : type_size) (c2m_ctx, decl->decl_spec.type),
                            local_p);
           VARR_TRUNC (init_el_t, init_els, init_start);
         }
@@ -13041,6 +13599,7 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
             && NL_HEAD (declarator->u.ops)->code == N_ID);
     assert (decl_type->mode == TM_FUNC);
     reg_free_mark = 0;
+    stmtexpr_last_expr = NULL;
     curr_func_def = r;
     curr_call_arg_area_offset = 0;
     collect_args_and_func_types (c2m_ctx, decl_type->u.func_type);
@@ -13085,12 +13644,17 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
                                                   MIR_reg (ctx, FP_NAME, curr_func->u.func), 0, 1));
           block_move (c2m_ctx, var, val, type_size (c2m_ctx, param_type));
         } else {
+          op_t src
+            = new_op (NULL,
+                      MIR_new_reg_op (ctx, get_reg_var (c2m_ctx, MIR_T_UNDEF, name, NULL).reg));
+
+          if (bool_type_p (param_type)) src = cast_typed (c2m_ctx, src, param_type, FALSE);
           param_mir_type = get_mir_type (c2m_ctx, param_type);
           emit2 (c2m_ctx, tp_mov (param_mir_type),
                  MIR_new_alias_mem_op (ctx, param_mir_type, param_decl->offset,
                                        MIR_reg (ctx, FP_NAME, curr_func->u.func), 0, 1,
                                        get_type_alias (c2m_ctx, param_type), 0),
-                 MIR_new_reg_op (ctx, get_reg_var (c2m_ctx, MIR_T_UNDEF, name, NULL).reg));
+                 src.mir_op);
         }
       }
     }
@@ -13131,8 +13695,33 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
     break;
   }
   case N_STMTEXPR: {
-    gen (c2m_ctx, NL_HEAD (r->u.ops), NULL, NULL, FALSE, NULL, NULL);
+    struct type *stmtexpr_type = ((struct expr *) r->attr)->type;
+    node_t block = NL_HEAD (r->u.ops);
+    node_t last_stmt = NL_TAIL (NL_EL (block->u.ops, 1)->u.ops);
+    node_t saved_last_expr = stmtexpr_last_expr;
+
+    /* The value of the statement expression is its block's last expression.  Mark that expression
+       so its expression-statement is gen'd in value context (val_p): ops that only materialize
+       their result when used -- post ++/-- -- otherwise leave an undef operand here.  Save/restore
+       for nested statement expressions. */
+    stmtexpr_last_expr
+      = (last_stmt != NULL && last_stmt->code == N_EXPR) ? NL_EL (last_stmt->u.ops, 1) : NULL;
+    gen (c2m_ctx, block, NULL, NULL, FALSE, NULL, NULL);
+    stmtexpr_last_expr = saved_last_expr;
     res = top_gen_last_op;
+    /* A statement expression whose value is a struct/union yields the lvalue of an in-block local,
+       but that local's stack storage can be reused by a sibling scope -- e.g. `({..A..}).x -
+       ({..B..}).x`, where c2mir assigns the A and B block-locals the same fp slot.  Copy the
+       aggregate out into a frame slot reserved during the check phase so each value has independent
+       storage without a dynamic ALLOCA (safe in loops). */
+    if (stmtexpr_type->mode == TM_STRUCT || stmtexpr_type->mode == TM_UNION) {
+      mir_size_t size = type_size (c2m_ctx, stmtexpr_type);
+      struct expr *se = r->attr;
+      op_t tmp = new_op (NULL, MIR_new_mem_op (ctx, MIR_T_UNDEF, (MIR_disp_t) se->c.u_val,
+                                               MIR_reg (ctx, FP_NAME, curr_func->u.func), 0, 1));
+      block_move (c2m_ctx, tmp, res, size);
+      res = tmp;
+    }
     break;
   }
   case N_BLOCK:
@@ -13406,6 +13995,7 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
     val = gen (c2m_ctx, NL_EL (r->u.ops, 1), NULL, NULL, !ret_by_addr_p && scalar_p,
                !ret_by_addr_p || scalar_p ? NULL : &var, NULL);
     if (!ret_by_addr_p && scalar_p) {
+      if (bool_type_p (ret_type)) val = cast_typed (c2m_ctx, val, ret_type, FALSE);
       t = get_mir_type (c2m_ctx, ret_type);
       t = promote_mir_int_type (t);
       val = promote (c2m_ctx, val, t, FALSE);
@@ -13416,11 +14006,19 @@ static op_t gen (c2m_ctx_t c2m_ctx, node_t r, MIR_label_t true_label, MIR_label_
                                           VARR_ADDR (MIR_op_t, ret_ops)));
     break;
   }
-  case N_EXPR:
+  case N_EXPR: {
+    node_t e = NL_EL (r->u.ops, 1);
+
     assert (false_label == NULL && true_label == NULL);
     emit_label (c2m_ctx, r);
-    top_gen (c2m_ctx, NL_EL (r->u.ops, 1), NULL, NULL, NULL);
+    if (e == stmtexpr_last_expr)
+      /* Value-producing last expression of a statement expression: evaluate in
+         value context so post ++/-- materialize their result (see N_STMTEXPR). */
+      top_gen_last_op = gen (c2m_ctx, e, NULL, NULL, TRUE, NULL, NULL);
+    else
+      top_gen (c2m_ctx, e, NULL, NULL, NULL);
     break;
+  }
   default: abort ();
   }
 finish:
@@ -13503,13 +14101,14 @@ static MIR_item_t get_mir_proto (c2m_ctx_t c2m_ctx, int vararg_p) {
 }
 
 static void gen_mir_protos (c2m_ctx_t c2m_ctx) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   gen_ctx_t gen_ctx = c2m_ctx->gen_ctx;
   node_t call, func, op1;
   struct type *type;
   struct func_type *func_type;
 
   curr_mir_proto_num = 0;
-  HTAB_CREATE (MIR_item_t, proto_tab, 512, proto_hash, proto_eq, NULL);
+  HTAB_CREATE (MIR_item_t, proto_tab, alloc, 512, proto_hash, proto_eq, NULL);
   for (size_t i = 0; i < VARR_LENGTH (node_t, call_nodes); i++) {
     call = VARR_GET (node_t, call_nodes, i);
     assert (call->code == N_CALL);
@@ -13544,10 +14143,12 @@ static void gen_finish (c2m_ctx_t c2m_ctx) {
   if (switch_cases != NULL) VARR_DESTROY (case_t, switch_cases);
   if (init_els != NULL) VARR_DESTROY (init_el_t, init_els);
   if (node_stack != NULL) VARR_DESTROY (node_t, node_stack);
-  free (c2m_ctx->gen_ctx);
+  MIR_free (c2m_alloc (c2m_ctx), c2m_ctx->gen_ctx);
+  c2m_ctx->gen_ctx = NULL;
 }
 
 static void gen_mir (c2m_ctx_t c2m_ctx, node_t r) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   gen_ctx_t gen_ctx;
   MIR_context_t ctx = c2m_ctx->ctx;
 
@@ -13556,15 +14157,15 @@ static void gen_mir (c2m_ctx_t c2m_ctx, node_t r) {
   one_op = new_op (NULL, MIR_new_int_op (ctx, 1));
   minus_one_op = new_op (NULL, MIR_new_int_op (ctx, -1));
   init_reg_vars (c2m_ctx);
-  VARR_CREATE (MIR_var_t, proto_info.arg_vars, 32);
-  VARR_CREATE (MIR_type_t, proto_info.ret_types, 16);
+  VARR_CREATE (MIR_var_t, proto_info.arg_vars, alloc, 32);
+  VARR_CREATE (MIR_type_t, proto_info.ret_types, alloc, 16);
   gen_mir_protos (c2m_ctx);
-  VARR_CREATE (MIR_op_t, call_ops, 32);
-  VARR_CREATE (MIR_op_t, ret_ops, 8);
-  VARR_CREATE (MIR_op_t, switch_ops, 128);
-  VARR_CREATE (case_t, switch_cases, 64);
-  VARR_CREATE (init_el_t, init_els, 128);
-  VARR_CREATE (node_t, node_stack, 8);
+  VARR_CREATE (MIR_op_t, call_ops, alloc, 32);
+  VARR_CREATE (MIR_op_t, ret_ops, alloc, 8);
+  VARR_CREATE (MIR_op_t, switch_ops, alloc, 128);
+  VARR_CREATE (case_t, switch_cases, alloc, 64);
+  VARR_CREATE (init_el_t, init_els, alloc, 128);
+  VARR_CREATE (node_t, node_stack, alloc, 8);
   memset_proto = memset_item = memcpy_proto = memcpy_item = NULL;
   top_gen (c2m_ctx, r, NULL, NULL, NULL);
   gen_finish (c2m_ctx);
@@ -13715,6 +14316,7 @@ static void print_decl_spec (c2m_ctx_t c2m_ctx, FILE *f, struct decl_spec *decl_
   if (decl_spec->register_p) fprintf (f, " register, ");
   if (decl_spec->thread_local_p) fprintf (f, " thread local, ");
   if (decl_spec->inline_p) fprintf (f, " inline, ");
+  if (decl_spec->always_inline_p) fprintf (f, " always_inline, ");
   if (decl_spec->no_return_p) fprintf (f, " no return, ");
   if (decl_spec->align >= 0) fprintf (f, " align = %d, ", decl_spec->align);
   if (decl_spec->align_node != NULL)
@@ -13983,10 +14585,11 @@ static void print_node (c2m_ctx_t c2m_ctx, FILE *f, node_t n, int indent, int at
 }
 
 static void init_include_dirs (c2m_ctx_t c2m_ctx) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   int MIR_UNUSED added_p = FALSE;
 
-  VARR_CREATE (char_ptr_t, headers, 0);
-  VARR_CREATE (char_ptr_t, system_headers, 0);
+  VARR_CREATE (char_ptr_t, headers, alloc, 0);
+  VARR_CREATE (char_ptr_t, system_headers, alloc, 0);
   for (size_t i = 0; i < c2m_options->include_dirs_num; i++) {
     VARR_PUSH (char_ptr_t, headers, c2m_options->include_dirs[i]);
     VARR_PUSH (char_ptr_t, system_headers, c2m_options->include_dirs[i]);
@@ -14039,12 +14642,12 @@ static int check_id_p (c2m_ctx_t c2m_ctx, const char *str) {
         break;
       }
   }
-  if (!ok_p && c2m_options->message_file != NULL)
-    fprintf (c2m_options->message_file, "macro name %s is not an identifier\n", str);
+  if (!ok_p) error (c2m_ctx, no_pos, "macro name %s is not an identifier", str);
   return ok_p;
 }
 
 static void define_cmd_macro (c2m_ctx_t c2m_ctx, const char *name, const char *def) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   pre_ctx_t pre_ctx = c2m_ctx->pre_ctx;
   pos_t pos;
   token_t t, id;
@@ -14055,7 +14658,7 @@ static void define_cmd_macro (c2m_ctx_t c2m_ctx, const char *name, const char *d
   pos.fname = COMMAND_LINE_SOURCE_NAME;
   pos.lno = 1;
   pos.ln_pos = 0;
-  VARR_CREATE (token_t, repl, 16);
+  VARR_CREATE (token_t, repl, alloc, 16);
   id = new_id_token (c2m_ctx, pos, name);
   VARR_TRUNC (char, temp_string, 0);
   for (; *def != '\0'; def++) VARR_PUSH (char, temp_string, *def);
@@ -14067,9 +14670,8 @@ static void define_cmd_macro (c2m_ctx_t c2m_ctx, const char *name, const char *d
   if (check_id_p (c2m_ctx, id->repr)) {
     macro.id = id;
     if (HTAB_DO (macro_t, macro_tab, &macro, HTAB_FIND, tab_m)) {
-      if (!replacement_eq_p (tab_m->replacement, repl) && c2m_options->message_file != NULL)
-        fprintf (c2m_options->message_file,
-                 "warning -- redefinition of macro %s on the command line\n", id->repr);
+      if (!replacement_eq_p (tab_m->replacement, repl))
+        warning (c2m_ctx, no_pos, "redefinition of macro %s on the command line", id->repr);
       HTAB_DO (macro_t, macro_tab, &macro, HTAB_DELETE, tab_m);
     }
     new_macro (c2m_ctx, macro.id, NULL, repl);
@@ -14104,20 +14706,21 @@ static void process_macro_commands (c2m_ctx_t c2m_ctx) {
 
 static void compile_init (c2m_ctx_t c2m_ctx, struct c2mir_options *ops, int (*getc_func) (void *),
                           void *getc_data) {
+  MIR_alloc_t alloc = c2m_alloc (c2m_ctx);
   c2m_options = ops;
   n_errors = n_warnings = 0;
   c_getc = getc_func;
   c_getc_data = getc_data;
-  VARR_CREATE (char, symbol_text, 128);
-  VARR_CREATE (char, temp_string, 128);
-  VARR_CREATE (pos_t, node_positions, 128);
+  VARR_CREATE (char, symbol_text, alloc, 128);
+  VARR_CREATE (char, temp_string, alloc, 128);
+  VARR_CREATE (pos_t, node_positions, alloc, 128);
   parse_init (c2m_ctx);
   context_init (c2m_ctx);
   init_include_dirs (c2m_ctx);
   process_macro_commands (c2m_ctx);
-  VARR_CREATE (node_t, call_nodes, 128); /* used in context and gen */
-  VARR_CREATE (node_t, containing_anon_members, 8);
-  VARR_CREATE (init_object_t, init_object_path, 8);
+  VARR_CREATE (node_t, call_nodes, alloc, 128); /* used in context and gen */
+  VARR_CREATE (node_t, containing_anon_members, alloc, 8);
+  VARR_CREATE (init_object_t, init_object_path, alloc, 8);
 }
 
 static void compile_finish (c2m_ctx_t c2m_ctx) {
@@ -14156,34 +14759,24 @@ int c2mir_compile (MIR_context_t ctx, struct c2mir_options *ops, int (*getc_func
     return 0;
   }
   compile_init (c2m_ctx, ops, getc_func, getc_data);
-  if (c2m_options->verbose_p && c2m_options->message_file != NULL)
-    fprintf (c2m_options->message_file, "C2MIR init end           -- %.0f usec\n",
-             real_usec_time () - start_time);
+  verbose (c2m_ctx, "C2MIR init end           -- %.0f usec", real_usec_time () - start_time);
   add_stream (c2m_ctx, NULL, source_name, top_level_getc);
   if (!c2m_options->no_prepro_p) add_standard_includes (c2m_ctx);
   pre (c2m_ctx);
-  if (c2m_options->verbose_p && c2m_options->message_file != NULL)
-    fprintf (c2m_options->message_file, "  C2MIR preprocessor end    -- %.0f usec\n",
-             real_usec_time () - start_time);
+  verbose (c2m_ctx, "C2MIR preprocessor end    -- %.0f usec", real_usec_time () - start_time);
   if (!c2m_options->prepro_only_p) {
     r = parse (c2m_ctx);
-    if (c2m_options->verbose_p && c2m_options->message_file != NULL)
-      fprintf (c2m_options->message_file, "  C2MIR parser end          -- %.0f usec\n",
-               real_usec_time () - start_time);
-    if (c2m_options->verbose_p && c2m_options->message_file != NULL && n_errors)
-      fprintf (c2m_options->message_file, "parser - FAIL\n");
+    verbose (c2m_ctx, "C2MIR parser end          -- %.0f usec", real_usec_time () - start_time);
+    if (n_errors) verbose (c2m_ctx, "parser - FAIL");
     if (!c2m_options->syntax_only_p) {
       n_error_before = n_errors;
       do_context (c2m_ctx, r);
       if (n_errors > n_error_before) {
         if (c2m_options->debug_p) print_node (c2m_ctx, c2m_options->message_file, r, 0, FALSE);
-        if (c2m_options->verbose_p && c2m_options->message_file != NULL)
-          fprintf (c2m_options->message_file, "C2MIR context checker - FAIL\n");
+        verbose (c2m_ctx, "C2MIR context checker - FAIL");
       } else {
         if (c2m_options->debug_p) print_node (c2m_ctx, c2m_options->message_file, r, 0, TRUE);
-        if (c2m_options->verbose_p && c2m_options->message_file != NULL)
-          fprintf (c2m_options->message_file, "  C2MIR context checker end -- %.0f usec\n",
-                   real_usec_time () - start_time);
+        verbose (c2m_ctx, "C2MIR context checker end -- %.0f usec", real_usec_time () - start_time);
         m = MIR_new_module (ctx, get_module_name (c2m_ctx));
         gen_mir (c2m_ctx, r);
         if ((c2m_options->asm_p || c2m_options->object_p) && n_errors == 0) {
@@ -14192,23 +14785,19 @@ int c2mir_compile (MIR_context_t ctx, struct c2mir_options *ops, int (*getc_func
           } else if (output_file != NULL) {
             (c2m_options->asm_p ? MIR_output_module : MIR_write_module) (ctx, output_file, m);
             if (ferror (output_file) || fclose (output_file)) {
-              fprintf (c2m_options->message_file, "C2MIR error in writing mir for source file %s\n",
-                       source_name);
-              n_errors++;
+              error (c2m_ctx, no_pos, "C2MIR error in writing mir for source file %s", source_name);
             }
           }
         }
         MIR_finish_module (ctx);
-        if (c2m_options->verbose_p && c2m_options->message_file != NULL)
-          fprintf (c2m_options->message_file, "  C2MIR generator end       -- %.0f usec\n",
-                   real_usec_time () - start_time);
+        verbose (c2m_ctx, "  C2MIR generator end       -- %.0f usec",
+                 real_usec_time () - start_time);
       }
     }
   }
   compile_finish (c2m_ctx);
-  if (c2m_options->verbose_p && c2m_options->message_file != NULL)
-    fprintf (c2m_options->message_file, "C2MIR compiler end                -- %.0f usec\n",
-             real_usec_time () - start_time);
+  verbose (c2m_ctx, "C2MIR compiler end                -- %.0f usec",
+           real_usec_time () - start_time);
   return n_errors == 0;
 }
 

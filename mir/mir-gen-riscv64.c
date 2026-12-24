@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2020-2024 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2020-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 */
 
 /* In MIR generated code unsigned 32-bit values are zero extended but
@@ -38,6 +38,10 @@ static void fancy_abort (int code) {
 #include <limits.h>
 
 #include "mir-riscv64.h"
+
+/* A long double is passed and returned in two consecutive integer hard regs. */
+#define TARGET_OPERAND_HARD_REGS_NUM(var, mode) \
+  ((var) <= MAX_HARD_REG && (mode) == MIR_OP_LDOUBLE ? 2 : 1)
 
 #define REP_SEP ,
 static const MIR_reg_t hard_reg_alloc_order[] = {
@@ -256,7 +260,7 @@ static void gen_blk_mov (gen_ctx_t gen_ctx, MIR_insn_t anchor, size_t to_disp,
   if (save_regs > 1)
     gen_mov (gen_ctx, anchor, MIR_MOV, _MIR_new_var_op (ctx, A1_HARD_REG), treg_op2);
   if (save_regs > 2)
-    gen_mov (gen_ctx, anchor, MIR_MOV, _MIR_new_var_op (ctx, R2_HARD_REG), treg_op3);
+    gen_mov (gen_ctx, anchor, MIR_MOV, _MIR_new_var_op (ctx, A2_HARD_REG), treg_op3);
 }
 
 #define FMVXW_CODE 0
@@ -280,7 +284,7 @@ static void machinize_call (gen_ctx_t gen_ctx, MIR_insn_t call_insn) {
   MIR_insn_t curr_prev_call_insn = prev_call_insn;
 
   assert (__SIZEOF_LONG_DOUBLE__ == 16);
-  if (call_insn->code == MIR_INLINE) call_insn->code = MIR_CALL;
+  if (call_insn->code == MIR_INLAY || call_insn->code == MIR_INLINE) call_insn->code = MIR_CALL;
   if (proto->args == NULL) {
     nargs = 0;
   } else {
@@ -388,16 +392,22 @@ static void machinize_call (gen_ctx_t gen_ctx, MIR_insn_t call_insn) {
         }
         continue;
       }
-      /* Put on stack and pass the address: */
-      gen_blk_mov (gen_ctx, call_insn, blk_offset, SP_HARD_REG, arg_op.u.mem.base, qwords,
-                   int_arg_num);
+      /* Put on stack and pass the address.  The copy and the address
+         computation must stay BEFORE all the argument hard reg loads: for
+         qwords > 16 the copy is a call to mir.blk_mov, which would clobber
+         argument values already loaded into caller-saved regs (fa0-fa7,
+         a0-a7) if emitted next to the call insn.  Advance
+         curr_prev_call_insn to the ADD itself so several block args keep
+         this prologue region contiguous.  */
+      MIR_reg_t blk_base_reg = arg_op.u.mem.base;
       arg_op = _MIR_new_var_op (ctx, gen_new_temp_reg (gen_ctx, MIR_T_I64, func));
       gen_assert (curr_prev_call_insn
                   != NULL); /* call_insn should not be 1st after simplification */
       new_insn = MIR_new_insn (gen_ctx->ctx, MIR_ADD, arg_op, _MIR_new_var_op (ctx, SP_HARD_REG),
                                MIR_new_int_op (ctx, blk_offset));
       gen_add_insn_after (gen_ctx, curr_prev_call_insn, new_insn);
-      curr_prev_call_insn = DLIST_NEXT (MIR_insn_t, new_insn);
+      gen_blk_mov (gen_ctx, new_insn, blk_offset, SP_HARD_REG, blk_base_reg, qwords, 0);
+      curr_prev_call_insn = new_insn;
       blk_offset += qwords * 8;
     }
     if ((arg_reg
@@ -919,6 +929,13 @@ static void target_machinize (gen_ctx_t gen_ctx) {
     case MIR_LDBGE: code = MIR_LDGE; break;
     case MIR_LDBGT: code = MIR_LDGT; break;
     case MIR_LDBLE: code = MIR_LDLE; break;
+    case MIR_BTS:
+    case MIR_BFS: /* sign-extend low 32 bits, then test for nonzero/zero */
+      temp_op = _MIR_new_var_op (ctx, gen_new_temp_reg (gen_ctx, MIR_T_I64, func));
+      new_insn = MIR_new_insn (ctx, MIR_EXT32, temp_op, insn->ops[1]);
+      gen_add_insn_before (gen_ctx, insn, new_insn);
+      insn->ops[1] = temp_op;
+      break;
     case MIR_EQS:
     case MIR_NES:
     case MIR_BEQS:
@@ -1738,13 +1755,12 @@ static const struct pattern patterns[] = {
   {MIR_D2F, "r r", "O53 F7 f20 hS1 rd0 rs1"}, /* fcvt.s.d rd,rs1 */
 // i2ld, ui2ld, ld2i, f2ld, d2ld, ld2f, ld2d are builtins
 
+/* MIR_INLINE and MIR_INLAY are machinized into MIR_CALL: */
 #if COMPRESS_INSNS
   {MIR_CALL, "X r $", "o2 b9 rd1"},   /* c.jalr rd */
-  {MIR_INLINE, "X r $", "o2 b9 rd1"}, /* c.jalr rd */
   {MIR_RET, "$", "o2 b8 hd1"},        /* c.jr ra  */
 #endif
   {MIR_CALL, "X r $", "O67 F0 hd1 rs1 i0"},   /* jalr rd,rs1 */
-  {MIR_INLINE, "X r $", "O67 F0 hd1 rs1 i0"}, /* jalr rd,rs1 */
   {MIR_RET, "$", "O67 F0 hd0 hs1 i0"},        /* jalr hr0,hr1,0  */
 
   {MIR_JCALL, "X r $", "O67 F0 hd0 rs1 i0"}, /* jmp *r: jalr zero,r,0 */
@@ -1806,15 +1822,16 @@ static int pattern_index_cmp (const void *a1, const void *a2) {
 }
 
 static void patterns_init (gen_ctx_t gen_ctx) {
+  MIR_alloc_t alloc = gen_alloc (gen_ctx);
   int i, ind, n = sizeof (patterns) / sizeof (struct pattern);
   MIR_insn_code_t prev_code, code;
   insn_pattern_info_t *info_addr;
   insn_pattern_info_t pinfo = {0, 0};
 
-  VARR_CREATE (int, pattern_indexes, 0);
+  VARR_CREATE (int, pattern_indexes, alloc, 0);
   for (i = 0; i < n; i++) VARR_PUSH (int, pattern_indexes, i);
   qsort (VARR_ADDR (int, pattern_indexes), n, sizeof (int), pattern_index_cmp);
-  VARR_CREATE (insn_pattern_info_t, insn_pattern_info, 0);
+  VARR_CREATE (insn_pattern_info_t, insn_pattern_info, alloc, 0);
   for (i = 0; i < MIR_INSN_BOUND; i++) VARR_PUSH (insn_pattern_info_t, insn_pattern_info, pinfo);
   info_addr = VARR_ADDR (insn_pattern_info_t, insn_pattern_info);
   for (prev_code = MIR_INSN_BOUND, i = 0; i < n; i++) {
@@ -2167,6 +2184,21 @@ static int64_t get_int64 (uint8_t *addr, int nb) { /* Little endian */
   for (i = nb - 1; i >= 0; i--) v = (v << 8) | addr[i];
   if (sh > 0) v = (v << sh) >> sh; /* make it signed */
   return v;
+}
+
+static uint32_t get_uint32 (const uint8_t *addr) {
+  uint32_t v;
+  memcpy (&v, addr, sizeof (v));
+  return v;
+}
+
+static void set_uint32 (uint8_t *addr, uint32_t v) { memcpy (addr, &v, sizeof (v)); }
+
+static void or_uint32 (uint8_t *addr, uint32_t mask) {
+  uint32_t v;
+  memcpy (&v, addr, sizeof (v));
+  v |= mask;
+  memcpy (addr, &v, sizeof (v));
 }
 
 static uint32_t check_and_set_mask (uint32_t opcode_mask, uint32_t mask) {
@@ -2551,7 +2583,8 @@ static void out_insn (gen_ctx_t gen_ctx, MIR_insn_t insn, const char *replacemen
       case 'L':
       case 'U':
         n = 0;
-        if (insn->code == MIR_CALL || insn->code == MIR_INLINE || insn->code == MIR_LADDR) n = 1;
+        if (insn->code == MIR_CALL || insn->code == MIR_LADDR)
+          n = 1;
         op = insn->ops[n];
         gen_assert (op.mode == MIR_OP_LABEL || op.mode == MIR_OP_REF);
         lr.abs_addr_p = FALSE;
@@ -2681,9 +2714,9 @@ static void add_consts (gen_ctx_t gen_ctx) {
                 && VARR_LENGTH (uint8_t, result_code) - cr.const_addr_disp < (1l << 31));
     disp = (uint32_t) (VARR_LENGTH (uint8_t, result_code) - cr.const_addr_disp);
     carry = (disp & 0x800) << 1;
-    *(uint32_t *) (&VARR_ADDR (uint8_t, result_code)[cr.const_addr_disp])
-      |= (disp + carry) & 0xfffff000;
-    *(uint32_t *) (&VARR_ADDR (uint8_t, result_code)[cr.const_addr_disp + 4]) |= disp << 20;
+    or_uint32 (&VARR_ADDR (uint8_t, result_code)[cr.const_addr_disp],
+               (disp + carry) & 0xfffff000);
+    or_uint32 (&VARR_ADDR (uint8_t, result_code)[cr.const_addr_disp + 4], disp << 20);
     put_uint64 (gen_ctx, cr.val, 8);
   }
 }
@@ -2769,10 +2802,10 @@ static uint8_t *target_translate (gen_ctx_t gen_ctx, size_t *len) {
       gen_assert ((offset & 0x1) == 0);
       if (lr.branch_type == BRANCH && (offset < -(1 << 12) || offset >= (1 << 12))) {
         /* BL:br L => BL:jmp NBL; ... NBL: br TL;jmp BL+4;TL:jmp L: */
-        bin_insn = *(uint32_t *) (VARR_ADDR (uint8_t, result_code) + lr.label_val_disp);
+        bin_insn = get_uint32 (VARR_ADDR (uint8_t, result_code) + lr.label_val_disp);
         offset = (int64_t) VARR_LENGTH (uint8_t, result_code) - (int64_t) lr.label_val_disp;
-        *(uint32_t *) (VARR_ADDR (uint8_t, result_code) + lr.label_val_disp)
-          = 0x6f | get_j_format_imm (offset);
+        set_uint32 (VARR_ADDR (uint8_t, result_code) + lr.label_val_disp,
+                    0x6f | get_j_format_imm (offset));
         bin_insn |= get_b_format_imm (8);
         put_uint64 (gen_ctx, bin_insn, 4);
         offset = (int64_t) lr.label_val_disp - (int64_t) VARR_LENGTH (uint8_t, result_code) + 4;
@@ -2785,12 +2818,13 @@ static uint8_t *target_translate (gen_ctx_t gen_ctx, size_t *len) {
       } else if (lr.branch_type == AUIPC) {
         int hi = offset >> 12, low = offset & 0xfff;
         if ((low & 0x800) != 0) hi++;
-        *(uint32_t *) (VARR_ADDR (uint8_t, result_code) + lr.label_val_disp) |= hi << 12;
-        *(uint32_t *) (VARR_ADDR (uint8_t, result_code) + lr.label_val_disp + 4) |= low << 20;
+        or_uint32 (VARR_ADDR (uint8_t, result_code) + lr.label_val_disp, hi << 12);
+        or_uint32 (VARR_ADDR (uint8_t, result_code) + lr.label_val_disp + 4, low << 20);
       } else {
         gen_assert (lr.branch_type != AUIPC_JALR);
-        *(uint32_t *) (VARR_ADDR (uint8_t, result_code) + lr.label_val_disp)
-          |= (lr.branch_type == BRANCH ? get_b_format_imm (offset) : get_j_format_imm (offset));
+        or_uint32 (VARR_ADDR (uint8_t, result_code) + lr.label_val_disp,
+                   (lr.branch_type == BRANCH ? get_b_format_imm (offset)
+                                             : get_j_format_imm (offset)));
       }
     } else {
       set_int64 (&VARR_ADDR (uint8_t, result_code)[lr.label_val_disp],
@@ -2876,14 +2910,15 @@ static void setup_rel (gen_ctx_t gen_ctx, label_ref_t *lr, uint8_t *base, void *
     exit (1);
   }
   /* ??? thread safe: */
-  uint32_t *insn_ptr = (uint32_t *) (base + lr->label_val_disp), insn = *insn_ptr;
+  uint8_t *insn_ptr = base + lr->label_val_disp;
+  uint32_t insn = get_uint32 (insn_ptr);
   if (lr->branch_type == BRANCH) {
     if (-(1 << 12) <= offset && offset < (1 << 12)) { /* a valid branch offset*/
       insn = (insn & ~b_imm_mask) | get_b_format_imm (offset);
     } else {
       insn = (insn & ~b_imm_mask) | get_b_format_imm (12); /* skip next jump and nop */
-      _MIR_change_code (ctx, (uint8_t *) insn_ptr, (uint8_t *) &insn, 4);
-      insn_ptr += 3;
+      _MIR_change_code (ctx, insn_ptr, (uint8_t *) &insn, 4);
+      insn_ptr += 12;
       lr->branch_type = JAL;
       lr->label_val_disp += 12;
       offset -= 12;
@@ -2900,18 +2935,18 @@ static void setup_rel (gen_ctx_t gen_ctx, label_ref_t *lr, uint8_t *base, void *
     int hi = offset >> 12, low = offset & 0xfff;
     if ((low & 0x800) != 0) hi++;
     insn |= hi << 12;
-    _MIR_change_code (ctx, (uint8_t *) insn_ptr, (uint8_t *) &insn, 4);
-    insn_ptr += 1;
-    insn = *insn_ptr | (low << 20);
+    _MIR_change_code (ctx, insn_ptr, (uint8_t *) &insn, 4);
+    insn_ptr += 4;
+    insn = get_uint32 (insn_ptr) | (low << 20);
   } else if (lr->branch_type == AUIPC_JALR) {
     uint32_t carry = (offset & 0x800) << 1;
     insn = 0x17 | (TEMP_INT_HARD_REG1 << 7)
            | (((uint32_t) offset + carry) & 0xfffff000); /* auipc t5 */
-    _MIR_change_code (ctx, (uint8_t *) insn_ptr, (uint8_t *) &insn, 4);
+    _MIR_change_code (ctx, insn_ptr, (uint8_t *) &insn, 4);
     insn = 0x67 | (TEMP_INT_HARD_REG1 << 15) | ((offset & 0xfff) << 20); /* jr t5 */
-    insn_ptr += 1;
+    insn_ptr += 4;
   }
-  _MIR_change_code (ctx, (uint8_t *) insn_ptr, (uint8_t *) &insn, 4);
+  _MIR_change_code (ctx, insn_ptr, (uint8_t *) &insn, 4);
 }
 
 static void target_bb_rebase (gen_ctx_t gen_ctx, uint8_t *base) {
@@ -2967,14 +3002,15 @@ static void target_redirect_bb_origin_branch (gen_ctx_t gen_ctx, target_bb_versi
 }
 
 static void target_init (gen_ctx_t gen_ctx) {
+  MIR_alloc_t alloc = gen_alloc (gen_ctx);
   MIR_context_t ctx = gen_ctx->ctx;
   check_hard_reg_alloc_order ();
   gen_ctx->target_ctx = gen_malloc (gen_ctx, sizeof (struct target_ctx));
-  VARR_CREATE (uint8_t, result_code, 0);
-  VARR_CREATE (label_ref_t, label_refs, 0);
-  VARR_CREATE (const_ref_t, const_refs, 0);
-  VARR_CREATE (uint64_t, abs_address_locs, 0);
-  VARR_CREATE (MIR_code_reloc_t, relocs, 0);
+  VARR_CREATE (uint8_t, result_code, alloc, 0);
+  VARR_CREATE (label_ref_t, label_refs, alloc, 0);
+  VARR_CREATE (const_ref_t, const_refs, alloc, 0);
+  VARR_CREATE (uint64_t, abs_address_locs, alloc, 0);
+  VARR_CREATE (MIR_code_reloc_t, relocs, alloc, 0);
   MIR_type_t res = MIR_T_I64;
   MIR_var_t args1[] = {{MIR_T_F, "src", 0}};
   MIR_var_t args2[] = {{MIR_T_D, "src", 0}};
@@ -2986,6 +3022,7 @@ static void target_init (gen_ctx_t gen_ctx) {
 }
 
 static void target_finish (gen_ctx_t gen_ctx) {
+  MIR_alloc_t alloc = gen_alloc (gen_ctx);
   patterns_finish (gen_ctx);
   _MIR_free_insn (gen_ctx->ctx, temp_jump);
   VARR_DESTROY (uint8_t, result_code);
@@ -2993,6 +3030,6 @@ static void target_finish (gen_ctx_t gen_ctx) {
   VARR_DESTROY (const_ref_t, const_refs);
   VARR_DESTROY (uint64_t, abs_address_locs);
   VARR_DESTROY (MIR_code_reloc_t, relocs);
-  free (gen_ctx->target_ctx);
+  MIR_free (alloc, gen_ctx->target_ctx);
   gen_ctx->target_ctx = NULL;
 }

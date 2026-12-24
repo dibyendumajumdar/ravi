@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2018-2024 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 */
 
 #include "mir-x86_64.h"
@@ -57,6 +57,10 @@ void *va_arg_builtin (void *p, uint64_t t) {
     a = (char *) va->reg_save_area + va->gp_offset;
     va->gp_offset += 8;
   } else {
+    /* SysV 3.5.7 step 7: a long double takes a 16-byte ALIGNED slot of the
+       overflow area (gcc/clang callers place it there) */
+    if (type == MIR_T_LD)
+      va->overflow_arg_area = (uint64_t *) (((uint64_t) va->overflow_arg_area + 15) / 16 * 16);
     a = va->overflow_arg_area;
     va->overflow_arg_area += type == MIR_T_LD ? 2 : 1;
   }
@@ -84,6 +88,9 @@ void va_block_arg_builtin (void *res, void *p, size_t s, uint64_t ncase) {
     if (res != NULL) memcpy (res, &u, s);
     return;
   case 2:
+    /* Each SSE eightbyte takes a 16-byte slot of the 48..176 save area; a
+       block that doesn't fit is in the overflow area. */
+    if (va->fp_offset + size * 2 > 176) break;
     u[0].d = *(double *) ((char *) va->reg_save_area + va->fp_offset);
     va->fp_offset += 16;
     if (size > 8) {
@@ -102,7 +109,12 @@ void va_block_arg_builtin (void *res, void *p, size_t s, uint64_t ncase) {
       u[0].d = *(double *) ((char *) va->reg_save_area + va->fp_offset);
       u[1].i = *(uint64_t *) ((char *) va->reg_save_area + va->gp_offset);
     }
-    va->fp_offset += 8;
+    /* An SSE eightbyte occupies a 16-byte slot in the register save area
+       (each XMM is stored in 16 bytes), so fp_offset must advance by 16 --
+       matching the SSE-only path (case 2) and va_arg_builtin.  Advancing by
+       only 8 made the next mixed-class struct's SSE field read an
+       overlapping/stale slot.  The INTEGER eightbyte is 8 bytes. */
+    va->fp_offset += 16;
     va->gp_offset += 8;
     if (res != NULL) memcpy (res, &u, s);
     return;
@@ -429,7 +441,7 @@ void *_MIR_get_ff_call (MIR_context_t ctx, size_t nres, MIR_type_t *res_types, s
   VARR (uint8_t) * code;
   void *res;
 
-  VARR_CREATE (uint8_t, code, 128);
+  VARR_CREATE (uint8_t, code, ctx->alloc, 128);
   push_insns (code, prolog, sizeof (prolog));
   for (size_t i = 0; i < nargs; i++) {
     MIR_type_t type = arg_descs[i].type;
@@ -456,6 +468,9 @@ void *_MIR_get_ff_call (MIR_context_t ctx, size_t nres, MIR_type_t *res_types, s
         sp_offset += 8;
       }
     } else if (type == MIR_T_LD) {
+      /* a 16-byte aligned stack slot (SysV 3.2.3); the area below is 16-byte
+         aligned at the call */
+      sp_offset = (sp_offset + 15) / 16 * 16;
       gen_ldst80 (code, sp_offset, (uint32_t) ((i + nres) * sizeof (long double)));
       sp_offset += 16;
     } else if (MIR_blk_type_p (type)) {
@@ -466,8 +481,7 @@ void *_MIR_get_ff_call (MIR_context_t ctx, size_t nres, MIR_type_t *res_types, s
         gen_mov (code, (i + nres) * sizeof (long double), 12, TRUE);   /* r12 = block addr */
         gen_mov2 (code, 0, iregs[n_iregs], TRUE);                      /* arg_reg = mem[r12] */
         if (qwords == 2) gen_mov2 (code, 8, iregs[n_iregs + 1], TRUE); /* arg_reg = mem[r12 + 8] */
-        n_iregs += qwords;
-        n_xregs += qwords;
+        n_iregs += qwords; /* an all-INTEGER block consumes no SSE registers */
         continue;
       } else if (type == MIR_T_BLK + 2 && n_xregs + qwords <= max_xregs) {
         assert (qwords <= 2);
@@ -481,7 +495,6 @@ void *_MIR_get_ff_call (MIR_context_t ctx, size_t nres, MIR_type_t *res_types, s
         gen_mov (code, (i + nres) * sizeof (long double), 12, TRUE); /* r12 = block addr */
         gen_mov2 (code, 0, iregs[n_iregs], TRUE);                    /* arg_reg = mem[r12] */
         n_iregs++;
-        n_xregs++;
         gen_movxmm2 (code, 8, n_xregs, TRUE); /* xmm = mem[r12 + 8] */
         n_xregs++;
         continue;
@@ -492,7 +505,6 @@ void *_MIR_get_ff_call (MIR_context_t ctx, size_t nres, MIR_type_t *res_types, s
         n_xregs++;
         gen_mov2 (code, 8, iregs[n_iregs], TRUE); /* arg_reg = mem[r12 + 8] */
         n_iregs++;
-        n_xregs++;
         continue;
       }
       gen_blk_mov (code, sp_offset, (i + nres) * sizeof (long double), qwords);
@@ -641,7 +653,7 @@ void *_MIR_get_interp_shim (MIR_context_t ctx, MIR_item_t func_item, void *handl
   VARR (uint8_t) * code;
   void *res;
 
-  VARR_CREATE (uint8_t, code, 128);
+  VARR_CREATE (uint8_t, code, ctx->alloc, 128);
 #ifndef _WIN32
   push_insns (code, push_rbx, sizeof (push_rbx));
 #endif
@@ -720,13 +732,15 @@ void *_MIR_get_wrapper (MIR_context_t ctx, MIR_item_t called_func, void *hook_ad
     0x49, 0xba, 0,    0,    0,    0, 0, 0, 0, 0, /* movabs <hook_address>,%r10*/
     0xe9, 0,    0,    0,    0,                   /* 0x0: jmp rel32 */
   };
-  size_t call_func_offset = 2, ctx_offset = 12, hook_offset = 22, rel32_offset = 31;
+  /* offsets after the two 5-byte movs (they were 2, 12, 22, 31, as if the movs weren't there: the
+     addresses overwrote the code, and every lazily generated function crashed on Windows) */
+  size_t call_func_offset = 12, ctx_offset = 22, hook_offset = 32, rel32_offset = 41;
 #endif
   uint8_t *addr;
   VARR (uint8_t) * code;
   void *res;
 
-  VARR_CREATE (uint8_t, code, 128);
+  VARR_CREATE (uint8_t, code, ctx->alloc, 128);
   addr = push_insns (code, start_pat, sizeof (start_pat));
   memcpy (addr + call_func_offset, &called_func, sizeof (void *));
   memcpy (addr + ctx_offset, &ctx, sizeof (void *));
@@ -784,39 +798,128 @@ void *_MIR_get_wrapper_end (MIR_context_t ctx) {
   };
 #else
   static const uint8_t wrap_end[] = {
-    0x4c, 0x89, 0x44, 0x24, 0x18,       /*mov  %r8, 0x18(%rsp) */
-    0x4c, 0x89, 0x4c, 0x24, 0x20,       /*mov  %r9, 0x20(%rsp) */
-    0x50,                               /*push %rax               */
-    0x55,                               /*push %rbp */
-    0x48, 0x89, 0xe5,                   /*mov %rsp,%rbp */
-    0x48, 0x89, 0xe0,                   /*mov    %rsp,%rax */
-    0x48, 0x83, 0xe0, 0x0f,             /*and    $0xf,%rax */
-    0x48, 0x05, 0x28, 0,    0,    0,    /*add    $0x40,%rax */
-    0x48, 0x29, 0xc4,                   /*sub    %rax,%rsp -- aligned now */
-    0x66, 0x0f, 0xd6, 0x04, 0x24,       /*movq   %xmm0,(%rsp) */
-    0x66, 0x0f, 0xd6, 0x4c, 0x24, 0x08, /*movq   %xmm1,0x8(%rsp) */
-    0x66, 0x0f, 0xd6, 0x54, 0x24, 0x10, /*movq   %xmm2,0x10(%rsp) */
-    0x66, 0x0f, 0xd6, 0x5c, 0x24, 0x18, /*movq   %xmm3,0x18(%rsp) */
-    0x41, 0xff, 0xd2,                   /*callq  *%r10              */
-    0x49, 0x89, 0xc2,                   /*mov    %rax,%r10          */
-    0xf3, 0x0f, 0x7e, 0x04, 0x24,       /*movq (%rsp),%xmm0*/
-    0xf3, 0x0f, 0x7e, 0x4c, 0x24, 0x08, /*movq 0x8(%rsp),%xmm1*/
-    0xf3, 0x0f, 0x7e, 0x54, 0x24, 0x10, /*movq 0x10(%rsp),%xmm2*/
-    0xf3, 0x0f, 0x7e, 0x5c, 0x24, 0x18, /*movq 0x18(%rsp),%xmm3*/
-    0x48, 0x89, 0xec,                   /*mov    %rbp,%rsp */
-    0x5d,                               /*pop    %rbp */
-    0x58,                               /*pop    %rax               */
-    0x48, 0x8b, 0x4c, 0x24, 0x08,       /*mov  0x08(%rsp),%rcx */
-    0x48, 0x8b, 0x54, 0x24, 0x10,       /*mov  0x10(%rsp),%rdx */
-    0x4c, 0x8b, 0x44, 0x24, 0x18,       /*mov  0x18(%rsp),%r8  */
-    0x4c, 0x8b, 0x4c, 0x24, 0x20,       /*mov  0x20(%rsp),%r9  */
-    0x41, 0xff, 0xe2,                   /*jmpq   *%r10			   */
+    0x4c,
+    0x89,
+    0x44,
+    0x24,
+    0x18, /*mov  %r8, 0x18(%rsp) */
+    0x4c,
+    0x89,
+    0x4c,
+    0x24,
+    0x20, /*mov  %r9, 0x20(%rsp) */
+    0x50, /*push %rax               */
+    0x55, /*push %rbp */
+    0x48,
+    0x89,
+    0xe5, /*mov %rsp,%rbp */
+    0x48,
+    0x89,
+    0xe0, /*mov    %rsp,%rax */
+    0x48,
+    0x83,
+    0xe0,
+    0x0f, /*and    $0xf,%rax */
+    /* rsp - (rsp & 15) - 0x40 is 16-byte aligned, as Win64 requires at a call (0x28 left it 8 off,
+       and MSVC code in the hook crashed on aligned SSE spills); the xmm saves go above the callee's
+       32-byte shadow space (at 0..0x18 the hook could overwrite them) */
+    0x48,
+    0x05,
+    0x40,
+    0,
+    0,
+    0, /*add    $0x40,%rax */
+    0x48,
+    0x29,
+    0xc4, /*sub    %rax,%rsp -- aligned now */
+    0x66,
+    0x0f,
+    0xd6,
+    0x44,
+    0x24,
+    0x20, /*movq   %xmm0,0x20(%rsp) */
+    0x66,
+    0x0f,
+    0xd6,
+    0x4c,
+    0x24,
+    0x28, /*movq   %xmm1,0x28(%rsp) */
+    0x66,
+    0x0f,
+    0xd6,
+    0x54,
+    0x24,
+    0x30, /*movq   %xmm2,0x30(%rsp) */
+    0x66,
+    0x0f,
+    0xd6,
+    0x5c,
+    0x24,
+    0x38, /*movq   %xmm3,0x38(%rsp) */
+    0x41,
+    0xff,
+    0xd2, /*callq  *%r10              */
+    0x49,
+    0x89,
+    0xc2, /*mov    %rax,%r10          */
+    0xf3,
+    0x0f,
+    0x7e,
+    0x44,
+    0x24,
+    0x20, /*movq 0x20(%rsp),%xmm0*/
+    0xf3,
+    0x0f,
+    0x7e,
+    0x4c,
+    0x24,
+    0x28, /*movq 0x28(%rsp),%xmm1*/
+    0xf3,
+    0x0f,
+    0x7e,
+    0x54,
+    0x24,
+    0x30, /*movq 0x30(%rsp),%xmm2*/
+    0xf3,
+    0x0f,
+    0x7e,
+    0x5c,
+    0x24,
+    0x38, /*movq 0x38(%rsp),%xmm3*/
+    0x48,
+    0x89,
+    0xec, /*mov    %rbp,%rsp */
+    0x5d, /*pop    %rbp */
+    0x58, /*pop    %rax               */
+    0x48,
+    0x8b,
+    0x4c,
+    0x24,
+    0x08, /*mov  0x08(%rsp),%rcx */
+    0x48,
+    0x8b,
+    0x54,
+    0x24,
+    0x10, /*mov  0x10(%rsp),%rdx */
+    0x4c,
+    0x8b,
+    0x44,
+    0x24,
+    0x18, /*mov  0x18(%rsp),%r8  */
+    0x4c,
+    0x8b,
+    0x4c,
+    0x24,
+    0x20, /*mov  0x20(%rsp),%r9  */
+    0x41,
+    0xff,
+    0xe2, /*jmpq   *%r10			   */
   };
 #endif
   VARR (uint8_t) * code;
   void *res;
 
-  VARR_CREATE (uint8_t, code, 128);
+  VARR_CREATE (uint8_t, code, ctx->alloc, 128);
   push_insns (code, wrap_end, sizeof (wrap_end));
   res = _MIR_publish_code (ctx, VARR_ADDR (uint8_t, code), VARR_LENGTH (uint8_t, code));
   VARR_DESTROY (uint8_t, code);
@@ -865,17 +968,21 @@ static const uint8_t save_pat2[] = {
   0x56,                                  /*push   %rsi			   */
   0x57,                                  /*push   %rdi			   */
 #else
-  0x48, 0x89, 0x4c, 0x24, 0x08,          /*mov  %rcx,0x08(%rsp) */
-  0x48, 0x89, 0x54, 0x24, 0x10,          /*mov  %rdx,0x10(%rsp) */
-  0x4c, 0x89, 0x44, 0x24, 0x18,          /*mov  %r8, 0x18(%rsp) */
-  0x4c, 0x89, 0x4c, 0x24, 0x20,          /*mov  %r9, 0x20(%rsp) */
-  0x48, 0x81, 0xec, 0x80, 0,    0,    0, /*sub    $0x60,%rsp		   */
+  /* Save everything below rsp: a bb wrapper can be re-entered when the
+     previous bb falls through to it, in which case [rsp+8..0x20] is the
+     previous bb's frame (it can hold the return address), not the caller's
+     shadow space as at the first (function entry) invocation */
+  0x48, 0x81, 0xec, 0x80, 0,    0,    0, /*sub    $0x80,%rsp		   */
   0xf3, 0x0f, 0x7f, 0x04, 0x24,          /*movdqu %xmm0,(%rsp)		   */
   0xf3, 0x0f, 0x7f, 0x4c, 0x24, 0x10,    /*movdqu %xmm1,0x10(%rsp)	   */
   0xf3, 0x0f, 0x7f, 0x54, 0x24, 0x20,    /*movdqu %xmm2,0x20(%rsp)	   */
   0xf3, 0x0f, 0x7f, 0x5c, 0x24, 0x30,    /*movdqu %xmm3,0x30(%rsp)	   */
   0xf3, 0x0f, 0x7f, 0x64, 0x24, 0x40,    /*movdqu %xmm4,0x40(%rsp)	   */
   0xf3, 0x0f, 0x7f, 0x6c, 0x24, 0x50,    /*movdqu %xmm5,0x50(%rsp)	   */
+  0x48, 0x89, 0x4c, 0x24, 0x60,          /*mov  %rcx,0x60(%rsp) */
+  0x48, 0x89, 0x54, 0x24, 0x68,          /*mov  %rdx,0x68(%rsp) */
+  0x4c, 0x89, 0x44, 0x24, 0x70,          /*mov  %r8, 0x70(%rsp) */
+  0x4c, 0x89, 0x4c, 0x24, 0x78,          /*mov  %r9, 0x78(%rsp) */
 #endif
   0x50,       /*push   %rax			   */
   0x41, 0x53, /*push   %r11			   */
@@ -907,11 +1014,11 @@ static const uint8_t restore_pat2[] = {
   0xf3, 0x0f, 0x6f, 0x5c, 0x24, 0x30,    /*movdqu 0x30(%rsp),%xmm3	   */
   0xf3, 0x0f, 0x6f, 0x64, 0x24, 0x40,    /*movdqu 0x40(%rsp),%xmm4	   */
   0xf3, 0x0f, 0x6f, 0x6c, 0x24, 0x50,    /*movdqu 0x50(%rsp),%xmm5	   */
-  0x48, 0x81, 0xc4, 0x80, 0,    0,    0, /*add    $0x60,%rsp		   */
-  0x48, 0x8b, 0x4c, 0x24, 0x08,          /*mov  0x08(%rsp),%rcx */
-  0x48, 0x8b, 0x54, 0x24, 0x10,          /*mov  0x10(%rsp),%rdx */
-  0x4c, 0x8b, 0x44, 0x24, 0x18,          /*mov  0x18(%rsp),%r8  */
-  0x4c, 0x8b, 0x4c, 0x24, 0x20,          /*mov  0x20(%rsp),%r9  */
+  0x48, 0x8b, 0x4c, 0x24, 0x60,          /*mov  0x60(%rsp),%rcx */
+  0x48, 0x8b, 0x54, 0x24, 0x68,          /*mov  0x68(%rsp),%rdx */
+  0x4c, 0x8b, 0x44, 0x24, 0x70,          /*mov  0x70(%rsp),%r8  */
+  0x4c, 0x8b, 0x4c, 0x24, 0x78,          /*mov  0x78(%rsp),%r9  */
+  0x48, 0x81, 0xc4, 0x80, 0,    0,    0, /*add    $0x80,%rsp		   */
 #endif
 };
 
@@ -919,7 +1026,9 @@ static const uint8_t restore_pat2[] = {
    r10 is a generator temp reg which is not used across bb borders. */
 void *_MIR_get_bb_wrapper (MIR_context_t ctx, void *data, void *hook_address) {
   static const uint8_t wrap_end[] = {
-    0x41, 0xff, 0xe2, /*jmpq   *%r10			   */
+    0x41,
+    0xff,
+    0xe2, /*jmpq   *%r10			   */
   };
   static const uint8_t call_pat[] =
 #ifndef _WIN32
@@ -940,26 +1049,73 @@ void *_MIR_get_bb_wrapper (MIR_context_t ctx, void *data, void *hook_address) {
   size_t data_offset = 5, hook_offset = 15;
 #else
     {
-      0x55,                                     /* push %rbp */
-      0x48, 0x89, 0xe5,                         /* mov %rsp,%rbp */
-      0x4c, 0x89, 0xd2,                         /* mov %r10,%rdx   */
-      0x48, 0xb9, 0,    0,    0, 0, 0, 0, 0, 0, /* movabs data,%rcx           */
-      0x49, 0xba, 0,    0,    0, 0, 0, 0, 0, 0, /* movabs <hook_address>,%r10*/
-      0x50,                                     /* push   %rax               */
-      0x48, 0x83, 0xec, 0x28,                   /* sub    40,%rsp            */
-      0x41, 0xff, 0xd2,       /* callq  *%r10       ???align for unaligned sp       */
-      0x49, 0x89, 0xc2,       /* mov    %rax,%r10          */
-      0x48, 0x83, 0xc4, 0x28, /* add    40,%rsp            */
-      0x58,                   /* pop    %rax               */
-      0x5d,                   /* pop %rbp */
+      0x55, /* push %rbp */
+      0x50, /* push %rax */
+      0x48,
+      0x89,
+      0xe5, /* mov %rsp,%rbp */
+      0x4c,
+      0x89,
+      0xd2, /* mov %r10,%rdx   */
+      0x48,
+      0xb9,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0, /* movabs data,%rcx           */
+      0x49,
+      0xba,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0, /* movabs <hook_address>,%r10*/
+      0x48,
+      0x89,
+      0xe0, /* mov %rsp,%rax */
+      0x48,
+      0x83,
+      0xe0,
+      0x0f, /* and $0xf,%rax */
+      /* A bb can be entered with any stack alignment (e.g. fall-through from a previous bb
+         that adjusted the stack pointer), so align dynamically: rsp - (rsp & 15) - 0x20 is
+         16-byte aligned as Win64 requires at a call and leaves the 32-byte shadow space; the
+         fixed 0x28 left a misaligned entry's call 8 off and the hook crashed on SSE spills */
+      0x48,
+      0x05,
+      0x20,
+      0,
+      0,
+      0, /* add $0x20,%rax */
+      0x48,
+      0x29,
+      0xc4, /* sub %rax,%rsp -- aligned now */
+      0x41,
+      0xff,
+      0xd2, /* callq *%r10 */
+      0x49,
+      0x89,
+      0xc2, /* mov %rax,%r10 */
+      0x48,
+      0x89,
+      0xec, /* mov %rbp,%rsp */
+      0x58, /* pop %rax */
+      0x5d, /* pop %rbp */
     };
-  size_t data_offset = 9, hook_offset = 19;
+  size_t data_offset = 10, hook_offset = 20;
 #endif
   uint8_t *addr;
   VARR (uint8_t) * code;
   void *res;
 
-  VARR_CREATE (uint8_t, code, 128);
+  VARR_CREATE (uint8_t, code, ctx->alloc, 128);
   push_insns (code, save_pat2, sizeof (save_pat2));
   addr = push_insns (code, call_pat, sizeof (call_pat));
   memcpy (addr + data_offset, &data, sizeof (void *));

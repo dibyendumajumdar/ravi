@@ -13,6 +13,8 @@ set(MIR_HEADERS
     mir-htab.h 
     mir-hash.h
     mir-bitmap.h
+    mir-alloc.h
+    mir-code-alloc.h
     )
 
 set(MIR_SRCS 

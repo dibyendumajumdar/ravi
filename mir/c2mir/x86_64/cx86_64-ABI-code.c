@@ -1,10 +1,11 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2018-2024 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
    x86_64 ABI target specific code.
 */
 
-/* See https://github.com/hjl-tools/x86-psABI/wiki/x86-64-psABI-1.0.pdf.  We use MIR_T_UNDEF for
-   MEMORY. */
+/* See https://gitlab.com/x86-psABIs/x86-64-ABI.
+   We use MIR_T_UNDEF for MEMORY.
+*/
 
 enum add_arg_class { NO_CLASS = MIR_T_BOUND + 1, X87UP_CLASS };
 
@@ -148,7 +149,7 @@ static int process_ret_type (c2m_ctx_t c2m_ctx, struct type *ret_type,
   if (n_qwords != 0) {
     update_last_qword_type (c2m_ctx, ret_type, qword_types, n_qwords);
     n_iregs = n_fregs = n_stregs = curr = 0;
-    for (n = 0; n < n_qwords; n++) { /* start from the last qword */
+    for (n = 0; n < n_qwords; n++) { /* first to last qword */
       type = qword_types[n];
       qword_types[curr++] = type;
       switch ((int) type) {
@@ -308,7 +309,7 @@ static int process_aggregate_arg (c2m_ctx_t c2m_ctx, struct type *arg_type,
   if (arg_type->mode != TM_STRUCT && arg_type->mode != TM_UNION) return 0;
   update_last_qword_type (c2m_ctx, arg_type, qword_types, n_qwords);
   n_iregs = n_fregs = 0;
-  for (n = 0; n < n_qwords; n++) { /* start from the last qword */
+  for (n = 0; n < n_qwords; n++) { /* first to last qword */
     switch ((int) (type = qword_types[n])) {
     case MIR_T_I8:
     case MIR_T_I16:
@@ -333,7 +334,7 @@ static MIR_type_t get_blk_type (int n_qwords, MIR_type_t *qword_types) {
 
   assert (n_qwords <= 2);
   if (n_qwords == 0) return MIR_T_BLK;
-  for (n = 0; n < n_qwords; n++) { /* start from the last qword */
+  for (n = 0; n < n_qwords; n++) { /* first to last qword */
     switch ((int) qword_types[n]) {
     case MIR_T_I8:
     case MIR_T_I16:
@@ -383,7 +384,8 @@ static void target_add_arg_proto (c2m_ctx_t c2m_ctx, const char *name, struct ty
 }
 
 static void target_add_call_arg_op (c2m_ctx_t c2m_ctx, struct type *arg_type,
-                                    target_arg_info_t *arg_info, op_t arg) {
+                                    target_arg_info_t *arg_info, op_t arg,
+                                    int vararg_p MIR_UNUSED) {
   gen_ctx_t gen_ctx = c2m_ctx->gen_ctx;
   MIR_context_t ctx = c2m_ctx->ctx;
   MIR_type_t type;

@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2018-2024 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 */
 
 #ifndef MIR_H
@@ -16,10 +16,13 @@ extern "C" {
 
 #include <stdio.h>
 #include <stdint.h>
+#include <stdarg.h>
 #include <assert.h>
 #include "mir-dlist.h"
 #include "mir-varr.h"
 #include "mir-htab.h"
+#include "mir-alloc.h"
+#include "mir-code-alloc.h"
 
 #define MIR_API_VERSION 0.2
 
@@ -105,7 +108,7 @@ typedef enum {
   REP7 (INSN_EL, DIV, DIVS, UDIV, UDIVS, FDIV, DDIV, LDDIV), /* Division */
   REP4 (INSN_EL, MOD, MODS, UMOD, UMODS),                    /* Modulo */
   REP6 (INSN_EL, AND, ANDS, OR, ORS, XOR, XORS),             /* Logical */
-  REP6 (INSN_EL, LSH, LSHS, RSH, RSHS, URSH, URSHS),         /* Right signed/unsigned shift */
+  REP6 (INSN_EL, LSH, LSHS, RSH, RSHS, URSH, URSHS),         /* Left and right shifts */
   REP5 (INSN_EL, EQ, EQS, FEQ, DEQ, LDEQ),                   /* Equality */
   REP5 (INSN_EL, NE, NES, FNE, DNE, LDNE),                   /* Inequality */
   REP7 (INSN_EL, LT, LTS, ULT, ULTS, FLT, DLT, LDLT),        /* Less then */
@@ -124,21 +127,21 @@ typedef enum {
   REP7 (INSN_EL, BLE, BLES, UBLE, UBLES, FBLE, DBLE, LDBLE),
   REP7 (INSN_EL, BGT, BGTS, UBGT, UBGTS, FBGT, DBGT, LDBGT),
   REP7 (INSN_EL, BGE, BGES, UBGE, UBGES, FBGE, DBGE, LDBGE),
-  REP2 (INSN_EL, BO, UBO),   /* branch on overflow: prev insn should be overflow add/sub */
-  REP2 (INSN_EL, BNO, UBNO), /* branch on not overflow: prev insn should be overflow add/sub */
+  REP2 (INSN_EL, BO, UBO),   /* branch on overflow: prev insn should be an overflow insn */
+  REP2 (INSN_EL, BNO, UBNO), /* branch on not overflow: prev insn should be an overflow insn */
   INSN_EL (LADDR),           /* put label address (2nd op) into the 1st op */
   INSN_EL (JMPI),            /* indirect jump to the label whose address stored in the 1st op */
   /* 1st operand is a prototype, 2nd one is ref or op containing func
      address, 3rd and subsequent ops are optional result (if result in
      the prototype is not of void type), call arguments. */
-  REP3 (INSN_EL, CALL, INLINE, JCALL),
+  REP4 (INSN_EL, CALL, INLINE, INLAY, JCALL),
   /* 1st operand is an index, subsequent ops are labels to which goto
      according the index (1st label has index zero).  The insn
      behavior is undefined if there is no label for the index. */
   INSN_EL (SWITCH),
   INSN_EL (RET),
   INSN_EL (JRET), /* return by jumping to address of the operand */
-  /* 1 operand insn: */
+  /* 1 operand insns (2 for ALLOCA): */
   INSN_EL (ALLOCA),             /* 2 operands: result address and size  */
   REP2 (INSN_EL, BSTART, BEND), /* block start: result addr; block end: addr from block start */
   /* Special insns: */
@@ -391,7 +394,7 @@ struct MIR_item {
   /* address of loaded data/bss items, function to call the function
      item, imported definition or proto object */
   void *addr;
-  char export_p; /* true for export items (only func items) */
+  char export_p; /* true for an exported definition item */
   /* defined for data-bss after loading. True if it is a start of allocated section */
   char section_head_p;
   union {
@@ -438,7 +441,7 @@ static inline int MIR_FP_branch_code_p (MIR_insn_code_t code) {
 }
 
 static inline int MIR_call_code_p (MIR_insn_code_t code) {
-  return code == MIR_CALL || code == MIR_INLINE || code == MIR_JCALL;
+  return code == MIR_CALL || code == MIR_INLINE || code == MIR_INLAY || code == MIR_JCALL;
 }
 
 static inline int MIR_int_branch_code_p (MIR_insn_code_t code) {
@@ -469,19 +472,26 @@ static inline int MIR_overflow_insn_code_p (MIR_insn_code_t code) {
 }
 
 extern double _MIR_get_api_version (void);
-extern MIR_context_t _MIR_init (void);
+extern MIR_context_t _MIR_init (MIR_alloc_t alloc, MIR_code_alloc_t code_alloc);
 
-/* Use only the following API to create MIR code.  */
-static inline MIR_context_t MIR_init (void) {
+/* Use only either the following API to create MIR code... */
+static inline MIR_context_t MIR_init2 (MIR_alloc_t alloc, MIR_code_alloc_t code_alloc) {
   if (MIR_API_VERSION != _MIR_get_api_version ()) {
     fprintf (stderr,
              "mir.h header has version %g different from used mir code version %g -- good bye!\n",
              MIR_API_VERSION, _MIR_get_api_version ());
     exit (1);
   }
-  return _MIR_init ();
+  return _MIR_init (alloc, code_alloc);
 }
 
+/* ...or this one. */
+static inline MIR_context_t MIR_init (void) {
+  return MIR_init2 (NULL, NULL);
+}
+
+extern void MIR_other_finish (MIR_context_t ctx);
+extern void MIR_code_finish (MIR_context_t ctx);
 extern void MIR_finish (MIR_context_t ctx);
 
 extern MIR_module_t MIR_new_module (MIR_context_t ctx, const char *name);
@@ -529,6 +539,8 @@ extern void MIR_finish_module (MIR_context_t ctx);
 
 extern MIR_error_func_t MIR_get_error_func (MIR_context_t ctx);
 extern void MIR_set_error_func (MIR_context_t ctx, MIR_error_func_t func);
+
+extern MIR_alloc_t MIR_get_alloc (MIR_context_t ctx);
 
 extern int MIR_get_func_redef_permission_p (MIR_context_t ctx);
 extern void MIR_set_func_redef_permission (MIR_context_t ctx, int flag_p);
@@ -610,6 +622,7 @@ extern void MIR_scan_string (MIR_context_t ctx, const char *str);
 #endif
 
 extern MIR_item_t MIR_get_global_item (MIR_context_t ctx, const char *name);
+extern MIR_item_t MIR_get_module_item (MIR_context_t ctx, MIR_module_t module, const char *name);
 extern void MIR_load_module (MIR_context_t ctx, MIR_module_t m);
 extern void MIR_load_external (MIR_context_t ctx, const char *name, void *addr);
 extern void MIR_link (MIR_context_t ctx, void (*set_interface) (MIR_context_t ctx, MIR_item_t item),
@@ -636,7 +649,7 @@ extern void MIR_set_interp_interface (MIR_context_t ctx, MIR_item_t func_item);
 
 /* Private: */
 extern double _MIR_get_api_version (void);
-extern MIR_context_t _MIR_init (void);
+extern MIR_context_t _MIR_init (MIR_alloc_t alloc, MIR_code_alloc_t code_alloc);
 extern const char *_MIR_uniq_string (MIR_context_t ctx, const char *str);
 extern int _MIR_reserved_ref_name_p (MIR_context_t ctx, const char *name);
 extern int _MIR_reserved_name_p (MIR_context_t ctx, const char *name);
@@ -682,8 +695,9 @@ struct MIR_code_reloc {
 
 typedef struct MIR_code_reloc MIR_code_reloc_t;
 
-extern void _MIR_set_code (size_t prot_start, size_t prot_len, uint8_t *base, size_t nloc,
-                           const MIR_code_reloc_t *relocs, size_t reloc_size);
+extern void _MIR_set_code (MIR_code_alloc_t alloc, size_t prot_start, size_t prot_len,
+                           uint8_t *base, size_t nloc, const MIR_code_reloc_t *relocs,
+                           size_t reloc_size);
 extern void _MIR_change_code (MIR_context_t ctx, uint8_t *addr, const uint8_t *code,
                               size_t code_len);
 extern void _MIR_update_code_arr (MIR_context_t ctx, uint8_t *base, size_t nloc,

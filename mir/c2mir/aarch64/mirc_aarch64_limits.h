@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2020-2024 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2020-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 */
 
 /* See 5.2.4.2 */
@@ -31,8 +31,14 @@ static char limits_str[]
     "#define LLONG_MAX LONG_MAX\n"
     "#define ULLONG_MAX ULONG_MAX\n"
     "\n"
-    "/* signed char by default */\n"
+    "/* plain char: unsigned where the target predefines __CHAR_UNSIGNED__ (the\n"
+    "   AAPCS64 linux ABI), signed otherwise (Apple arm64) */\n"
+    "#ifdef __CHAR_UNSIGNED__\n"
+    "#define CHAR_MIN 0\n"
+    "#define CHAR_MAX UCHAR_MAX\n"
+    "#else\n"
     "#define CHAR_MIN SCHAR_MIN\n"
     "#define CHAR_MAX SCHAR_MAX\n"
+    "#endif\n"
     "\n"
     "#endif /* #ifndef __LIMITS_H */\n";

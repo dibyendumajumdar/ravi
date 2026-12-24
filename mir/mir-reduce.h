@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2018-2024 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 */
 
 #ifndef MIR_REDUCE_H
@@ -34,6 +34,7 @@
 #include <string.h>
 #include <assert.h>
 #include "mir-hash.h"
+#include "mir-alloc.h"
 
 #define FALSE 0
 #define TRUE 1
@@ -121,8 +122,8 @@ static inline void _reduce_uint_write (struct reduce_data *data, uint32_t u) {
   int n;
 
   assert (u < (1 << 7 * 4));
-  for (n = 1; n <= 4 && u >= (1u << 7 * n); n++)
-    ;
+  for (n = 1; n <= 4 && u >= (1u << 7 * n); n++);
+  if (n > 4) n = 4; /* defensive clamp: unreachable per assert above, avoids UB shift */
   _reduce_put (data, (1 << (8 - n)) | ((u >> (n - 1) * 8) & 0xff)); /* tag */
   for (int i = 2; i <= n; i++) _reduce_put (data, (u >> (n - i) * 8) & 0xff);
 }
@@ -132,9 +133,8 @@ static inline int64_t _reduce_uint_read (reduce_reader_t reader, void *aux_data)
   uint32_t u, v;
 
   if (r < 0) return -1;
-  for (u = (uint32_t) r, n = 1; n <= 4 && (u >> (8 - n)) != 1; n++)
-    ;
-  assert ((u >> (8 - n)) == 1);
+  for (u = (uint32_t) r, n = 1; n <= 4 && (u >> (8 - n)) != 1; n++);
+  if (n > 4) return -1; /* malformed tag byte: no 0x10..0xff marker bit (rejects 0x00-0x0f) */
   v = u & (0xff >> n);
   for (i = 1; i < n; i++) {
     if ((r = _reduce_get (reader, aux_data)) < 0) return -1;
@@ -163,9 +163,9 @@ static inline int _reduce_symb_flush (struct reduce_data *data, int ref_tag) {
   if (len == 0 && ref_tag == 0) return FALSE;
   u = ((len < _REDUCE_SYMB_TAG_LONG ? len : _REDUCE_SYMB_TAG_LONG) << _REDUCE_REF_TAG_LEN)
       | ref_tag;
-  encode_data->writer (&u, 1, data->aux_data);
+  _reduce_put (data, u);
   if (len >= _REDUCE_SYMB_TAG_LONG) _reduce_uint_write (data, len);
-  encode_data->writer (encode_data->curr_symb, len, data->aux_data);
+  if (encode_data->writer (encode_data->curr_symb, len, data->aux_data) != len) data->ok_p = FALSE;
   encode_data->curr_symb_len = 0;
   return TRUE;
 }
@@ -259,8 +259,7 @@ static inline void _reduce_dict_add (struct reduce_data *data, uint32_t pos) {
   if ((curr = _reduce_get_new_el (data)) == UINT32_MAX) { /* rare case: use last if any */
     for (prev = UINT32_MAX, curr = encode_data->table[hash].head;
          curr != UINT32_MAX && encode_data->table[curr].next != UINT32_MAX;
-         prev = curr, curr = encode_data->table[curr].next)
-      ;
+         prev = curr, curr = encode_data->table[curr].next);
     if (curr == UINT32_MAX) return; /* no more free els */
     if (prev != UINT32_MAX)
       encode_data->table[prev].next = encode_data->table[curr].next;
@@ -286,8 +285,9 @@ static void _reduce_reset_next (struct reduce_data *data) {
 
 #define _REDUCE_CHECK_HASH_SEED 42
 
-static inline struct reduce_data *reduce_encode_start (reduce_writer_t writer, void *aux_data) {
-  struct reduce_data *data = malloc (sizeof (struct reduce_data));
+static inline struct reduce_data *reduce_encode_start (MIR_alloc_t alloc, reduce_writer_t writer,
+                                                       void *aux_data) {
+  struct reduce_data *data = MIR_malloc (alloc, sizeof (struct reduce_data));
   char prefix[] = _REDUCE_DATA_PREFIX;
   size_t prefix_size = strlen (prefix);
 
@@ -333,18 +333,19 @@ static inline void reduce_encode_put (struct reduce_data *data, int c) {
   data->buf[data->buf_bound++] = c;
 }
 
-static inline int reduce_encode_finish (struct reduce_data *data) {
+static inline int reduce_encode_finish (MIR_alloc_t alloc, struct reduce_data *data) {
   int ok_p;
 
   _reduce_encode_buf (data);
   _reduce_hash_write (data, data->check_hash);
   ok_p = data->ok_p;
-  free (data);
+  MIR_free (alloc, data);
   return ok_p;
 }
 
-static inline struct reduce_data *reduce_decode_start (reduce_reader_t reader, void *aux_data) {
-  struct reduce_data *data = malloc (sizeof (struct reduce_data));
+static inline struct reduce_data *reduce_decode_start (MIR_alloc_t alloc, reduce_reader_t reader,
+                                                       void *aux_data) {
+  struct reduce_data *data = MIR_malloc (alloc, sizeof (struct reduce_data));
   struct _reduce_decode_data *decode_data = &data->u.decode;
   char prefix[] = _REDUCE_DATA_PREFIX, str[sizeof (prefix)];
   size_t prefix_size = strlen (prefix);
@@ -402,9 +403,17 @@ static inline int reduce_decode_get (struct reduce_data *data) {
       ref_len += _REDUCE_START_LEN - 1;
       if ((r = _reduce_uint_read (reader, data->aux_data)) < 0) break;
       ref_ind = (uint32_t) r;
-      if (curr_ind < ref_ind) break;
+      /* A reference must point at an already decoded symbol: ref_ind == 0 would read the
+         uninitialized ind2pos[curr_ind], and ref_ind greater than the number of decoded symbols is
+         out of range.  */
+      if (ref_ind == 0 || curr_ind < ref_ind) break;
       sym_pos = decode_data->ind2pos[curr_ind - ref_ind];
-      if (sym_pos + ref_len > _REDUCE_BUF_LEN) break;
+      /* Check both the source (sym_pos) and the destination (pos) against the buffer end; checking
+         only the source lets a crafted stream write a back-reference past the end of buf.  */
+      if (sym_pos + ref_len > _REDUCE_BUF_LEN || pos + ref_len > _REDUCE_BUF_LEN) break;
+      /* A back-reference must not overlap the destination region: require the source to end at or
+         before the current write position (the encoder never emits overlapping refs). */
+      if (sym_pos + ref_len > pos) break;
       memcpy (&data->buf[pos], &data->buf[sym_pos], ref_len);
       decode_data->ind2pos[curr_ind++] = pos;
       pos += ref_len;
@@ -421,41 +430,47 @@ static inline int reduce_decode_get (struct reduce_data *data) {
   return -1;
 }
 
-static inline int reduce_decode_finish (struct reduce_data *data) {
+static inline int reduce_decode_finish (MIR_alloc_t alloc, struct reduce_data *data) {
   uint8_t tag;
   int ok_p
     = data->ok_p && data->u.decode.eof_p && data->u.decode.reader (&tag, 1, data->aux_data) == 0;
 
-  free (data);
+  MIR_free (alloc, data);
   return ok_p;
 }
 
 #define _REDUCE_WRITE_IO_LEN 256
-static inline int reduce_encode (reduce_reader_t reader, reduce_writer_t writer, void *aux_data) {
+static inline int reduce_encode (MIR_alloc_t alloc, reduce_reader_t reader, reduce_writer_t writer,
+                                 void *aux_data) {
   size_t i, size;
   uint8_t buf[_REDUCE_WRITE_IO_LEN];
-  struct reduce_data *data = reduce_encode_start (writer, aux_data);
+  struct reduce_data *data = reduce_encode_start (alloc, writer, aux_data);
 
   if (data == NULL) return FALSE;
   for (;;) {
     if ((size = reader (buf, _REDUCE_WRITE_IO_LEN, data->aux_data)) == 0) break;
     for (i = 0; i < size; i++) reduce_encode_put (data, buf[i]);
   }
-  return reduce_encode_finish (data);
+  return reduce_encode_finish (alloc, data);
 }
 
-static inline int reduce_decode (reduce_reader_t reader, reduce_writer_t writer, void *aux_data) {
+static inline int reduce_decode (MIR_alloc_t alloc, reduce_reader_t reader, reduce_writer_t writer,
+                                 void *aux_data) {
   int c, i;
   uint8_t buf[_REDUCE_WRITE_IO_LEN];
-  struct reduce_data *data = reduce_decode_start (reader, aux_data);
+  struct reduce_data *data = reduce_decode_start (alloc, reader, aux_data);
 
   if (data == NULL) return FALSE;
   for (;;) {
     for (i = 0; i < _REDUCE_WRITE_IO_LEN && (c = reduce_decode_get (data)) >= 0; i++) buf[i] = c;
-    if (i != 0) writer (buf, i, aux_data);
+    /* Report a failing writer instead of silently losing the output. */
+    if (i != 0 && writer (buf, i, aux_data) != i) {
+      data->ok_p = FALSE;
+      break;
+    }
     if (c < 0) break;
   }
-  return reduce_decode_finish (data);
+  return reduce_decode_finish (alloc, data);
 }
 
 #endif /* #ifndef MIR_REDUCE_H */

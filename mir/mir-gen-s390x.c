@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2020-2024 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2020-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 */
 
 // ??? More patterns (ult, ugt, ule, uge w/o branches, multi-insn combining).
@@ -226,8 +226,9 @@ static void machinize_call (gen_ctx_t gen_ctx, MIR_insn_t call_insn) {
   MIR_op_t arg_op, temp_op, arg_reg_op, ret_op, mem_op, ret_val_op, call_res_op;
   MIR_insn_code_t new_insn_code, ext_code;
   MIR_insn_t new_insn, ext_insn;
+  MIR_insn_t prev_call_insn = DLIST_PREV (MIR_insn_t, call_insn);
 
-  if (call_insn->code == MIR_INLINE) call_insn->code = MIR_CALL;
+  if (call_insn->code == MIR_INLAY || call_insn->code == MIR_INLINE) call_insn->code = MIR_CALL;
   if (proto->args == NULL) {
     nargs = 0;
   } else {
@@ -316,9 +317,17 @@ static void machinize_call (gen_ctx_t gen_ctx, MIR_insn_t call_insn) {
                                         SP_HARD_REG, MIR_NON_VAR, 1);
           gen_mov (gen_ctx, call_insn, MIR_LDMOV, mem_op, arg_op);
         } else {
+          /* The copy must happen BEFORE all the argument hard reg loads: for
+             qwords > 16 it is a call to mir.blk_mov, which would clobber
+             argument values already loaded into caller-saved regs (f0-f6,
+             r2-r6) if emitted next to the call insn.  Anchoring at the insn
+             following prev_call_insn puts it ahead of every arg load emitted
+             so far (SP is fixed here: the value area is part of the frame).  */
           qwords = (arg_op.u.mem.disp + 7) / 8;
-          gen_blk_mov (gen_ctx, call_insn, S390X_STACK_HEADER_SIZE + blk_ld_value_disp, SP_HARD_REG,
-                       0, arg_op.u.mem.base, qwords, n_iregs);
+          gen_assert (prev_call_insn != NULL); /* call_insn should not be 1st */
+          gen_blk_mov (gen_ctx, DLIST_NEXT (MIR_insn_t, prev_call_insn),
+                       S390X_STACK_HEADER_SIZE + blk_ld_value_disp, SP_HARD_REG, 0,
+                       arg_op.u.mem.base, qwords, 0);
         }
       }
       arg_op = _MIR_new_var_op (ctx, gen_new_temp_reg (gen_ctx, MIR_T_I64, func));
@@ -365,7 +374,9 @@ static void machinize_call (gen_ctx_t gen_ctx, MIR_insn_t call_insn) {
     }
   }
   ld_n_iregs = n_iregs = n_fregs = 0;
-  blk_ld_value_disp = param_mem_size;
+  /* The args loop passed the LD result address at the start of the ld
+     value area, which follows the (func-wide) param area.  */
+  blk_ld_value_disp = param_save_area_size;
   for (size_t i = 0; i < proto->nres; i++) {
     ret_op = call_insn->ops[i + 2];
     gen_assert (ret_op.mode == MIR_OP_VAR);
@@ -706,7 +717,7 @@ static void target_machinize (gen_ctx_t gen_ctx) {
       } else {
         gen_mov (gen_ctx, anchor, MIR_MOV, _MIR_new_var_op (ctx, R1_HARD_REG),
                  _MIR_new_var_mem_op (ctx, MIR_T_I64, disp, prev_sp_reg, MIR_NON_VAR, 1));
-        gen_mov (gen_ctx, anchor, MIR_MOV, arg_var_op,
+        gen_mov (gen_ctx, anchor, MIR_LDMOV, arg_var_op,
                  _MIR_new_var_mem_op (ctx, MIR_T_LD, 0, R1_HARD_REG, MIR_NON_VAR, 1));
       }
       disp += 8;
@@ -795,18 +806,18 @@ static void target_machinize (gen_ctx_t gen_ctx) {
 
       disp = 0;
       assert (func->vararg_p && (va_op.mode == MIR_OP_VAR));
-      for (i = 0; i < func->nargs; i++)
+      for (i = 0; i < func->nres; i++)
         if (func->res_types[i] == MIR_T_LD) {
-          if (gpr_val > 5) disp += 8;
+          if (gpr_val >= 5) disp += 8;
           gpr_val++;
         }
       for (i = 0; i < func->nargs; i++) {
         var = VARR_GET (MIR_var_t, func->vars, i);
         if (var.type == MIR_T_F || var.type == MIR_T_D) {
-          if (fpr_val > 4) disp += 8;
+          if (fpr_val >= 4) disp += 8;
           fpr_val++;
         } else {
-          if (gpr_val > 5) disp += 8;
+          if (gpr_val >= 5) disp += 8;
           gpr_val++;
         }
       }
@@ -1426,6 +1437,7 @@ static const struct pattern patterns[] = {
   {MIR_D2F, "r r", "b344 r0 R1"},     /* ledbr r0,r1 */
   // i2ld, ui2ld, ld2i, f2ld, d2ld, ld2f, ld2d are builtins
 
+  /* MIR_INLINE and MIR_INLAY are machinized into MIR_CALL: */
   {MIR_CALL, "X r $", "0d* h14 R1"}, /* basr h14,r0 */
   {MIR_RET, "$", "07* ma15 H14"},    /* bcr m15,14 */
 
@@ -1475,15 +1487,16 @@ static int pattern_index_cmp (const void *a1, const void *a2) {
 }
 
 static void patterns_init (gen_ctx_t gen_ctx) {
+  MIR_alloc_t alloc = gen_alloc (gen_ctx);
   int i, ind, n = sizeof (patterns) / sizeof (struct pattern);
   MIR_insn_code_t prev_code, code;
   insn_pattern_info_t *info_addr;
   insn_pattern_info_t pinfo = {0, 0};
 
-  VARR_CREATE (int, pattern_indexes, 0);
+  VARR_CREATE (int, pattern_indexes, alloc, 0);
   for (i = 0; i < n; i++) VARR_PUSH (int, pattern_indexes, i);
   qsort (VARR_ADDR (int, pattern_indexes), n, sizeof (int), pattern_index_cmp);
-  VARR_CREATE (insn_pattern_info_t, insn_pattern_info, 0);
+  VARR_CREATE (insn_pattern_info_t, insn_pattern_info, alloc, 0);
   for (i = 0; i < MIR_INSN_BOUND; i++) VARR_PUSH (insn_pattern_info_t, insn_pattern_info, pinfo);
   info_addr = VARR_ADDR (insn_pattern_info_t, insn_pattern_info);
   for (prev_code = MIR_INSN_BOUND, i = 0; i < n; i++) {
@@ -2039,7 +2052,7 @@ static void out_insn (gen_ctx_t gen_ctx, MIR_insn_t insn, const char *replacemen
       case 'Q': {
         int64_t size = S390X_STACK_HEADER_SIZE + param_save_area_size + blk_ld_value_save_area_size;
         gen_assert (d < 0 && dh < 0 && int20_p (size));
-        d = (size) &0xfff;
+        d = (size) & 0xfff;
         dh = ((size) >> 12) & 0xff;
         if (dh == 0) dh = -1;
         break;
@@ -2403,22 +2416,24 @@ static void target_redirect_bb_origin_branch (gen_ctx_t gen_ctx, target_bb_versi
 }
 
 static void target_init (gen_ctx_t gen_ctx) {
+  MIR_alloc_t alloc = gen_alloc (gen_ctx);
   MIR_context_t ctx = gen_ctx->ctx;
 
   gen_ctx->target_ctx = gen_malloc (gen_ctx, sizeof (struct target_ctx));
-  VARR_CREATE (uint8_t, result_code, 0);
-  VARR_CREATE (uint64_t, const_pool, 0);
-  VARR_CREATE (const_ref_t, const_refs, 0);
-  VARR_CREATE (label_ref_t, label_refs, 0);
-  VARR_CREATE (uint64_t, abs_address_locs, 0);
-  VARR_CREATE (MIR_code_reloc_t, relocs, 0);
-  VARR_CREATE (uint64_t, ld_addr_regs, 0);
+  VARR_CREATE (uint8_t, result_code, alloc, 0);
+  VARR_CREATE (uint64_t, const_pool, alloc, 0);
+  VARR_CREATE (const_ref_t, const_refs, alloc, 0);
+  VARR_CREATE (label_ref_t, label_refs, alloc, 0);
+  VARR_CREATE (uint64_t, abs_address_locs, alloc, 0);
+  VARR_CREATE (MIR_code_reloc_t, relocs, alloc, 0);
+  VARR_CREATE (uint64_t, ld_addr_regs, alloc, 0);
   patterns_init (gen_ctx);
   temp_jump = MIR_new_insn (ctx, MIR_JMP, MIR_new_label_op (ctx, NULL));
   temp_jump_replacement = find_insn_pattern_replacement (gen_ctx, temp_jump);
 }
 
 static void target_finish (gen_ctx_t gen_ctx) {
+  MIR_alloc_t alloc = gen_alloc (gen_ctx);
   patterns_finish (gen_ctx);
   _MIR_free_insn (gen_ctx->ctx, temp_jump);
   VARR_DESTROY (uint8_t, result_code);
@@ -2428,6 +2443,6 @@ static void target_finish (gen_ctx_t gen_ctx) {
   VARR_DESTROY (uint64_t, abs_address_locs);
   VARR_DESTROY (MIR_code_reloc_t, relocs);
   VARR_DESTROY (uint64_t, ld_addr_regs);
-  free (gen_ctx->target_ctx);
+  MIR_free (alloc, gen_ctx->target_ctx);
   gen_ctx->target_ctx = NULL;
 }

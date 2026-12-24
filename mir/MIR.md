@@ -5,19 +5,30 @@
     * `[]` for optional construction
     * `{}` for repeating zero or more times
     * `<>` for some informal construction description or construction already described or will be described
-  
+
 ## MIR context
   * MIR API code has an implicit state called by MIR context
   * MIR context is represented by data of `MIR_context_t`
   * MIR context is created by function `MIR_context_t MIR_init (void)`
-  * Every MIR API function (except for `MIR_init`) requires MIR context passed through the first argument of type `MIR_context_t`
+  * In case you want to use custom allocators, use `MIR_context_t MIR_init2 (MIR_alloc_t, MIR_code_alloc_t)` instead (see [here](CUSTOM-ALLOCATORS.md) for more details)
+  * Every MIR API function (except for `MIR_init` / `MIR_init2`) requires MIR context passed through the first argument of type `MIR_context_t`
   * You can use MIR functions in different threads without any synchronization
     if they work with different contexts in each thread
 
 ## MIR program
    * MIR program consists of MIR **modules**
-   * To start work with MIR program, you should first call API function `MIR_init`
+   * To start work with MIR program, you should first call API function `MIR_init` / `MIR_init2`
    * API function `MIR_finish (MIR_context_t ctx)` should be called last.  It frees all internal data used to work with MIR program and all IR (insns, functions, items, and modules) created in this context
+   * `MIR_finish` calls both `MIR_code_finish` and `MIR_other_finish` and frees the context itself.
+     You can call the two functions separately to free the MIR representation while still running the generated code:
+     * API function `MIR_other_finish (MIR_context_t ctx)` frees everything `MIR_finish` frees except the generated
+       machine code and the context.  Call it after `MIR_gen_finish`, when all the functions you will run are generated
+       (no lazy generation or interpretation).  Generated code must not use data of the context (e.g. data, bss, or
+       string items), as they are freed too
+     * API function `MIR_code_finish (MIR_context_t ctx)` frees the generated machine code
+     * Either order of `MIR_other_finish` and `MIR_code_finish` is allowed.
+     * After either of them, only `MIR_other_finish`, `MIR_code_finish`, and `MIR_finish` can be called with the context.
+       Calling `MIR_other_finish` or `MIR_code_finish` a second time does nothing
    * API function `MIR_output (MIR_context_t ctx, FILE *f)` outputs MIR textual representation of the program into given file
    * API function `MIR_scan_string (MIR_context_t ctx, const char *str)` reads textual MIR representation given by a string
    * API functions `MIR_write (MIR_context_t ctx, FILE *f)` and
@@ -38,7 +49,7 @@
      * `MIR_T_I16` and `MIR_T_U16` -- signed and unsigned 16-bit integer values
      * `MIR_T_I32` and `MIR_T_U32` -- signed and unsigned 32-bit integer values
      * `MIR_T_I64` and `MIR_T_U64` -- signed and unsigned 64-bit integer values
-       * ??? signed and unsigned 64-bit integer types in most cases
+       * signed and unsigned 64-bit integer types in most cases
          are interchangeable as insns themselves decide how to treat
          their value
      * `MIR_T_F` and `MIR_T_D` -- IEEE single and double precision floating point values
@@ -49,46 +60,95 @@
      * `MIR_T_BLK` .. `MIR_T_BLK + MIR_BLK_NUM - 1` -- block data with given case.  This type can be used only
        for argument of function.  Different case numbers can denote different ways to pass the block data
        on a particular target to implement the target call ABI.  Currently there are 6 block
-       types (`MIR_BLK_NUM = 5`)
+       types (`MIR_BLK_NUM = 5`).  The cases used now:
+       * x86-64 (SysV): `MIR_T_BLK + 1` -- passed in integer registers, `+ 2` -- in SSE registers,
+         `+ 3`/`+ 4` -- the first/second eightbyte in an integer register and the other in an SSE one
+       * aarch64: `MIR_T_BLK + 1`, `+ 2`, `+ 3` -- a homogeneous floating-point aggregate (HFA)
+         of 1-4 floats, doubles or long doubles (the member count is the block size divided
+         by the member size): passed in consecutive FP registers, or copied to the stack
+         in its memory layout when not enough FP registers are left
+       * riscv64: `MIR_T_BLK + 1` -- a block passed in an aligned (even) integer register pair
+       * other cases are passed as `MIR_T_BLK`, by the target's general rule for blocks
      * `MIR_T_RBLK` -- return block data.  This type can be used only for argument of function
    * MIR textual representation of the types are correspondingly `i8`,
      `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64`, `f`, `d`, `ld`, `p`,
      and `blk`
    * Function `int MIR_int_type_p (MIR_type_t t)` returns TRUE if given type is an integer one (it includes pointer type too)
    * Function `int MIR_fp_type_p (MIR_type_t t)` returns TRUE if given type is a floating point type
-   
+
 ## MIR module
   * Module is a high level entity of MIR program
+
   * Module is created through API function `MIR_module_t MIR_new_module (const char *name)`
+
   * Module creation is finished by calling API function `MIR_finish_module`
+
   * You can create only one module at any given time
+
   * List of all created modules can be gotten by function `DLIST (MIR_module_t) *MIR_get_module_list (MIR_context_t ctx)`
+
   * MIR module consists of **items**.  There are following **item types** (and function for their creation):
     * **Function**: `MIR_func_item`
+      * textual representation of function is described below
+
     * **Import**: `MIR_import_item` (`MIR_item_t MIR_new_import (MIR_context_t ctx, const char *name)`)
+      * textual representation of import items is `import <name>{, <name>}`
+
     * **Export**: `MIR_export_item` (`MIR_item_t MIR_new_export (MIR_context_t ctx, const char *name)`)
+      * textual representation of export items is `export <name>{, <name>}`
+
     * **Forward declaration**: `MIR_forward_item` (`MIR_item_t MIR_new_forward (MIR_context_t ctx, const char *name)`)
+      * textual representation of forward items is `forward <name>{, <name>}`
+
     * **Prototype**: `MIR_proto_item` (`MIR_new_proto_arr`, `MIR_new_proto`, `MIR_new_vararg_proto_arr`,
       `MIR_new_vararg_proto` analogous to `MIR_new_func_arr`, `MIR_new_func`, `MIR_new_vararg_func_arr` and
       `MIR_new_vararg_func` -- see below).  The only difference is that
-      two or more prototype argument names can be the same
+      two or more prototype argument names can be the same.  The textual representation is analogous to
+      function title (see below) but `proto` is used instead of `func`
+
     * **Data**: `MIR_data_item` with optional name
       (`MIR_item_t MIR_new_data (MIR_context_t ctx, const char *name, MIR_type_t el_type, size_t nel, const void *els)`
        or `MIR_item_t MIR_new_string_data (MIR_context_t ctx, const char *name, MIR_str_t str)`)
+      * textual representation of data items `[<name>:] <type> <value>{, <value>}`
+
     * **Reference data**: `MIR_ref_data_item` with optional name
       (`MIR_item_t MIR_new_ref_data (MIR_context_t ctx, const char *name, MIR_item_t item, int64_t disp)`
       * The address of the item after linking plus `disp` is used to initialize the data
+      * textual representation of reference data items `[<name>:] ref <name>[, <disp>]`
+
     * **Expression Data**: `MIR_expr_data_item` with optional name
-      (`MIR_item_t MIR_new_expr_data (MIR_context_t ctx, const char *name, MIR_item_func_item)`)
+      (`MIR_item_t MIR_new_expr_data (MIR_context_t ctx, const char *name, MIR_item_t expr_item)`)
       * Not all MIR functions can be used for expression data.  The expression function should have
         only one result, have no arguments, not use any call or any instruction with memory
       * The expression function is called during linking and its result is used to initialize the data
+      * textual representation of expression data items `[<name>:] expr <func name>`
+
     * **Memory segment**: `MIR_bss_item` with optional name (`MIR_item_t MIR_new_bss (MIR_context_t ctx, const char *name, size_t len)`)
+      * textual representation of memory items `[<name>:] bss <length>`
+
+    * **Label reference**: `MIR_lref_item` with optional name
+      (`MIR_item_t MIR_new_lref_data (MIR_context_t ctx, const char *name, MIR_label_t label,
+                                      MIR_label_t label2, int64_t disp)`) which keeps values derived from label
+      addresses defined as `label[-label2]+disp` where `label2` can be NULL.
+      * Please remember that label scope is whole module
+      * `lref` can refers for labels the same function (this is checked during module load) and
+         there is a warranty label addresses to be defined only at the beginning of the function execution
+      * textual representation of label reference items `[<name>:] lref <label>[, <label2>][, <disp>]`
+
+  * You can find item with given name in given module by using function
+    `MIR_item_t MIR_get_module_item (MIR_context_t ctx, MIR_module_t module, const char *name)`
+
+  * You can find a global item with given name in all module by using function
+    `MIR_item_t MIR_get_global_item (MIR_context_t ctx, const char *name)`
+
   * Long double data item is changed to double one, if long double coincides with double for given target or ABI
+
   * Names of MIR functions, imports, and prototypes should be unique in a module
+
   * API functions `MIR_output_item (MIR_context_t ctx, FILE *f, MIR_item_t item)`
     and `MIR_output_module (MIR_context_t ctx, FILE *f, MIR_module_t module)` output item or module
     textual representation into given file
+
   * MIR text module syntax looks the following:
 ```
     <module name>: module
@@ -117,7 +177,7 @@
     * `nargs` and `arg_vars` define only fixed arguments
     * MIR functions can have more one result but possible number of results
       and combination of their types are machine-defined.  For example, for x86-64
-      the function can have upto six results and return two integer
+      the function can have up to six results and return two integer
       values, two float or double values, and two long double values
       in any combination
   * MIR function creation is finished by calling API function `MIR_finish_func (MIR_context_t ctx)`
@@ -126,7 +186,7 @@
 ```
     <function name>: func {<result type>, } [ arg-var {, <arg-var> } [, ...]]
                      {<insn>}
-                     endfun
+                     endfunc
 ```
     * Textual presentation of block type argument in `func` has form `blk:<size>(<var_name>)`.
       The corresponding argument in `call` insn should have analogous form
@@ -135,17 +195,44 @@
       * they can be passed on stack, or (partially) in registers, or by address
   * Non-argument function variables are created through API function
     `MIR_reg_t MIR_new_func_reg (MIR_context_t ctx, MIR_func_t func, MIR_type_t type, const char *name)`
+    or `MIR_new_global_func_reg (MIR_context_t ctx, MIR_func_t func, MIR_type_t type,
+    const char *name, const char *hard_reg_name)`
     * The only permitted integer type for the variable is `MIR_T_I64` (or MIR_T_U64???)
     * Names in form `t<number>` can not be used as they are fixed for internal purposes
     * You can create function variables even after finishing the
       function creation.  This can be used to modify function insns,
       e.g. for optimizations
+    * Global variables are variables which always bound to specific hard register.  They are used to implement
+      extension "GNU C global reg variables".  Here are the permitted hard register names:
+      * x86_64: `rax`,   `rcx`,   `rdx`,   `rbx`,   `rsp`,   `rbp`,  `rsi`,  `rdi`,  `r8`,
+        `r9`,    `r10`,   `r11`,   `r12`,   `r13`,   `r14`,  `r15`,  `xmm0`, `xmm1`,
+        `xmm2`,  `xmm3`,  `xmm4`,  `xmm5`,  `xmm6`,  `xmm7`, `xmm8`, `xmm9`, `xmm10`,
+        `xmm11`, `xmm12`, `xmm13`, `xmm14`, `xmm15`, `st0`,  `st1`
+      * aarch64: `r0`,  `r1`,  `r2`,  `r3`,  `r4`,  `r5`,  `r6`,  `r7`,  `r8`,  `r9`,  `r10`, `r11`, `r12`,
+        `r13`, `r14`, `r15`, `r16`, `r17`, `r18`, `r19`, `r20`, `r21`, `r22`, `r23`, `r24`, `r25`,
+        `r26`, `r27`, `r28`, `r29`, `r30`, `sp`,  `v0`,  `v1`,  `v2`,  `v3`,  `v4`,  `v5`,  `v6`,
+        `v7`,  `v8`,  `v9`,  `v10`, `v11`, `v12`, `v13`, `v14`, `v15`, `v16`, `v17`, `v18`, `v19`,
+        `v20`, `v21`, `v22`, `v23`, `v24`, `v25`, `v26`, `v27`, `v28`, `v29`, `v30`, `v31`
+      * ppc64: `r0`,  `r1`,  `r2`,  `r3`,  `r4`,  `r5`,  `r6`,  `r7`,  `r8`,  `r9`,  `r10`, `r11`, `r12`,
+        `r13`, `r14`, `r15`, `r16`, `r17`, `r18`, `r19`, `r20`, `r21`, `r22`, `r23`, `r24`, `r25`,
+        `r26`, `r27`, `r28`, `r29`, `r30`, `r31`, `f0`,  `f1`,  `f2`,  `f3`,  `f4`,  `f5`,  `f6`,
+        `f7`,  `f8`,  `f9`,  `f10`, `f11`, `f12`, `f13`, `f14`, `f15`, `f16`, `f17`, `f18`, `f19`,
+        `f20`, `f21`, `f22`, `f23`, `f24`, `f25`, `f26`, `f27`, `f28`, `f29`, `f30`, `f31`, `lr`
+      * riscv64: `r0`,  `r1`,  `r2`,  `r3`,  `r4`,  `r5`,  `r6`,  `r7`,  `r8`,  `r9`,  `r10`, `r11`, `r12`,
+        `r13`, `r14`, `r15`, `r16`, `r17`, `r18`, `r19`, `r20`, `r21`, `r22`, `r23`, `r24`, `r25`,
+        `r26`, `r27`, `r28`, `r29`, `r30`, `r31`, `f0`,  `f1`,  `f2`,  `f3`,  `f4`,  `f5`,  `f6`,
+        `f7`,  `f8`,  `f9`,  `f10`, `f11`, `f12`, `f13`, `f14`, `f15`, `f16`, `f17`, `f18`, `f19`,
+        `f20`, `f21`, `f22`, `f23`, `f24`, `f25`, `f26`, `f27`, `f28`, `f29`, `f30`, `f31`
+      * s390x: `r0`,  `r1`,  `r2`,  `r3`,  `r4`,  `r5`,  `r6`,  `r7`,  `r8`,  `r9`,  `r10`,
+        `r11`, `r12`, `r13`, `r14`, `r15`, `f0`,  `f1`,  `f2`,  `f3`,  `f4`,  `f5`,
+        `f6`,  `f7`,  `f8`,  `f9`,  `f10`, `f11`, `f12`, `f13`, `f14`, `f15`
+
   * Non-argument variable declaration syntax in MIR textual representation looks the following:
 ```
-    local [ <var type>:<var name> {, <var type>:<var name>} ]
+    local [ <var type>:<var name>[:<hard reg name>] {, <var type>:<var name>[:<hard reg name>]} ]
 ```
   * In MIR textual representation variable should be defined through `local` before its use
-    
+
 ## MIR insn operands
   * MIR insns work with operands
   * There are following operands:
@@ -156,9 +243,9 @@
       `MIR_op_t MIR_new_double_op (MIR_context_t ctx, double v)`,
       and `MIR_op_t MIR_new_ldouble_op (MIR_context_t ctx, long double v)`.
       Long double operand is changed to double one when long double coincides with double for given target or ABI
-      * In MIR text they are represented the same way as C floating point numbers
+      * In MIR text, they are represented the same way as C floating point numbers
     * **String operands** created through API functions `MIR_op_t MIR_new_str_op (MIR_context_t ctx, MIR_str_t str)`
-      * In MIR text they are represented by `typedef struct MIR_str {size_t len; const char *s;} MIR_str_t`
+      * In MIR text, they are represented by `typedef struct MIR_str {size_t len; const char *s;} MIR_str_t`
       * Strings for each operand are put into memory (which can be modified) and the memory address actually presents the string
     * **Label operand** created through API function `MIR_op_t MIR_new_label_op (MIR_context_t ctx, MIR_label_t label)`
       * Here `label` is a special insn created by API function `MIR_insn_t MIR_new_label (MIR_context_t ctx)`
@@ -166,7 +253,7 @@
     * **Reference operands** created through API function `MIR_op_t MIR_new_ref_op (MIR_context_t ctx, MIR_item_t item)`
       * In MIR text, they are represented by the corresponding item name
     * **Register (variable) operands** created through API function `MIR_op_t MIR_new_reg_op (MIR_context_t ctx, MIR_reg_t reg)`
-      * In MIR text they are represented by the corresponding variable name
+      * In MIR text, they are represented by the corresponding variable name
       * Value of type `MIR_reg_t` is returned by function `MIR_new_func_reg`
         or can be gotten by function `MIR_reg_t MIR_reg (MIR_context_t ctx, const char *reg_name, MIR_func_t func)`, e.g. for argument-variables
     * **Memory operands** consists of type, displacement, base
@@ -180,17 +267,19 @@
       * result 64-bit integer value is truncated to integer memory type
       * Memory operand has the following syntax in MIR text (absent displacement means zero one,
         absent scale means one, scale should be 1, 2, 4, or 8):
-      
+
 ```
 	  <type>: <disp>
 	  <type>: [<disp>] (<base reg> [, <index reg> [, <scale> ]])
 ```
+  * API function `MIR_output_str (MIR_context_t ctx, FILE *f, MIR_str_t str)` outputs the MIR string
+    textual representation into given file
   * API function `MIR_output_op (MIR_context_t ctx, FILE *f, MIR_op_t op, MIR_func_t func)` outputs the operand
     textual representation into given file
-        
+
 
 ## MIR insns
-  * All MIR insns (but call or ret one) expects fixed number of operands
+  * All MIR insns (except `call` or `ret`) expects fixed number of operands
   * Most MIR insns are 3-operand insns: two inputs and one output
   * In majority cases **the first insn operand** describes where the insn result (if any) will be placed
   * Only register or memory operand can be insn output (result) operand
@@ -236,7 +325,7 @@
   * If insn has prefix `U` in insn name, the insn treats integer as unsigned integers
   * Some insns has no unsigned variant as MIR is oriented to CPUs with two complement integer arithmetic
     (the huge majority of all CPUs)
-  
+
     | Insn Code               | Nops |   Description                                          |
     |-------------------------|-----:|--------------------------------------------------------|
     | `MIR_EXT8`              | 2    | **sign** extension of lower **8 bit** input part       |
@@ -283,13 +372,26 @@
     | `MIR_GTS`, `MIR_GES`    | 3    | **32-bit signed** greater than/greater than or equal   |
     | `MIR_UGTS`, `MIR_UGES`  | 3    | **32-bit unsigned** greater than/greater than or equal |
 
+### MIR integer overflow insns
+  * All the insns set up an overflow flag which can be checked by branches on overflow `MIR_BO`, `MIR_BNO`, `MIR_UBO`, and `MIR_UBNO`
+  * If insn has suffix `S` in insn name, the insn works with lower 32-bit part of 64-bit integer value
+  * The higher part of 32-bit insn result is undefined
+  * If insn has prefix `U` in insn name, the insn treats integer as unsigned integers
+
+    | Insn Code               | Nops |   Description                                          |
+    |-------------------------|-----:|--------------------------------------------------------|
+    | `MIR_ADDO`, `MIR_SUBO`  | 3    | **64-bit** integer addition and subtraction            |
+    | `MIR_ADDOS`, `MIR_SUBOS`| 3    | **32-bit** integer addition and subtraction            |
+    | `MIR_MULO`, `MIR_MULOS` | 3    | **64-bit signed**  multiplication and divison          |
+    | `MIR_UMUL`, `MIR_UMULOS`| 3    | **64-bit unsigned** integer multiplication and divison |
+
 ### MIR floating point insns
   * If insn has prefix `F` in insn name, the insn is single precision float point insn.  Its operands should have `MIR_T_F` type
   * If insn has prefix `D` in insn name, the insn is double precision float point insn.  Its operands should have `MIR_T_D` type
   * Otherwise, insn has prefix `LD` in insn name and the insn is a long double insn.
     Its operands should have `MIR_T_LD` type.
   * The result of comparison insn is a 64-bit integer value, so the result operand should be of integer type
-  
+
     | Insn Code                            | Nops |   Description                                                   |
     |--------------------------------------|-----:|-----------------------------------------------------------------|
     | `MIR_F2I`, `MIR_D2I`, `MIR_LD2I`     | 2    | transforming floating point value into 64-bit integer           |
@@ -318,16 +420,48 @@
     | `MIR_DGT`, `MIR_DGE`                 | 3    | **double** precision greater than/greater than or equal         |
     | `MIR_LDGT`, `MIR_LDGE`               | 3    | **long double** greater than/greater than or equal              |
 
+### MIR address insns
+  * The insns take address of variable as the 2nd operand and put it into the 1st operand
+    * They are used to implement C expression `&local_variable`
+
+    | Insn Code               | Nops |   Description                                                         |
+    |-------------------------|-----:|-----------------------------------------------------------------------|
+    | `MIR_ADDR`              | 2    | Take address of variable in its natural type                          |
+    | `MIR_ADDR8`             | 2    | Take address of variable treated as 8-bit value                       |
+    | `MIR_ADDR16`            | 2    | Take address of variable treated as 16-bit value                      |
+    | `MIR_ADDR32`            | 2    | Take address of variable treated as 32-bit value                      |
+
+  * `MIR_ADDR` is used to address variables keeping values of 64-bit integer, float, double, or long double types
+  * Other address insns are used to address variables keeping integer values of smaller types
+  * Usage of the right address insn is important for big-endian targets
+
 ### MIR branch insns
   * The first operand of the insn should be label
 
-    | Insn Code               | Nops |   Description                                                 |
-    |-------------------------|-----:|---------------------------------------------------------------|
-    | `MIR_JMP`               | 1    | unconditional jump to the label                               |
-    | `MIR_BT`                | 2    | jump to the label when 2nd **64-bit** operand is **nonzero**  |
-    | `MIR_BTS`               | 2    | jump to the label when 2nd **32-bit** operand is **nonzero**  |
-    | `MIR_BF`                | 2    | jump to the label when 2nd **64-bit** operand is **zero**     |
-    | `MIR_BFS`               | 2    | jump to the label when 2nd **32-bit** operand is **zero**     |
+    | Insn Code               | Nops |   Description                                                         |
+    |-------------------------|-----:|-----------------------------------------------------------------------|
+    | `MIR_JMP`               | 1    | unconditional jump to the label                                       |
+    | `MIR_BT`                | 2    | jump to the label when 2nd **64-bit** operand is **nonzero**          |
+    | `MIR_BTS`               | 2    | jump to the label when 2nd **32-bit** operand is **nonzero**          |
+    | `MIR_BF`                | 2    | jump to the label when 2nd **64-bit** operand is **zero**             |
+    | `MIR_BFS`               | 2    | jump to the label when 2nd **32-bit** operand is **zero**             |
+    | `MIR_JMPI`              | 1    | unconditional jump to address in **64-bit** operand (see `MIR_LADRR`) |
+
+### MIR branch on overflow insns
+  * The first operand of the insn should be label
+  * The previous insn must be a MIR integer overflow insn
+
+    | Insn Code               | Nops |   Description                                                         |
+    |-------------------------|-----:|-----------------------------------------------------------------------|
+    | `MIR_BO`                | 1    | jump to the label when signed overflow is set up                      |
+    | `MIR_BNO`               | 1    | jump to the label when signed overflow is not set up                  |
+    | `MIR_UBO`               | 1    | jump to the label when unsigned overflow is set up                    |
+    | `MIR_UBNO`              | 1    | jump to the label when unsigned overflow is set up                    |
+
+### `MIR_LADDR` insn
+  * The insn takes address of a function label given as the 2nd operand and put it into 64-bit integer register
+    or memory given as the the first operand
+  * The insn with `MIR_JMPI` insn is used to implement GNU C extension "labels as values"
 
 ### MIR switch insn
   * The first operand of `MIR_SWITCH` insn should have an integer value from 0 to `N - 1` inclusive
@@ -367,7 +501,7 @@
     | `MIR_DBGT`, `MIR_DBGE`    | 3    | jump on **double** precision greater than/less/ than or equal  |
     | `MIR_LDBGT`, `MIR_LDBGE`  | 3    | jump on **long double** greater than/less/ than or equal       |
 
-### MIR return insn
+### MIR_RET insn
   * Return insn has zero or more operands
   * Return insn operands should correspond to return types of the function
   * 64-bit integer value is truncated to the corresponding function return type first
@@ -384,12 +518,24 @@
     call
   * The subsequent operands are arguments.  Their types and number and should be the same as in the prototype
     * Integer arguments are truncated according to integer prototype argument type
-  
+
 ### MIR_INLINE insn
   * This insn is analogous to `MIR_CALL` but after linking this insn
     will be changed by inlined function body if it is possible
   * Calls of vararg functions are never inlined
-  
+
+### MIR_JCALL and MIR_JRET insns
+  * `MIR_JCALL` calls a function without setting up the return address
+    (usually return address is put put on the stack or in register depending on ABI)
+    * The first operand is a prototype reference operand
+    * The second operand is a called function address
+  * `MIR_JRET` returns from the function called by `MIR_JCALL`
+    * The single operand contains and the return address as 64-bit integer value
+  * To call a function you can only use pairs `MIR_CALL` (or `MIR_INLINE`) and `MIR_RET` or `MIR_JCALL` and `MIR_JRET`
+  * `MIR_JCALL` and `MIR_JRET` implement non-standard ABI for functions without args and return values
+    * The ABI is useful for high performance switching from direct threading interpreters to JITted code
+    * The argument and return values can be passed through global vars which are tied to specific hard regs
+
 ### MIR_ALLOCA insn
   * Reserve memory on the stack whose size is given as the 2nd operand and assign the memory address to the 1st operand
   * The reserved memory will be aligned according target ABI
@@ -402,7 +548,7 @@
   * The both insns use one operand
   * The first insn saves the stack pointer in the operand
   * The second insn restores stack pointer from the operand
-  
+
 ### MIR_VA_START, MIR_VA_ARG, MIR_VA_BLOCK_ARG, and MIR_VA_END insns
   * These insns are only for variable number arguments functions
   * `MIR_VA_START` and `MIR_VA_END` have one input operand, an address
@@ -417,7 +563,14 @@
   * va_list operand can be memory with undefined type.  In this case
     address of the va_list is not in the memory but is the
     memory address
-  
+
+### MIR property insns
+  * These insns never generate any corresponding machine insns but can be used to a generate specialized code
+    when lazy basic block versioning is used
+  * `MIR_PRSET` sets property of the variable given as the 1st operand to integer constant given as the 2nd operand
+  * `MIR_PRBEQ` and `MIR_PRBNE` jumps to the label given as the 1st operand if property of the variable given as the
+    2nd operand equal or not equal to integer constant given as the 2rd operand
+
 ## MIR API example
   * The following code on C creates MIR analog of C code
     `int64_t loop (int64_t arg1) {int64_t count = 0; while (count < arg1) count++; return count;}`
@@ -445,7 +598,7 @@
 
 ## MIR text examples
 
-  * Sieve of eratosthenes:
+  * Sieve of Eratosthenes:
 
 ```mir
 m_sieve:  module
@@ -471,25 +624,27 @@ cont3:    add i, i, 1
           jmp loop3
 fin3:     add iter, iter, 1
           jmp loop
-fin:      rets count
+fin:      ret count
           endfunc
           endmodule
+
 m_ex100:  module
 format:   string "sieve (10) = %d\n"
 p_printf: proto p:fmt, i32:v
-p_seive:  proto i32, i32:iter
+p_sieve:  proto i32, i32:iter
           export ex100
           import sieve, printf
-ex100:    func v
+main:    func
           local i64:r
           call p_sieve, sieve, r, 100
           call p_printf, printf, format, r
           endfunc
           endmodule
+
 ```
 
   * Example of block arguments and `va_stack_arg`
-  
+
 ```mir
 m0:       module
 f_p:	  proto i64, 16:blk(a), ...
@@ -533,18 +688,18 @@ main:	  func
     you need to load and link it
     * You can load MIR module through API function `MIR_load_module
       (MIR_context ctx, MIR_module_t m)`.  The function simplifies module code.
-      It also allocates the module data/bss
+      It also allocates the module data/bss/refs/lrefs
       and makes visible the exported module items to other module
       during subsequent linking.  There is a guarantee that the
-      different data/bss items will be in adjacent memory if the
-      data/bss items go one after another and all the data/bss items
+      different data/bss/lref items will be in adjacent memory if the
+      data/bss/lref items go one after another and all the data/bss/lref items
       except the first one are anonymous (it means they have no name).
-      Such adjacent data/bss items are called a **section**.
+      Such adjacent data/bss/lref items are called a **section**.
       Alignment of the section is malloc alignment.  There are no any
-      memory space between data/bss in the section.  If you need to
-      provide necessary alignment of a data/bss in the section you
-      should do it yourself by putting additional anonymous data/bss
-      before given data/bss if it is necessary.  BSS memory is
+      memory space between data/bss/refs/lrefs in the section.  If you need to
+      provide necessary alignment of a data/bss/refs/lrefs in the section you
+      should do it yourself by putting additional anonymous data/bss/refs/lrefs
+      before given data/bss/refs/lrefs if it is necessary.  BSS memory is
       initialized by zero and data memory is initialized by the
       corresponding data.  If there is already an exported item with
       the same name, it will be not visible for linking anymore.  Such
@@ -553,6 +708,7 @@ main:	  func
     * Reference data are initialized not during loading but during linking after
       the referenced item address is known.  The address is used for the data
       initialization
+    * Label references are initialized during the corresponding function generation or interpretation
     * Expression data are also initialized not during loading but during linking after
       all addresses are known.  The expression function is evaluated by the interpreter
       and its evaluation result is used for the data initialization.  For example, if
@@ -578,6 +734,9 @@ main:	  func
         MIR-generator will generate machine code only on the first
         function call and called functions from MIR code will execute
         the machine code
+      * If you pass `MIR_set_lazy_bb_gen_interface` to `MIR_link`, then
+        MIR-generator will generate machine code of function basic blocks
+	only on their first execution
       * If you pass non-null `import_resolver` function, it will be
         called for defining address for import without definition.
         The function get the import name and return the address which
@@ -610,22 +769,23 @@ main:	  func
 
 # MIR generator (file mir-gen.h)
   * Before use of MIR generator for given context you should initialize it by API function
-    `MIR_gen_init (MIR_context ctx, int gens_num)`.  `gens_num` defines how many generator instances you need.
-    Each generator instance can be used in a different thread to compile different MIR functions from the same context.
-    If you pass a negative or zero number `gens_num`, it will have the same effect as value `1`
+    `MIR_gen_init (MIR_context ctx)`
   * API function `MIR_gen_finish (MIR_context ctx)` frees all internal generator data (and its instances) for the context.
     If you want to generate code for the context again after the `MIR_gen_finish` call, you should call
     `MIR_gen_init` again first
-  * API function `void *MIR_gen (MIR_context ctx, int gen_num, MIR_item_t func_item)` generates machine code
-    of given MIR function in generator instance `gen_num` and returns an address to call it.  You can call
-    the code as usual C function by using this address as the called function address.
-    `gen_num`  should be a number in the range `0` .. `gens_num - 1` from corresponding `MIR_gen_init`
-  * API function `void MIR_gen_set_debug_file (MIR_context_t ctx, int gen_num, FILE *f)` sets up MIR generator
-    debug file to `f` for generator instance `gen_num`.
-    If it is not NULL a lot of debugging and optimization information will be output to the file.  It is useful mostly
-    for MIR developers
-  * API function `void MIR_gen_set_optimize_level (MIR_context_t ctx, int gen_num, unsigned int level)` sets up optimization
-    level for MIR generator instance `gen_num`:
+  * API function `void *MIR_gen (MIR_context ctx, MIR_item_t func_item)` generates machine code
+    of given MIR function in generator and returns an address to call it.  You can call
+    the code as usual C function by using this address as the called function address
+  * API function `void MIR_gen_set_debug_file (MIR_context_t ctx, FILE *f)` sets up MIR generator
+    debug file to `f` for the generator.
+    If it is not NULL a debugging and optimization information will be output to the file according to the
+    current generator debug level.  It is useful mostly for MIR developers
+  * API function `void MIR_gen_set_debug_level (MIR_context_t ctx, level)` sets up MIR generator
+    debug level to `level` for the generator.  The default level value is maximum possible level
+    for printing information as much as possible.  Negative level results in no output.  The function is useful
+    mostly for MIR developers
+  * API function `void MIR_gen_set_optimize_level (MIR_context_t ctx, unsigned int level)` sets up optimization
+    level for MIR generator:
     * `0` means only register allocator and machine code generator work
     * `1` means additional code selection task.  On this level MIR generator creates more compact and faster
       code than on zero level with practically on the same speed
