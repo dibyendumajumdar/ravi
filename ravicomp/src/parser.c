@@ -1412,7 +1412,6 @@ static void parse_fornum_statement(ParserState *parser, AstNode *stmt,
 	LuaSymbol *local = new_local_symbol(parser, varname, RAVI_TANY, NULL);
 	local->variable.modified = 1;
 	raviX_add_symbol(parser->compiler_state, &stmt->for_stmt.symbols, local);
-	add_local_symbol_to_current_scope(parser, local);
 	checknext(ls, '=');
 	/* get the type of each expression */
 	add_ast_node(parser->compiler_state, &stmt->for_stmt.expr_list, parse_expression(parser)); /* initial value */
@@ -1422,6 +1421,8 @@ static void parse_fornum_statement(ParserState *parser, AstNode *stmt,
 		add_ast_node(parser->compiler_state, &stmt->for_stmt.expr_list,
 			     parse_expression(parser)); /* optional step */
 	}
+	/* the loop variable is only visible in the loop body, so add it after parsing the expressions */
+	add_local_symbol_to_current_scope(parser, local);
 	parse_forbody(parser, stmt, line, 1, 1);
 }
 
@@ -1435,17 +1436,18 @@ static void parse_for_list(ParserState *parser, AstNode *stmt, const StringObjec
 	LuaSymbol *local = new_local_symbol(parser, indexname, RAVI_TANY, NULL);
 	local->variable.modified = 1;
 	raviX_add_symbol(parser->compiler_state, &stmt->for_stmt.symbols, local);
-	add_local_symbol_to_current_scope(parser, local);
 	while (testnext(ls, ',')) {
 		local = new_local_symbol(parser, check_name_and_next(ls), RAVI_TANY, NULL);
 		local->variable.modified = 1;
 		raviX_add_symbol(parser->compiler_state, &stmt->for_stmt.symbols, local);
-		add_local_symbol_to_current_scope(parser, local);
 		nvars++;
 	}
 	checknext(ls, TOK_in);
 	parse_expression_list(parser, &stmt->for_stmt.expr_list);
 	stmt->for_stmt.expr_list = fix_numresults(stmt->for_stmt.expr_list, 3); // Expect 3 results
+	/* the loop variables are only visible in the loop body, so add them after parsing the expressions */
+	FOR_EACH_PTR(stmt->for_stmt.symbols, LuaSymbol, local) { add_local_symbol_to_current_scope(parser, local); }
+	END_FOR_EACH_PTR(local)
 	int line = ls->linenumber;
 	parse_forbody(parser, stmt, line, nvars - 3, 0);
 }

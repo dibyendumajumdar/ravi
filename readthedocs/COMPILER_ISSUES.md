@@ -58,7 +58,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed  |
 | Bug-22      | P2 | Generic `for` with a field or chained iterator call asks for one value instead of three | Open   |
 | Bug-23 #299  | P1 | MIR code generator aborts on a float operation with the same variable as both operands | Fixed  |
-| Bug-24 #300  | P1 | `for` loop expressions see the loop's own variables | Open   |
+| Bug-24 #300  | P1 | `for` loop expressions see the loop's own variables | Fixed   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -1218,8 +1218,8 @@ chosen.
 Debug/ASAN. With the fix 52 agree in both builds (ignoring the variable
 name in error messages) and no assertion fails. Of the other eight, seven are
 rejected at compile time with or without the fix (`a['x']`, casts, varargs).
-The last, `for _, _ENV in ipairs(...)`, crashes because of Bug-24. In Release
-it was an error before this fix, so Bug-24 should be fixed as well.
+The last, `for _, _ENV in ipairs(...)`, crashed because of Bug-24 and is correct
+with that fix.
 
 `89_local_env.lua` covers `_ENV` as a local and a parameter that is not in the
 first register (load, store, call, method call, operands, function statement,
@@ -1829,7 +1829,11 @@ also stops the aborts, which confirms the cause. Regression test:
 ### Bug-24 P1 — `for` loop expressions see the loop's own variables
 
 Found 2026-12-24 at `e8cc6341` while prototyping the Bug-14 fix; also present
-without it. Not fixed.
+without it.
+
+Status: implemented in `ravicomp/src/parser.c` with tests in
+`tests/comptests/inputs/90_for_scope.lua`; awaiting review. Line numbers below
+refer to the code before the fix.
 
 Location: `ravicomp/src/parser.c`, `parse_fornum_statement` (line 1407) and
 `parse_for_list` (line 1429).
@@ -1867,8 +1871,53 @@ variable.
 
 `local y = y + 1` is correct.
 
-Suggested direction, not prototyped: add the variables to the scope after the
-expressions have been parsed, just before `parse_forbody`.
+The wrong results above come from the loop variable's register being read before
+it is set, so they can vary. Closures in the loop expressions are affected in
+the same way.
+
+#### Fix
+
+In `ravicomp/src/parser.c` only. Both functions still create the loop
+variables and add them to `for_stmt.symbols` before the expressions, but now call
+`add_local_symbol_to_current_scope` after the expressions have been parsed, just
+before `parse_forbody`:
+
+```c
+/* parse_fornum_statement */
+add_local_symbol_to_current_scope(parser, local);
+parse_forbody(parser, stmt, line, 1, 1);
+
+/* parse_for_list */
+FOR_EACH_PTR(stmt->for_stmt.symbols, LuaSymbol, local) { add_local_symbol_to_current_scope(parser, local); }
+END_FOR_EACH_PTR(local)
+```
+
+Name lookup only sees variables already added to the scope, so names in the
+loop expressions then resolve to the outer variable, an upvalue or a global.
+The variables still belong to the loop's scope and are added in the same order,
+so the linearizer assigns registers as before and needs no change.
+
+#### Validation
+
+Linux x86-64, on top of the Bug-14 fix. 39 probes were compared with
+the interpreter: numeric and generic loops, shadowed locals, parameters,
+upvalues and globals, nested loops, closures in the expressions and in the body,
+`break`, `goto`, typed arrays, and `_ENV` as a loop variable.
+
+| Build | Agree with the interpreter |
+|---|---|
+| Release, without the fix | 9 of 39 |
+| Release, with the fix | 38 of 39 |
+| Debug/ASAN, with the fix | 38 of 39 |
+
+The remaining probe uses a float loop bound, which is Lim-2. The
+`for _, _ENV in ipairs(...)` probe left over from Bug-14 is also correct.
+
+`90_for_scope.lua` covers the examples above, step expressions, shadowed
+parameters, upvalues and globals, nested loops over the same name, closures in
+the loop expressions and body, and `_ENV` as a loop variable. It crashes the
+unfixed compiler and passes in the interpreter, the bytecode JIT, the compiler
+at `-O0` to `-O3`, AOT and Debug/ASAN.
 
 ## Limitations not listed in `ravi-compiler.rst`
 
