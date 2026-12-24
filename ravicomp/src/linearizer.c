@@ -1307,7 +1307,11 @@ static Pseudo *linearize_symbol_expression(Proc *proc, AstNode *expr)
 		assert(sym->variable.env);
 		const Constant *constant = allocate_string_constant(proc, sym->variable.var_name);
 		Pseudo *operand_varname = allocate_constant_pseudo(proc, constant);
-		Pseudo* operand_env = allocate_symbol_pseudo(proc, sym->variable.env, 0); // no register
+		/* _ENV may be a local or parameter, in which case we must use the register already assigned to it */
+		LuaSymbol *env = sym->variable.env;
+		Pseudo *operand_env = env->symbol_type == SYM_LOCAL
+					  ? env->variable.pseudo
+					  : allocate_symbol_pseudo(proc, env, env->upvalue.upvalue_index);
 		return create_global_indexed_pseudo(proc, operand_env, operand_varname, expr->line_number);
 	} else if (sym->symbol_type == SYM_LOCAL) {
 		return sym->variable.pseudo;
@@ -1383,7 +1387,9 @@ static Pseudo *indexed_load(Proc *proc, Pseudo *index_pseudo)
 		op++;
 		break;
 	case RAVI_TSTRING:
-		assert(container_type != RAVI_TARRAYINT && container_type != RAVI_TARRAYFLT);
+		/* Arrays have no string key variant; the generic one raises an error at runtime */
+		if (container_type == RAVI_TARRAYINT || container_type == RAVI_TARRAYFLT)
+			op = op_get;
 		op += 2;
 		break;
 	default:
@@ -1468,12 +1474,22 @@ static void indexed_store(Proc *proc, Pseudo *index_pseudo, Pseudo *value_pseudo
 	ravitype_t index_type = index_pseudo->index_info.key_type;
 	switch (table_type) {
 	case RAVI_TARRAYINT:
+		if (index_type == RAVI_TSTRING) {
+			/* Arrays have no string key variant; the generic one raises an error at runtime */
+			op = op_put_skey;
+			break;
+		}
 		op = op_iaput;
 		if (value_type == RAVI_TNUMINT) {
 			op = op_iaput_ival;
 		}
 		break;
 	case RAVI_TARRAYFLT:
+		if (index_type == RAVI_TSTRING) {
+			/* Arrays have no string key variant; the generic one raises an error at runtime */
+			op = op_put_skey;
+			break;
+		}
 		op = op_faput;
 		if (value_type == RAVI_TNUMFLT) {
 			op = op_faput_fval;
@@ -1528,7 +1544,9 @@ static Pseudo *instruct_indexed_load(Proc *proc, ravitype_t container_type,
 		op++;
 		break;
 	case RAVI_TSTRING:
-		assert(container_type != RAVI_TARRAYINT && container_type != RAVI_TARRAYFLT);
+		/* Arrays have no string key variant; the generic one raises an error at runtime */
+		if (container_type == RAVI_TARRAYINT || container_type == RAVI_TARRAYFLT)
+			op = op_get;
 		op += 2;
 		break;
 	default:

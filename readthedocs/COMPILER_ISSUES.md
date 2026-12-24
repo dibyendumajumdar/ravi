@@ -48,7 +48,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Fixed  |
 | Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Open   |
 | Bug-13 #286 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) | Open   |
-| Bug-14 #287 | P2 | Assertion failures in the linearizer in Debug builds | Open   |
+| Bug-14 #287 | P1 | Local `_ENV` uses the wrong register; string key on a typed array uses the wrong instruction | Open   |
 | Bug-15 #288 | P3 | Large decimal integer literals become floats | Open   |
 | Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Open   |
 | Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Open   |
@@ -58,6 +58,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed  |
 | Bug-22      | P2 | Generic `for` with a field or chained iterator call asks for one value instead of three | Open   |
 | Bug-23      | P1 | MIR code generator aborts on a float operation with the same variable as both operands | Fixed  |
+| Bug-24      | P1 | `for` loop expressions see the loop's own variables | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -1097,21 +1098,135 @@ Reproduce: run `tests/comptests/test.lua` with a Debug/ASAN build; it aborts
 at the first embedded-C test (`54_embed_C.lua`). As a consequence the compiler
 test suite cannot currently complete under ASAN.
 
-### Bug-14 P2 — Assertion failures in the linearizer in Debug builds
+### Bug-14 P1 — Local `_ENV` uses the wrong register; string key on a typed array uses the wrong instruction
 
-Release builds produce the correct result for all three; Debug builds abort.
+Originally recorded as P2, "Assertion failures in the linearizer in Debug
+builds", with the note that Release builds produce the correct result. The
+follow-up on 2026-12-24 at `e8cc6341` showed that this is only true of the
+original examples. The assertions report two real defects, and in Release
+builds these cause silent wrong results and a crash.
+
+Status: implemented in `ravicomp/src/linearizer.c` with tests in
+`tests/comptests/inputs/89_local_env.lua`; awaiting review. Line numbers below
+refer to `e8cc6341`, before the fix.
+
+Original examples (Debug builds abort):
 
 ```lua
 local a: integer[] = {1, 2, 3}
 return a.x
--- linearizer.c:1351: indexed_load: Assertion
+-- indexed_load: Assertion
 -- `container_type != RAVI_TARRAYINT && container_type != RAVI_TARRAYFLT' failed
 
 local function f() local _ENV = {y = 5} return y end
 local function f(_ENV) return a + b end
--- linearizer.c:456: allocate_symbol_pseudo: Assertion
--- `sym->variable.pseudo == NULL' failed
+-- allocate_symbol_pseudo: Assertion `sym->variable.pseudo == NULL' failed
 ```
+
+#### Part A: `_ENV` as a local variable or parameter
+
+Location: `ravicomp/src/linearizer.c`, `linearize_symbol_expression` (line 1310).
+
+For a global access the linearizer creates a new pseudo for `_ENV` with
+register 0. When `_ENV` is an upvalue this is harmless, because the code
+generator uses the upvalue index held in the symbol. When `_ENV` is a local:
+
+- the global is looked up in register 0, whatever variable that holds;
+- `allocate_symbol_pseudo` also replaces the pseudo of the `_ENV` variable
+  itself, so every later use of `_ENV` in the function refers to register 0.
+
+The original examples work in Release only because `_ENV` is the first local
+and so really is in register 0.
+
+```lua
+local function f() local q = {y = 99} local _ENV = {y = 5} return y end
+return f()
+-- interpreter: 5        compiled: 99
+
+local function f(q, _ENV) y = 3 return q.y, _ENV.y end
+return f({}, {})
+-- interpreter: nil 3    compiled: 3 3   (the global is written to q)
+
+local q = {g = 1}
+local _ENV = {g = function() return 8 end}
+return g()
+-- interpreter: 8        compiled: error "attempt to call a number value"
+
+local q = {y = 9}
+local _ENV: integer[] = {5}
+y = 1
+-- interpreter: error    compiled: crash
+```
+
+`_ENV` captured as an upvalue, and assignment to the chunk's own `_ENV`, are
+correct.
+
+#### Part B: string key on `integer[]` and `number[]`
+
+Location: `ravicomp/src/linearizer.c`, `indexed_load` (line 1386),
+`instruct_indexed_load` (line 1531) and `indexed_store` (line 1458).
+
+The load functions select the instruction by adding 2 to the base opcode for a
+string key. The array opcodes have no string key variant, so the result is an
+unrelated opcode:
+
+| Expression | Opcode selected | Release result |
+|---|---|---|
+| `a.x`, `a:m()` on `integer[]` | `op_iaget + 2` = `op_faget` | correct error, by accident |
+| `a.x`, `a:m()` on `number[]` | `op_faget + 2` = `op_storeglobal` | the compiler crashes |
+
+The crash happens during compilation, so it occurs even if the expression would
+never be executed, and `pcall` does not help.
+
+`indexed_store` has no assertion and ignores the key type. For `a.x = 1` on
+`integer[]`, or `a.x = 1.0` on `number[]`, the generated code uses the address
+of the string constant as the array index. The bounds check rejects it, so the
+error is "array out of bounds" where the interpreter reports "attempt to
+incorrectly index a table value".
+
+`a['x']` is not affected; the type checker rejects it with "invalid type in
+index".
+
+#### Fix
+
+All in `ravicomp/src/linearizer.c`:
+
+1. `linearize_symbol_expression`: if `_ENV` is a `SYM_LOCAL`, use its existing
+   pseudo. Otherwise allocate the symbol pseudo with the real upvalue index
+   instead of 0.
+
+   ```c
+   LuaSymbol *env = sym->variable.env;
+   Pseudo *operand_env = env->symbol_type == SYM_LOCAL
+                             ? env->variable.pseudo
+                             : allocate_symbol_pseudo(proc, env, env->upvalue.upvalue_index);
+   ```
+
+2. `indexed_load` and `instruct_indexed_load`: for a string key on an array,
+   replace the assertion by selecting the generic `op_get_skey`.
+3. `indexed_store`: for a string key on an array, select the generic
+   `op_put_skey`.
+
+The generic instructions raise the interpreter's error at run time. The
+alternative for part B is to reject `a.x` in the type checker, as is done for
+`a['x']`; that would refuse chunks which the interpreter accepts, so it was not
+chosen.
+
+#### Validation
+
+60 probes were compared with the interpreter on Linux x86-64, Release and
+Debug/ASAN. With the fix 52 agree in both builds (ignoring the variable
+name in error messages) and no assertion fails. Of the other eight, seven are
+rejected at compile time with or without the fix (`a['x']`, casts, varargs).
+The last, `for _, _ENV in ipairs(...)`, crashes because of Bug-24. In Release
+it was an error before this fix, so Bug-24 should be fixed as well.
+
+`89_local_env.lua` covers `_ENV` as a local and a parameter that is not in the
+first register (load, store, call, method call, operands, function statement,
+loop, nested scopes, capture as an upvalue, reassignment after use), and `.x`
+load, store and method call on both array types. It crashes the unfixed compiler
+and passes in the interpreter, the bytecode JIT, the compiler at `-O0` to `-O3`,
+AOT and Debug/ASAN.
 
 ### Bug-15 P3 — Large decimal integer literals become floats
 
@@ -1710,6 +1825,50 @@ at `-O2` and `-O3`; with the updated MIR all of them agree with the interpreter,
 and also in the Debug/ASAN build. Applying only `63162948` to the previous MIR
 also stops the aborts, which confirms the cause. Regression test:
 `tests/comptests/inputs/88_same_operand_float_ops.lua`.
+
+### Bug-24 P1 — `for` loop expressions see the loop's own variables
+
+Found 2026-12-24 at `e8cc6341` while prototyping the Bug-14 fix; also present
+without it. Not fixed.
+
+Location: `ravicomp/src/parser.c`, `parse_fornum_statement` (line 1407) and
+`parse_for_list` (line 1429).
+
+Both functions add the loop variables to the current scope before parsing the
+loop's expressions. A name used in those expressions that matches a loop
+variable therefore refers to the new loop variable, which has no value yet,
+instead of the outer variable. In Lua the loop variables are visible only in
+the loop body.
+
+```lua
+local i = 3
+local r = 0
+for i = i, 5 do r = r + i end
+return r
+-- interpreter: 12     compiled: 0
+
+local n = 3
+local r = 0
+for n = 1, n do r = r + n end
+return r
+-- interpreter: 6      compiled: 21
+
+local x = {5, 6}
+local r = 0
+for _, x in ipairs(x) do r = r + x end
+return r
+-- interpreter: 11     compiled: the compiler crashes
+```
+
+In Debug builds the last example fails the assertion `result` in
+`linearize_expression`. A loop variable named `_ENV` has the same problem: in
+`for _, _ENV in ipairs(t)` the global `ipairs` is looked up in the loop
+variable.
+
+`local y = y + 1` is correct.
+
+Suggested direction, not prototyped: add the variables to the scope after the
+expressions have been parsed, just before `parse_forbody`.
 
 ## Limitations not listed in `ravi-compiler.rst`
 
