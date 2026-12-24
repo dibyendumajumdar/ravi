@@ -2166,7 +2166,12 @@ static int emit_op_totype(Function *fn, Instruction *insn)
 		return -1;
 	}
 	raviX_buffer_add_string(&fn->body, "  goto Lraise_error;\n");
-	raviX_buffer_add_string(&fn->body, " }\n}\n");
+	raviX_buffer_add_string(&fn->body, " }\n");
+	if (insn->opcode == op_toint) {
+		/* The value may be a float with an integral value, so the converted value must be stored */
+		raviX_buffer_add_string(&fn->body, " setivalue(ra, i);\n");
+	}
+	raviX_buffer_add_string(&fn->body, "}\n");
 	return 0;
 }
 

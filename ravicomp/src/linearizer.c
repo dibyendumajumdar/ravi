@@ -68,6 +68,7 @@ static Instruction *allocate_instruction(Proc *proc, enum opcode op, unsigned li
 static void free_temp_pseudo(Proc *proc, Pseudo *pseudo, bool free_local);
 static Pseudo *indexed_load(Proc *proc, Pseudo *index_pseudo);
 static Pseudo *copy_to_temp_if_necessary(Proc *proc, Pseudo *original, unsigned line_number);
+static Pseudo *instruct_move(Proc *proc, enum opcode op, Pseudo *target, Pseudo *src, unsigned line_number);
 static void indexed_store(Proc *proc, Pseudo *index_pseudo, Pseudo *value_pseudo,
 			  ravitype_t value_type);
 
@@ -875,6 +876,15 @@ static Pseudo *linearize_unary_operator(Proc *proc, AstNode *node)
 	 */
 	if (target->type == PSEUDO_INDEXED) {
 		target = indexed_load(proc, target);
+	}
+	/* op_toint and op_toflt convert the value in place. An upvalue must not be changed by a cast
+	 * so convert a copy. The copy must be of type ANY as the value is not converted yet.
+	 */
+	if ((targetop == op_toint || targetop == op_toflt) && target->type == PSEUDO_SYMBOL &&
+	    target->symbol->symbol_type == SYM_UPVALUE) {
+		Pseudo *copy = allocate_temp_pseudo(proc, RAVI_TANY, true);
+		instruct_move(proc, op_mov, copy, target, node->line_number);
+		target = copy;
 	}
 	add_instruction_target(proc, insn, target);
 	add_instruction(proc, insn);

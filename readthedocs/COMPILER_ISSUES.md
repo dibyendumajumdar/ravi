@@ -39,8 +39,8 @@ P3 = minor divergence or diagnostic quality.
 | Bug-2 #275  | P1 | Integer `/` is compiled as C integer division; SIGFPE on zero | Open   |
 | Bug-3 #276  | P1 | Typed array reads have no bounds check | Open   |
 | Bug-4 #277  | P1 | String constants are emitted unescaped / corrupt the generated C | Fixed  |
-| Bug-5 #278  | P1 | Float assigned to an `integer` local is bit-reinterpreted | Open   |
-| Bug-6 #279  | P2 | `integer` parameters and upvalues are not converted from float | Open   |
+| Bug-5 #278  | P1 | Float assigned to an `integer` local is bit-reinterpreted | Fixed  |
+| Bug-6 #279  | P2 | `integer` parameters and upvalues are not converted from float | Fixed  |
 | Bug-7 #280  | P2 | `(f())` is not adjusted to one value when `f` returns nothing | Fixed  |
 | Bug-8 #281  | P2 | Multiple assignment evaluates target subexpressions too late | Open   |
 | Bug-9 #282  | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends | Open   |
@@ -57,6 +57,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed  |
 | Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed  |
 | Bug-22      | P2 | Generic `for` with a field or chained iterator call asks for one value instead of three | Open   |
+| Bug-23      | P1 | MIR code generator aborts on a float operation with the same variable as both operands | Pending investigation |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -554,7 +555,8 @@ existing embedded-C tests do), and the rest of the test passes.
 
 ### Bug-5 P1 — Float assigned to an `integer` local is bit-reinterpreted
 
-Location: not localised; the store into the typed local after a dynamic value.
+Location: `ravicomp/src/codegen.c`, `emit_op_totype`, `op_toint` case
+(line 2160).
 
 When a value of unknown type that is a float with an integral value is
 assigned to an existing `integer` local, the double's bit pattern is stored as
@@ -578,9 +580,117 @@ Non-integral floats (`2.5`) and strings correctly raise an error, and the
 initialising form `local x: integer = f()` behaved correctly in the cases
 tried, so the type check runs but the conversion does not.
 
+#### Follow-up investigation (2026-12-24, Linux Release build of `b5a11ee8`)
+
+Cause: `TOINT` checks the value but does not convert it. The IR for the second
+reproducer is:
+
+```text
+GETik {local(t, 0), 1 Kint(0)} {T(0)}
+TOINT {T(0)}
+MOVi {T(0)} {Tint(0)}
+RET {Tint(0)} {L1}
+```
+
+and the C generated for `TOINT` and `MOVi`:
+
+```c
+{
+ TValue *ra = R(1);
+ lua_Integer i = 0;
+ if (!tointegerns(ra, &i)) {      /* 2.0 is accepted, i is 2 */
+  raviX__error_code = 0;
+  goto Lraise_error;
+ }
+}                                 /* i is discarded, R(1) is still 2.0 */
+{
+TValue *reg = R(1);
+raviX__i_0 = ivalue(reg);         /* reads the bits of the double */
+}
+```
+
+`tointegerns` succeeds for a float with an integral value, and
+`linearize_store_var` then treats the value as an integer ("Because of the type
+assertion!") and emits `MOVi`. In the interpreter `OP_RAVI_TOINT` (`src/lvm.c`)
+does `if (tointegerns(ra, &j)) { setivalue(ra, j); }`. `emit_op_toflt`, the
+`number` equivalent, does write the converted value back, which is why
+`number` locals are not affected.
+
+Every use of `TOINT` is affected, so the bug is wider than first described:
+
+| Form | Interpreter | Compiled |
+|---|---|---|
+| `x = f()`, `x = t[1]`, `x = y` | `2` | `4611686018427387904` |
+| `local x: integer = f()` / `= t[1]` / `= y` / `= G` | `2` | `4611686018427387904` |
+| `x, y = f()` with two results `2.0, 3.0` | `2 3` | both are bit patterns |
+| `@integer(f())`, `@integer(t[1])`, `@integer(y)` | `2` | `4611686018427387904` |
+| `a[x]` on an `integer[]` after `x = t[1]` | `20` | `0` (out-of-bounds read) |
+| local captured by a closure, then stored in a table | integer | float |
+| `integer` parameter or upvalue (Bug-6) | integer | float, or a bit pattern |
+| `for i = 1, n` with an `integer` parameter `n` given `3.0` | 3 iterations | runs for the bit pattern, effectively never ends |
+
+The initialising form is wrong too, contrary to the original description.
+
+Bug-6 (#279) has the same cause: parameters are checked by
+`linearize_function_args` and values stored into upvalues by
+`linearize_store_var`, both through `TOINT`.
+
+#### Fix
+
+Status: implemented in `emit_op_totype` and `linearize_unary_operator` with
+tests in `tests/comptests/inputs/87_integer_conversion.lua`; awaiting review.
+
+1. `emit_op_totype` in `codegen.c`: for `op_toint`, write the converted value
+   back after the check, as `OP_RAVI_TOINT` and `emit_op_toflt` do:
+
+   ```c
+    setivalue(ra, i);
+   ```
+
+2. `linearize_unary_operator` in `linearizer.c`: when the operand of an
+   `op_toint` or `op_toflt` cast is an upvalue, copy it to a `RAVI_TANY` temp
+   first and convert the temp.
+
+The second part is needed because `TOINT` converts its target in place, and for
+a cast the target can be the variable itself. With the first part alone,
+`@integer(y)` on an upvalue `y` would change `y`; the interpreter loads the
+upvalue into a register and leaves `y` alone. `@number(y)` already has this
+problem, and corrupts a typed upvalue:
+
+```lua
+local d: integer = 2
+local function f() return @number(d) end
+return f(), d
+-- interpreter: 2.0  2      compiled: 2.0  4611686018427387904
+```
+
+Locals need no copy: the interpreter also converts a local in place, so after
+`@integer(y)` on a local `y` holding `2.0`, `y` is the integer `2` in both. In
+assignments the value is always in a temp, so its source is not changed.
+
+One difference remains and is not a wrong value: after `x = y`, with `x` an
+`integer` local and `y` an untyped local holding `2.0`, the interpreter has
+also converted `y` to `2`, while compiled code leaves it as `2.0`.
+
+Tests: `tests/comptests/inputs/87_integer_conversion.lua`, registered in
+`tests/comptests/test.lua`, checks value and `math.type` for the forms in the
+table, the Bug-6 forms, upvalues being unchanged by `@integer` and `@number`,
+the range limits (`-0.0`, `2.0^53`, `-(2.0^63)`), and errors for `2.5`, `2.0^63`,
+infinity, NaN, strings and nil.
+
+Validation done: the new test fails at `b5a11ee8` and passes with the change,
+interpreted, JIT-compiled at `-O0` to `-O3`, with gcc AOT and under the
+Debug/ASAN build; the full `tests/run_tests.sh` passes on Release. Under
+Debug/ASAN, tests 79 to 86 also pass except 83, which stops on Bug-13. The new
+test does not pass under the bytecode JIT (`ravi.auto(true,1)`), because
+`emit_op_movei` in `src/ravi_jitshared.c` rejects integral floats; that is a
+separate problem, documented as Bug-1 in `BYTECODE_JIT_ISSUES.md`.
+
 ### Bug-6 P2 — `integer` parameters and upvalues are not converted from float
 
-Location: not localised.
+Location: same cause as Bug-5, see the follow-up investigation there. The
+Bug-5 fix covers this bug and its tests include the forms below; awaiting
+review.
 
 Same family as Bug-5, but the value is left as a float instead of being
 converted.
@@ -1554,6 +1664,41 @@ CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 `for k, v in t.x.it()` also asks for one result but happened to give the
 right answer in the probe; it should not be relied on. `for k, v in o:it()`
 and `for k, v in pairs(t)` are correct.
+
+### Bug-23 P1 — MIR code generator aborts on a float operation with the same variable as both operands
+
+Status: pending investigation. MIR is to be updated to its latest release
+first, then this must be retested.
+
+Location: not localised; the stack overwrite is detected on return from
+`rewrite_insn` in `mir/mir-gen.c`.
+
+Found 2026-12-24 on the Linux Release build of `b5a11ee8`, while investigating
+Bug-5, to which it is unrelated. The process is killed while compiling the
+chunk, so `pcall` does not help:
+
+```lua
+local z = 3.0
+local t = {}
+t[1] = z * z
+return 1
+-- interpreter: 1    compiled: "*** stack smashing detected ***", exit 134
+```
+
+| Form | Compiled |
+|---|---|
+| `t[1] = z * z`, `t[1] = z / z`, `t.a = z / z`, `local t = {z / z}` | aborts |
+| `return z * z`, `return z / z`, `return z - z` | correct |
+| `local t = {z / w}` with two variables, `local t = {1.0 / z}` | correct |
+
+It depends on the optimisation level: `t[1] = z * z` aborts at `-O2` and `-O3`
+and compiles correctly at `-O0` and `-O1`. The backtrace is `__stack_chk_fail`,
+`rewrite_insn`, `generate_func_code`, `MIR_link`, `mir_compile_C_module`. Which
+buffer is overwritten has not been determined.
+
+To retest after the MIR update: run the reproducer and the forms above through
+`compiler.load` at `-O0` to `-O3`. If it no longer aborts, add the forms as a
+regression test; otherwise reduce it to a MIR-only test case.
 
 ## Limitations not listed in `ravi-compiler.rst`
 
