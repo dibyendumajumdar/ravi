@@ -36,7 +36,7 @@ P3 = minor divergence or diagnostic quality.
 | Id          | Pri | Issue | Status |
 |-------------|---|---|--------|
 | Bug-1 #274  | P1 | Multi-value `return` overwrites values it has not yet read | Fixed  |
-| Bug-2 #275  | P1 | Integer `/` is compiled as C integer division; SIGFPE on zero | Open   |
+| Bug-2 #275  | P1 | Integer `/` is compiled as C integer division; SIGFPE on zero | Fixed   |
 | Bug-3 #276  | P1 | Typed array reads have no bounds check | Open   |
 | Bug-4 #277  | P1 | String constants are emitted unescaped / corrupt the generated C | Fixed  |
 | Bug-5 #278  | P1 | Float assigned to an `integer` local is bit-reinterpreted | Fixed  |
@@ -48,7 +48,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Fixed  |
 | Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Open   |
 | Bug-13 #286 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) | Open   |
-| Bug-14 #287 | P1 | Local `_ENV` uses the wrong register; string key on a typed array uses the wrong instruction | Open   |
+| Bug-14 #287 | P1 | Local `_ENV` uses the wrong register; string key on a typed array uses the wrong instruction | Fixed   |
 | Bug-15 #288 | P3 | Large decimal integer literals become floats | Open   |
 | Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Open   |
 | Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Open   |
@@ -57,8 +57,8 @@ P3 = minor divergence or diagnostic quality.
 | Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed  |
 | Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed  |
 | Bug-22      | P2 | Generic `for` with a field or chained iterator call asks for one value instead of three | Open   |
-| Bug-23      | P1 | MIR code generator aborts on a float operation with the same variable as both operands | Fixed  |
-| Bug-24      | P1 | `for` loop expressions see the loop's own variables | Open   |
+| Bug-23 #299  | P1 | MIR code generator aborts on a float operation with the same variable as both operands | Fixed  |
+| Bug-24 #300  | P1 | `for` loop expressions see the loop's own variables | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
