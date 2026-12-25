@@ -30,7 +30,7 @@ the other issue documents.
 | GC-1 #314 | P1 | Value captured from an abandoned coroutine is freed while still in use | Generational | Fixed |
 | GC-2 #315 | P1 | New metatable of an all-weak table is freed while still in use | Incremental | Fixed |
 | GC-3 #316 | P1 | `__newindex` assignment applies the write barrier to the wrong table | Both | Fixed |
-| GC-4 #317 | P1 | Loading a binary chunk through a reader function uses freed strings | Both | Open |
+| GC-4 #317 | P1 | Loading a binary chunk through a reader function uses freed strings | Both | Fixed |
 | GC-5 #318 | P2 | `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer | Both | Open |
 | GC-6 #319 | P2 | A finalizer can close a file while it is being read | Both | Open |
 | GC-7 #320 | P2 | A finalizer that runs near the C stack limit is lost | Both | Open |
@@ -490,7 +490,7 @@ problem, documented as Bug-6 in `INTERPRETER_REVIEW.md`, and is not addressed he
 
 ### GC-4 P1 — Loading a binary chunk through a reader function uses freed strings
 
-Location: `src/lundump.c`, `LoadString` (line 93), `LoadProtos` and `luaU_undump`.
+Location: `src/lundump.c`, `LoadString`, `LoadProtos` and `luaU_undump`.
 
 A reader passed to `load` can run Lua code, and therefore the collector, while the
 chunk is being built. Two things are missing:
@@ -514,12 +514,164 @@ assert(fn() == L)
 ```
 
 Expected: no error, as in Lua 5.5. Actual: Release crashes with an access
-violation; Debug reports a heap-use-after-free write from `LoadString`. The
-reproducer shows the missing anchor. The missing barriers were found by inspection
-and have not been shown to fail on their own.
+violation; Debug reports a heap-use-after-free write from `LoadString`. This
+reproducer shows the missing anchor.
+
+The missing barriers fail on their own. The chunk here has no long strings:
+
+```lua
+collectgarbage("generational")
+for r = 1, 20 do
+  local src = {}
+  for i = 1, 10 do
+    src[i] = string.format("local v%d_%d = 'k%d_%d'", r, i, r, i)
+  end
+  local bin = string.dump(assert(load(table.concat(src, "\n"), "=x")))
+  collectgarbage()
+  local i = 0
+  local fn = assert(load(function()
+    i = i + 1
+    collectgarbage("step", 0)
+    return bin:sub(i, i)
+  end, "x", "b"))
+  collectgarbage("step", 0)
+  local junk = {}
+  for j = 1, 200 do junk[j] = "junk" .. r .. "_" .. j end
+  assert(string.dump(fn) == bin)
+end
+```
+
+Expected: the assertion holds. Actual: Release does not finish; Debug reports a
+heap-use-after-free when the loaded function is dumped. Incremental mode is also
+affected, when the collector runs in small steps.
 
 Upstream: `6d7cd31f`, "Fixed missing GC barriers in compiler and undump";
 `eabf425c`, "Correct anchoring and GC barriers in 'loadString'".
+
+#### Fix
+
+Status: fixed.
+
+All changes are in `src/lundump.c`, which now also includes `lgc.h`. `LoadString` gets
+the prototype that will own the string as a parameter. It keeps a long string on the
+stack while it is being read, and applies the barrier before it returns:
+
+```c
+static TString *LoadString (LoadState *S, Proto *p) {
+  lua_State *L = S->L;
+  TString *ts;
+  size_t size = LoadByte(S);
+  if (size == 0xFF)
+    LoadVar(S, size);
+  if (size == 0)
+    return NULL;
+  else if (--size <= LUAI_MAXSHORTLEN) {  /* short string? */
+    char buff[LUAI_MAXSHORTLEN];
+    LoadVector(S, buff, size);
+    ts = luaS_newlstr(L, buff, size);
+  }
+  else {  /* long string */
+    ts = luaS_createlngstrobj(L, size);
+    setsvalue2s(L, L->top, ts);  /* anchor it ('LoadVector' can call the GC) */
+    luaD_inctop(L);
+    LoadVector(S, getstr(ts), size);  /* load directly in final place */
+    L->top--;  /* remove anchor */
+  }
+  luaC_objbarrier(L, p, ts);
+  return ts;
+}
+```
+
+Every call is now `LoadString(S, f)`, including those for the Ravi `usertype` names.
+
+`LoadProtos`, after a nested prototype is created:
+
+```c
+f->p[i] = luaF_newproto(S->L);
+luaC_objbarrier(S->L, f, f->p[i]);
+```
+
+`luaU_undump`, after the main prototype is created:
+
+```c
+cl->p = luaF_newproto(L);
+luaC_objbarrier(L, cl, cl->p);
+```
+
+This code is derived from Lua 5.3. The barriers are those of `6d7cd31f`. The chunk
+format does not change.
+
+Why this is sufficient:
+
+- The collector can run while a chunk is loaded only when the reader is called, or in
+  an emergency collection when an allocation fails. Neither can happen between the
+  return of `LoadString` and the assignment of its result, so the string needs no
+  anchor after it is removed from the stack.
+- A short string is read into a C buffer first, and created only when complete.
+- The closure is already on the stack, and each prototype is attached to its parent
+  before it is filled. The arrays of a prototype are cleared before the reader is
+  called again.
+- A nested function without a source uses its parent's (`f->source = psource`). This
+  needs no barrier. The parent refers to the source before the nested prototype is
+  created, and the nested prototype can only be reached through the parent, so the
+  source is marked before the nested prototype is traversed.
+- If the reader raises an error, the stack is restored by the protected call, as it
+  already is for the closure.
+
+The fix is about valid chunks. It adds no checks on the contents of a chunk.
+
+#### Cost
+
+For each string and prototype, a test of two mark bits. For each long string, one
+stack slot while it is read. The text parser already uses two slots during a load,
+so a C reader function sees no more stack in use than it does there.
+
+#### Alternatives considered
+
+- **Port `eabf425c`.** It anchors each string in the field that will hold it, and uses
+  the `source` field for constants. That works in Lua 5.5 because `source` was moved
+  after the constants in the chunk. In Ravi `source` comes first, so the chunk format
+  would have to change. The error that commit fixed came from the table of saved
+  strings, which Ravi does not have.
+- **Stop the collector during the load.** Reader functions can run any Lua code, which
+  could restart it, and garbage created by the reader would not be collected.
+- **Read a long string into a buffer first.** This needs a second copy of the string,
+  and the barriers would still be missing.
+
+#### Tests
+
+`tests/language/gc4_undump_reader.lua`, run from `tests/run_tests.sh` with the JIT
+disabled and enabled, loads chunks that have nested functions, short and long
+constants, and variable, upvalue and type names, with and without debug information.
+After each load it checks that the function dumps to the same chunk and that it runs.
+The reader calls the collector in three ways:
+
+1. A complete collection at each read.
+2. Small incremental steps, with different read sizes, to stop at many points of the
+   cycle.
+3. Generational steps.
+
+It takes about 0.1 seconds in Release, 0.7 seconds with the JIT, and 0.5 seconds with
+ASAN.
+
+#### Validation
+
+Tested 2026-12-25 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without readline):
+
+- The new test fails on the unmodified sources in the MIR JIT Release build, with
+  `ravi.jit(false)` and with `ravi.auto(true,1)`, and reports a heap-use-after-free in
+  the no-JIT Debug build with ASAN. With the fix it passes in all three configurations.
+- Both reproducers above fail on the unmodified sources and pass with the fix.
+- With the anchor but not the barriers, the first reproducer passes and the second
+  still fails.
+- The new test also fails under ASAN if the barrier in `LoadString` or the one in
+  `LoadProtos` is left out. It does not fail without the one in `luaU_undump`. That
+  one matters only if an emergency collection runs while the main prototype is being
+  allocated, which was not reproduced.
+- With the fix, every entry in `tests/run_tests.sh` passes on the MIR JIT Release
+  build. On the no-JIT Debug build with ASAN and `ltests` (leak detection off),
+  `gc.lua`, `gengc.lua`, `closure.lua`, `coroutine.lua`, `nextvar.lua`, `events.lua`,
+  `calls.lua` and `strings.lua` pass.
 
 ### GC-5 P2 — `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer
 
