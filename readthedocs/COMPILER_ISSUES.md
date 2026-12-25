@@ -42,7 +42,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-5 #278  | P1 | Float assigned to an `integer` local is bit-reinterpreted | Fixed  |
 | Bug-6 #279  | P2 | `integer` parameters and upvalues are not converted from float | Fixed  |
 | Bug-7 #280  | P2 | `(f())` is not adjusted to one value when `f` returns nothing | Fixed  |
-| Bug-8 #281  | P2 | Multiple assignment evaluates target subexpressions too late | Open   |
+| Bug-8 #281  | P2 | Multiple assignment evaluates target subexpressions too late | Fixed  |
 | Bug-9 #282  | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends | Open   |
 | Bug-10 #283 | P2 | Constant-folded infinity and NaN are emitted as identifiers | Fixed  |
 | Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Fixed  |
@@ -991,7 +991,9 @@ Release.
 
 Location: `ravicomp/src/linearizer.c`, `linearize_expression_statement`.
 
-Status: fix designed and prototyped, not implemented.
+Status: implemented in `ravicomp/src/linearizer.c` and `parser.c` with tests in
+`tests/comptests/inputs/96_multiple_assignment.lua`. The description below refers to the
+code before the fix.
 
 The Lua manual requires all expressions, including table and key expressions
 on the left, to be evaluated before any assignment is performed.
@@ -1026,7 +1028,7 @@ or not, and with `_ENV`:
 A single assignment can differ too. In `t[i] = f()`, where `i` is an upvalue that `f`
 changes, the interpreter uses the old `i` and the compiled code the new one.
 
-#### Proposed fix
+#### Fix
 
 1. In `linearize_expression_statement`, once a target has been evaluated, copy its table
    and key to temps if they are variables that are modified somewhere (the existing
@@ -1038,7 +1040,7 @@ changes, the interpreter uses the old `i` and the compiled code the new one.
 4. In `ravicomp/src/parser.c`, `set_local_modified_flag` also sets the flag for the
    chunk's own `_ENV`, so that assigning to it is noticed.
 
-#### Validation of the prototype
+#### Validation
 
 Linux x86-64. 111 probes were compared with the interpreter.
 
@@ -1066,12 +1068,12 @@ An AOT check is correct. Cost, best of 5 at `-O2`: a loop swapping `t[i], t[j]` 
 untyped variables takes about 15% longer (0.20 s to 0.23 s). Swaps on an `integer[]` with
 typed indexes are unchanged, and a single store with an upvalue key takes about 5% longer.
 
-The full `run_tests.sh` run has not finished yet.
+`96_multiple_assignment.lua` covers the forms above, with stores through locals,
+parameters, upvalues, typed arrays and `_ENV`, and a `__newindex` metamethod. The unfixed
+compiler fails it. It passes in the interpreter, the bytecode JIT, the compiler at `-O0`
+to `-O3` (Release and Debug/ASAN) and AOT.
 
-#### Tests to add
-
-`tests/comptests/inputs/96_multiple_assignment.lua`: the forms above, with stores through
-locals, parameters, upvalues, typed arrays and `_ENV`, and a `__newindex` metamethod.
+All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
 ### Bug-9 P2 — Numeric `for` loop overflows at `math.maxinteger` and never ends
 

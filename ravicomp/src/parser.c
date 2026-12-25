@@ -1658,7 +1658,7 @@ static LuaSymbol *is_symbol_expression(AstNode *node) {
 static void set_local_modified_flag(LuaSymbol *symbol) {
 	if (symbol->symbol_type == SYM_UPVALUE)
 		symbol = symbol->upvalue.target_variable;
-	if (symbol->symbol_type != SYM_LOCAL)
+	if (symbol->symbol_type != SYM_LOCAL && symbol->symbol_type != SYM_ENV)
 		return;
 	symbol->variable.modified = 1;
 }

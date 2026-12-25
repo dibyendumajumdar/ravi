@@ -1937,6 +1937,41 @@ static void linearize_assignment(Proc *proc, AstNodeList *expr_list, struct node
 	return;
 }
 
+/* Returns the local or upvalue that the pseudo refers to, or NULL. Note that a local of type integer or number
+ * may live in a temp. */
+static LuaSymbol *get_variable(Pseudo *pseudo)
+{
+	if (pseudo->type == PSEUDO_SYMBOL)
+		return pseudo->symbol;
+	if (pseudo->type == PSEUDO_TEMP_INT || pseudo->type == PSEUDO_TEMP_FLT)
+		return pseudo->temp_for_local;
+	return NULL;
+}
+
+static bool is_modified_variable(const LuaSymbol *symbol)
+{
+	if (symbol->symbol_type == SYM_UPVALUE)
+		symbol = symbol->upvalue.target_variable;
+	return symbol->variable.modified;
+}
+
+/* The table and key of an assignment target must be evaluated before any assignment is performed. If either is a
+ * variable that may be assigned to by the same statement then it must be copied to a temp.
+ * When there is only one target, only an upvalue used as a key is copied, to capture its value before the right hand
+ * side is evaluated; this is what the Lua bytecode compiler does.
+ */
+static Pseudo *capture_target_operand(Proc *proc, Pseudo *operand, bool is_key, int num_targets, unsigned line_number)
+{
+	LuaSymbol *symbol = get_variable(operand);
+	if (!symbol || !is_modified_variable(symbol))
+		return operand;
+	if (num_targets == 1 && !(is_key && symbol->symbol_type == SYM_UPVALUE))
+		return operand;
+	Pseudo *copy = allocate_temp_pseudo(proc, get_type(symbol), true);
+	enum opcode op = operand->type == PSEUDO_TEMP_INT ? op_movi : operand->type == PSEUDO_TEMP_FLT ? op_movf : op_mov;
+	return instruct_move(proc, op, copy, operand, line_number);
+}
+
 /*
 Expression or assignment statement is of the form:
 
@@ -1990,6 +2025,14 @@ static void linearize_expression_statement(Proc *proc, AstNode *node)
 				var_pseudo->index_info.container = indexed_load(proc, var_pseudo->index_info.container);
 			if (var_pseudo->index_info.key->type == PSEUDO_INDEXED)
 				var_pseudo->index_info.key = indexed_load(proc, var_pseudo->index_info.key);
+
+			unsigned line_number = var_pseudo->index_info.line_number;
+			Pseudo *container = capture_target_operand(proc, var_pseudo->index_info.container, false, nv, line_number);
+			if (container != var_pseudo->index_info.container) {
+				var_pseudo->index_info.container = container;
+				var_pseudo->index_info.is_global = 0; // _ENV is now in a temp, so do an ordinary table store
+			}
+			var_pseudo->index_info.key = capture_target_operand(proc, var_pseudo->index_info.key, true, nv, line_number);
 		}
 
 		varinfo[i].vartype = &var->common_expr.type;
