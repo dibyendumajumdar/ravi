@@ -282,7 +282,9 @@ void luaV_finishset (lua_State *L, const TValue *t, TValue *key,
     }
     t = tm;  /* else repeat assignment over 'tm' */
     if (luaV_fastget(L, t, key, slot, luaH_get)) {
-      luaV_finishfastset(L, t, slot, val);
+      Table *h = hvalue(t);  /* 't' may be the value at 'slot' */
+      setobj2t(L, cast(TValue *, slot), val);
+      luaC_barrierback(L, obj2gco(h), val);
       return;  /* done */
     }
     /* else 'return luaV_finishset(L, t, key, val, slot)' (loop) */

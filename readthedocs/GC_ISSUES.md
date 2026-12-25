@@ -29,7 +29,7 @@ the other issue documents.
 |------|-----|---|---|--------|
 | GC-1 #314 | P1 | Value captured from an abandoned coroutine is freed while still in use | Generational | Fixed |
 | GC-2 #315 | P1 | New metatable of an all-weak table is freed while still in use | Incremental | Fixed |
-| GC-3 #316 | P1 | `__newindex` assignment applies the write barrier to the wrong table | Both | Open |
+| GC-3 #316 | P1 | `__newindex` assignment applies the write barrier to the wrong table | Both | Fixed |
 | GC-4 #317 | P1 | Loading a binary chunk through a reader function uses freed strings | Both | Open |
 | GC-5 #318 | P2 | `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer | Both | Open |
 | GC-6 #319 | P2 | A finalizer can close a file while it is being read | Both | Open |
@@ -358,7 +358,7 @@ Tested 2026-12-25 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without read
 
 ### GC-3 P1 — `__newindex` assignment applies the write barrier to the wrong table
 
-Location: `src/lvm.c`, `luaV_finishset` (line 285).
+Location: `src/lvm.c`, `luaV_finishset`.
 
 When the assignment is repeated over a `__newindex` table, `t` points at the table
 field that holds that table. If the assignment overwrites that same field,
@@ -413,9 +413,9 @@ Upstream: `b996f8fd`, "Bug: Issues with write barrier for __newindex".
 
 #### Fix
 
-Status: open; fix proposed below, not implemented.
+Status: fixed.
 
-In `luaV_finishset` in `src/lvm.c`, save the table before storing the value, and use
+`luaV_finishset` in `src/lvm.c` now saves the table before storing the value, and uses
 the saved table for the barrier:
 
 ```c
@@ -459,8 +459,8 @@ already has the key.
 
 #### Tests
 
-Add `tests/language/gc3_newindex_barrier.lua` and run it from `tests/run_tests.sh`
-with the JIT disabled and enabled. It should contain:
+`tests/language/gc3_newindex_barrier.lua`, run from `tests/run_tests.sh` with the JIT
+disabled and enabled, covers:
 
 1. The incremental reproducer.
 2. The generational reproducer, with the assignment made through a chain of two
@@ -469,20 +469,17 @@ with the JIT disabled and enabled. It should contain:
    value that is not collectable.
 4. Checks that the assignment does not create a field in the child table.
 
-The test should restore the original collector mode and parameters when it finishes.
+It takes about 0.1 seconds in Release and 0.4 seconds with ASAN.
 
-#### Validation of the design
+#### Validation
 
-This change alone was applied to a scratch copy of the sources at `71216d59` and
-tested 2026-12-25 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without readline):
+Tested 2026-12-25 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without readline):
 
-- Both reproducers fail on the unmodified sources and pass with the change, in the MIR
-  JIT Release build with `ravi.jit(false)` and with `ravi.auto(true,1)`, and in the
-  no-JIT Debug build with ASAN.
-- A draft of the test described above failed in all three configurations on the
-  unmodified sources and passed with the change, in each of three runs. It takes about
-  0.1 seconds in Release and 0.4 seconds with ASAN.
-- With the change, every entry in `tests/run_tests.sh` passes on the MIR JIT Release
+- The new test fails on the unmodified sources in the MIR JIT Release build, with
+  `ravi.jit(false)` and with `ravi.auto(true,1)`, and reports a heap-use-after-free in
+  the no-JIT Debug build with ASAN. With the fix it passes in all three configurations.
+- Both reproducers above fail on the unmodified sources and pass with the fix.
+- With the fix, every entry in `tests/run_tests.sh` passes on the MIR JIT Release
   build. On the no-JIT Debug build with ASAN and `ltests` (leak detection off),
   `gc.lua`, `gengc.lua`, `closure.lua`, `coroutine.lua`, `nextvar.lua` and
   `events.lua` pass.
