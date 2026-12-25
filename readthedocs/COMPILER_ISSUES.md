@@ -64,6 +64,8 @@ P3 = minor divergence or diagnostic quality.
 | Bug-27 #309  | P2 | A typed array constructor rejects values that need conversion | Fixed  |
 | Bug-28 #312  | P1 | Swapping typed locals (`a, b = b, a`) loses a value | Fixed  |
 | Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Fixed  |
+| Bug-30       | P2 | `@integer f()` and `@number f()` fail to compile | Open   |
+| Bug-31       | P3 | Integer overflow is undefined behaviour in AOT builds | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -1077,19 +1079,23 @@ All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new tes
 
 ### Bug-9 P2 — Numeric `for` loop overflows at `math.maxinteger` and never ends
 
+Status: investigated 2026-12-25; the compiled code behaves like the interpreter, so this
+is not a compiler bug. The interpreter results first recorded here were wrong. See the
+follow-up below.
+
 Location: linearizer `for` loop lowering (`ravicomp/src/linearizer.c`, near
 line 2600). The IR pre-decrements the index, then on each iteration does
 `ADDii idx, step` followed by `LIii limit, idx`.
 
 When the limit is `math.maxinteger` the increment overflows (signed overflow,
-undefined behaviour in C) and the exit test never succeeds. PUC Lua avoids
-this by precomputing the iteration count.
+undefined behaviour in C) and the exit test never succeeds. Lua 5.4 avoids
+this by precomputing the iteration count; Lua 5.3, on which Ravi is based, does not.
 
 ```lua
 local n = 0
 for i = math.maxinteger - 2, math.maxinteger do n = n + 1 end
 return n
--- interpreter: 3     compiled: does not terminate
+-- does not terminate, interpreted or compiled
 ```
 
 Variants of the same loop with a `break` or `return` in the body terminated
@@ -1102,8 +1108,29 @@ behaviour rather than a deterministic wrap. The symmetric case toward
 local n = 0
 for i = math.mininteger + 2, math.mininteger, -1 do n = n + 1 end
 return n
--- interpreter: 3     compiled: does not terminate
+-- does not terminate, interpreted or compiled
 ```
+
+#### Follow-up investigation (2026-12-25, Linux Release build of `1ad533ad`)
+
+Neither loop above terminates in the interpreter or the bytecode JIT either. `OP_FORLOOP`
+and `OP_RAVI_FORLOOP_I1` (`src/lvm.c`) add the step first and then compare with the limit,
+as Lua 5.3 does, so the index wraps around and stays within the limit. The same happens
+with a larger step that passes the limit, for example
+`for i = math.maxinteger - 5, math.maxinteger, 2`. A limit of `math.maxinteger - 1`
+works.
+
+110 loops were compared: bounds at and near both limits, positive, negative and
+run-time steps, and loops that cannot end, stopped by a `break` after 50 iterations.
+
+| Build | Result |
+|---|---|
+| MIR JIT | the same as the interpreter, except 2 that do not compile (Bug-30, and a string bound, Lim-2) |
+| gcc AOT, `-O2` | the same, except an endless loop with an empty body, which gcc removes |
+| gcc AOT, `-O2 -fwrapv` | the same |
+
+Making these loops end, as in Lua 5.4, would be an enhancement. It would have to be done in
+the interpreter, the bytecode JIT and the compiler together, or they would disagree.
 
 ### Bug-10 P2 — Constant-folded infinity and NaN are emitted as identifiers
 
@@ -2520,6 +2547,43 @@ It passes in the interpreter, the bytecode JIT, the compiler at `-O0` to `-O3` (
 and Debug/ASAN) and AOT.
 
 All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
+
+### Bug-30 P2 — `@integer f()` and `@number f()` fail to compile
+
+Found 2026-12-25 while investigating Bug-9; present at `1ad533ad`.
+
+Location: not localised (`ravicomp/src/linearizer.c`, unary operators). The call's result
+is a range pseudo, which the move into an `integer` or `number` temp does not accept.
+
+```lua
+local function f() return 3 end
+local x = @integer f()
+return x
+-- interpreter: 3     compiled: "emit_move_inttemp: Unexpected pseudo: T(0..)", fails to compile
+```
+
+It also fails in arithmetic, as an array index, as a `for` loop bound and in a multiple
+assignment. Writing `@integer(f())` works, and so do `@integer t[1]` and
+`local x: integer = f()`.
+
+### Bug-31 P3 — Integer overflow is undefined behaviour in AOT builds
+
+Found 2026-12-25 while investigating Bug-9; present at `1ad533ad`.
+
+Location: `ravicomp/src/codegen.c`, `emit_bin_ii`.
+
+Lua integers wrap around on overflow. The generated C adds signed integers directly, and
+signed overflow is undefined in C, so an optimising C compiler may assume that it does not
+happen.
+
+```lua
+local a: integer = math.maxinteger
+return a + 1 < a
+-- interpreter: true     MIR JIT: true     gcc -O2 AOT: false
+```
+
+The interpreter converts to unsigned first (`intop`). Compiling the generated C with
+`-fwrapv` avoids the problem.
 
 ## Limitations not listed in `ravi-compiler.rst`
 
