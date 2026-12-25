@@ -60,7 +60,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-23 #299  | P1 | MIR code generator aborts on a float operation with the same variable as both operands | Fixed  |
 | Bug-24 #300  | P1 | `for` loop expressions see the loop's own variables | Fixed   |
 | Bug-25 #307  | P1 | Float constants stored in a `number[]` lose precision | Fixed  |
-| Bug-26 #308   | P2 | `0.0` and `-0.0` in the same function become the same constant | Open   |
+| Bug-26 #308   | P2 | `0.0` and `-0.0` in the same function become the same constant | Fixed  |
 | Bug-27 #309  | P2 | A typed array constructor rejects values that need conversion | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
@@ -2091,11 +2091,14 @@ constants, `-0.0` in a constructor, infinity and NaN, and the examples from
 Bug-10. The unfixed compiler fails it. It passes in the interpreter, the bytecode
 JIT, the compiler at `-O0` to `-O3` (Release and Debug/ASAN) and AOT.
 
-The full `run_tests.sh` run has not finished yet.
+All 24 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
 ### Bug-26 P2 — `0.0` and `-0.0` in the same function become the same constant
 
-Found 2026-12-25 while investigating Bug-25. Not fixed.
+Found 2026-12-25 while investigating Bug-25.
+
+Status: implemented in `ravicomp/src/linearizer.c` with tests in
+`tests/comptests/inputs/93_signed_zero.lua`; awaiting review.
 
 Location: `ravicomp/src/linearizer.c`, `compare_constants` (line 290).
 
@@ -2114,7 +2117,43 @@ return 1/x, 1/y
 -- interpreter: inf  -inf     compiled: -inf  -inf
 ```
 
-Comparing the bits of the two values instead should fix it; not prototyped.
+The constants need not be written as zeros: `0.0 * -1.0` and `-1e-400` are folded
+to `-0.0`. Constants in different functions do not affect each other.
+
+#### Fix
+
+`compare_constants` now compares the bits of the two floats:
+
+```c
+return memcmp(&c1->n, &c2->n, sizeof c1->n) == 0;
+```
+
+`hash_constant` needs no change: it gives both zeros the same hash, so they
+share a slot in the table and are told apart by the comparison. Equal
+NaNs now also share one constant, where before each got its own.
+
+#### Validation
+
+Linux x86-64, on top of the Bug-25 fix. 53 probes were compared with the
+interpreter: both zeros in either order as locals, return values, arguments,
+operands, table and array elements, upvalues and globals; folded expressions;
+and zeros next to infinity, NaN and integer zero.
+
+| Build | Agree with the interpreter |
+|---|---|
+| Release, without the fix | 10 of 53 |
+| Release, with the fix, `-O0` to `-O3` | 53 of 53 |
+| Debug/ASAN, with the fix | 53 of 53 |
+
+The two probes from Bug-25 that failed because of this now agree, and an AOT check
+is correct.
+
+`93_signed_zero.lua` covers both zeros in the uses above, constant expressions that
+give zero, equality and table keys, and NaN and infinity. The unfixed compiler
+fails it. It passes in the interpreter, the bytecode JIT, the compiler at `-O0`
+to `-O3` (Release and Debug/ASAN) and AOT.
+
+The full `run_tests.sh` run has not finished yet.
 
 ### Bug-27 P2 — A typed array constructor rejects values that need conversion
 

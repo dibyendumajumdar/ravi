@@ -296,7 +296,8 @@ static int compare_constants(const void *a, const void *b)
 	if (c1->type == RAVI_TNUMINT)
 		return c1->i == c2->i;
 	else if (c1->type == RAVI_TNUMFLT)
-		return c1->n == c2->n;
+		/* Compare the bits, as 0.0 == -0.0 but they are different constants */
+		return memcmp(&c1->n, &c2->n, sizeof c1->n) == 0;
 	else
 		return c1->s == c2->s;
 }
