@@ -1990,7 +1990,7 @@ int luaV_execute (lua_State *L) {
           RaviArray *h = arrvalue(ra);
           int i = last - n + 1;
           for (; i <= (int)last; i++) {
-            TValue *val = ra + i;
+            TValue *val = ra + (i - (last - n)); /* position in this batch */
             unsigned int u = (unsigned int)(i);
             if ((h->flags & RAVI_ARRAY_ISFLOAT) == 0) {
               if (ttisinteger(val)) {
@@ -2821,7 +2821,7 @@ void raviV_op_setlist(lua_State *L, CallInfo *ci, TValue *ra, int b, int c) {
     RaviArray *h = arrvalue(ra);
     int i = last - n + 1;
     for (; i <= (int)last; i++) {
-      TValue *val = ra + i;
+      TValue *val = ra + (i - (last - n)); /* position in this batch */
       unsigned int u = (unsigned int)(i);
       if ((h->flags & RAVI_ARRAY_ISFLOAT) == 0) {
         if (ttisinteger(val)) {

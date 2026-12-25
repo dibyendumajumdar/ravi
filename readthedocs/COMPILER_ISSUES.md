@@ -2236,7 +2236,8 @@ loops. An error at compile time and one at runtime count as the same.
 | Debug/ASAN, with the fix | 168 of 176 |
 
 Of the other 8, 2 are Bug-18 and 2 are an interpreter bug (Bug-5 in
-`INTERPRETER_REVIEW.md`, #310), where the compiled result is correct. The remaining 4
+`INTERPRETER_REVIEW.md`, #310), where the compiled result is correct. Those 2
+agree since that bug was fixed. The remaining 4
 are a constructor in parentheses, `@number[]({1, 2})`. That is rejected today even if
 the types match, and is not covered by this fix.
 

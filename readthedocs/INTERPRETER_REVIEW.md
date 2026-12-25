@@ -107,7 +107,11 @@ The direct C cast also lacks a safe range check for non-finite/out-of-range inpu
 
 ### Bug-5 P1 #310 — Typed array constructors with more than 50 elements read the wrong values
 
-Found 2026-12-25 while investigating Bug-27 in `COMPILER_ISSUES.md`. Not fixed.
+Found 2026-12-25 while investigating Bug-27 in `COMPILER_ISSUES.md`.
+
+Status: implemented in `src/lvm.c` with tests in
+`tests/language/bug5_array_constructor.ravi`; awaiting review. Line numbers and the
+description below refer to the code before the fix.
 
 Location: `src/lvm.c`, `OP_SETLIST` in `luaV_execute` (line 1960), and the copy of it
 in `raviV_op_setlist` (line 2804), which the bytecode JIT uses.
@@ -139,8 +143,42 @@ print(f())    -- 50  99, expected 50  51
 Both examples give the same results in the interpreter and the bytecode JIT. The new
 compiler is correct. Constructors of ordinary tables are not affected.
 
-The likely fix is to read from the position within the batch, in both places:
-`ra + (i - (last - n))`. Not prototyped.
+#### Fix
+
+In `src/lvm.c` only, one line in each of the two places. `n` is the number of values in
+the batch and `last` the array index of its last value, so `last - n` elements
+were stored by earlier batches:
+
+```c
+TValue *val = ra + (i - (last - n)); /* position in this batch */
+```
+
+This is code that Ravi added for typed arrays; the branch for tables, which comes
+from Lua, is not changed. The first batch reads the same registers as before.
+
+#### Validation
+
+Linux x86-64, on top of the Bug-27 fix. Each element of a typed array constructor was
+compared with the same constructor of an ordinary table. The constructors have up to
+5,000 elements in the interpreter and 251 in the bytecode JIT, with sizes on both sides of each multiple of 50 up to 250, and are made
+of constants, variables or both; some end in a call that returns 0 to 120 values. Some
+were run after a call that leaves numbers in the registers. Invalid elements in
+different batches must still raise an error.
+
+| | Without the fix | With the fix, Release | With the fix, Debug/ASAN |
+|---|---|---|---|
+| Interpreter, wrong constructors | 522 of 724 | 0 of 724 | 0 of 724 |
+| Bytecode JIT, wrong constructors | 412 of 880 | 0 of 880 | 0 of 880 |
+
+Both were also correct with 26,000 elements, which uses a different encoding
+of the batch number (`OP_EXTRAARG`).
+
+`bug5_array_constructor.ravi` covers sizes around 50 and 100, calls at the end that
+return 0, 3 or 60 values, leftover numbers in registers, and invalid elements in each
+batch. It is run from `tests/run_tests.sh` in the interpreter and the bytecode JIT. It fails
+in both without the fix, and passes in both with it, in Release and Debug/ASAN.
+
+All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
 ## GC and upvalue assessment
 
