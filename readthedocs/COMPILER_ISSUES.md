@@ -62,7 +62,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-25 #307  | P1 | Float constants stored in a `number[]` lose precision | Fixed  |
 | Bug-26 #308   | P2 | `0.0` and `-0.0` in the same function become the same constant | Fixed  |
 | Bug-27 #309  | P2 | A typed array constructor rejects values that need conversion | Fixed  |
-| Bug-28 #312  | P1 | Swapping typed locals (`a, b = b, a`) loses a value | Open   |
+| Bug-28 #312  | P1 | Swapping typed locals (`a, b = b, a`) loses a value | Fixed  |
 | Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
@@ -2383,6 +2383,10 @@ Found 2026-12-25 while investigating Bug-8; present at `cb762b20`.
 
 Location: `ravicomp/src/linearizer.c`, `linearize_assignment`.
 
+Status: implemented in `ravicomp/src/linearizer.c` with tests in
+`tests/comptests/inputs/97_typed_swap.lua`. The description below refers to the code
+before the fix.
+
 ```lua
 local a: integer, b: integer = 1, 2
 a, b = b, a
@@ -2400,6 +2404,53 @@ Cause: the values on the right are copied to temps by `copy_to_temp_if_necessary
 only recognises variables held in Lua registers. An `integer` or `number` local that is
 not captured by a closure is held in a C variable, so it is not copied and is read after
 it has been assigned.
+
+Rotations (`a, b, c = b, c, a`), `a, b = a + b, a` and swaps inside loops are affected too.
+
+#### Fix
+
+In `ravicomp/src/linearizer.c` only. When a statement has more than one target,
+`linearize_assignment` now also copies a value that is an `integer` or `number` local held in
+a C variable, if that local is modified somewhere:
+
+```c
+valinfo[i].pseudo = copy_to_temp_if_necessary(proc, val_pseudo, expr->line_number);
+// Locals of type integer or number may live in temps, and need to be copied too
+if (nv > 1)
+	valinfo[i].pseudo = capture_if_modified(proc, valinfo[i].pseudo, expr->line_number);
+```
+
+`capture_if_modified` is the copying part of `capture_target_operand`, which was added for
+Bug-8. It is now a function of its own so that both can use it.
+
+#### Validation
+
+Linux x86-64, on top of the fix for Bug-8. 115 probes were compared with the interpreter:
+swaps, rotations, expressions, loops, table and array elements, calls, parameters,
+captured locals and mixed types.
+
+| Build | Agree with the interpreter |
+|---|---|
+| Release, without the fix | 53 of 115 |
+| Release, with the fix, `-O0` to `-O3` | 106 of 115 |
+| Debug/ASAN, with the fix | 106 of 115 |
+
+The other 9 are not this bug:
+
+- 4 leave a typed local without a value, such as `a, b = b` with `integer` locals. The
+  interpreter raises "integer expected" and the compiled code sets the local to 0.
+- 2 depend on the order of the stores (`a, a = b, c`), which Lua leaves undefined.
+- 3 mix types in a way that the interpreter rejects and the compiler accepts.
+
+The Bug-8 probes improve from 97 to 100 of 111. An AOT check is correct. Loops built on
+`a, b = b, a + b`, `a, b = b, a % b` and the `number` equivalent run at the same speed
+as before (within 2%).
+
+`97_typed_swap.lua` covers the forms above for `integer` and `number` locals. The unfixed
+compiler fails it. It passes in the interpreter, the bytecode JIT, the compiler at `-O0`
+to `-O3` (Release and Debug/ASAN) and AOT.
+
+All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
 ### Bug-29 P2 — Multiple assignment to a field or global with too few values fails to compile
 

@@ -1853,6 +1853,35 @@ struct node_info {
 	Pseudo *pseudo;
 };
 
+/* Returns the local or upvalue that the pseudo refers to, or NULL. Note that a local of type integer or number
+ * may live in a temp. */
+static LuaSymbol *get_variable(Pseudo *pseudo)
+{
+	if (pseudo->type == PSEUDO_SYMBOL)
+		return pseudo->symbol;
+	if (pseudo->type == PSEUDO_TEMP_INT || pseudo->type == PSEUDO_TEMP_FLT)
+		return pseudo->temp_for_local;
+	return NULL;
+}
+
+static bool is_modified_variable(const LuaSymbol *symbol)
+{
+	if (symbol->symbol_type == SYM_UPVALUE)
+		symbol = symbol->upvalue.target_variable;
+	return symbol->variable.modified;
+}
+
+/* If the operand is a variable that may be assigned to later then copies its current value to a temp */
+static Pseudo *capture_if_modified(Proc *proc, Pseudo *operand, unsigned line_number)
+{
+	LuaSymbol *symbol = get_variable(operand);
+	if (!symbol || !is_modified_variable(symbol))
+		return operand;
+	Pseudo *copy = allocate_temp_pseudo(proc, get_type(symbol), true);
+	enum opcode op = operand->type == PSEUDO_TEMP_INT ? op_movi : operand->type == PSEUDO_TEMP_FLT ? op_movf : op_mov;
+	return instruct_move(proc, op, copy, operand, line_number);
+}
+
 static void linearize_assignment(Proc *proc, AstNodeList *expr_list, struct node_info *varinfo, int nv)
 {
 	AstNode *expr;
@@ -1875,6 +1904,9 @@ static void linearize_assignment(Proc *proc, AstNodeList *expr_list, struct node
 		// TODO can this be optimized to only do when needed
 		// See also check_conflict() in Lua parser
 		valinfo[i].pseudo = copy_to_temp_if_necessary(proc, val_pseudo, expr->line_number);
+		// Locals of type integer or number may live in temps, and need to be copied too
+		if (nv > 1)
+			valinfo[i].pseudo = capture_if_modified(proc, valinfo[i].pseudo, expr->line_number);
 		i++;
 		if (i < ne && val_pseudo->type == PSEUDO_RANGE) {
 			convert_range_to_temp(val_pseudo);
@@ -1937,24 +1969,6 @@ static void linearize_assignment(Proc *proc, AstNodeList *expr_list, struct node
 	return;
 }
 
-/* Returns the local or upvalue that the pseudo refers to, or NULL. Note that a local of type integer or number
- * may live in a temp. */
-static LuaSymbol *get_variable(Pseudo *pseudo)
-{
-	if (pseudo->type == PSEUDO_SYMBOL)
-		return pseudo->symbol;
-	if (pseudo->type == PSEUDO_TEMP_INT || pseudo->type == PSEUDO_TEMP_FLT)
-		return pseudo->temp_for_local;
-	return NULL;
-}
-
-static bool is_modified_variable(const LuaSymbol *symbol)
-{
-	if (symbol->symbol_type == SYM_UPVALUE)
-		symbol = symbol->upvalue.target_variable;
-	return symbol->variable.modified;
-}
-
 /* The table and key of an assignment target must be evaluated before any assignment is performed. If either is a
  * variable that may be assigned to by the same statement then it must be copied to a temp.
  * When there is only one target, only an upvalue used as a key is copied, to capture its value before the right hand
@@ -1962,14 +1976,12 @@ static bool is_modified_variable(const LuaSymbol *symbol)
  */
 static Pseudo *capture_target_operand(Proc *proc, Pseudo *operand, bool is_key, int num_targets, unsigned line_number)
 {
-	LuaSymbol *symbol = get_variable(operand);
-	if (!symbol || !is_modified_variable(symbol))
-		return operand;
-	if (num_targets == 1 && !(is_key && symbol->symbol_type == SYM_UPVALUE))
-		return operand;
-	Pseudo *copy = allocate_temp_pseudo(proc, get_type(symbol), true);
-	enum opcode op = operand->type == PSEUDO_TEMP_INT ? op_movi : operand->type == PSEUDO_TEMP_FLT ? op_movf : op_mov;
-	return instruct_move(proc, op, copy, operand, line_number);
+	if (num_targets == 1) {
+		LuaSymbol *symbol = get_variable(operand);
+		if (!is_key || !symbol || symbol->symbol_type != SYM_UPVALUE)
+			return operand;
+	}
+	return capture_if_modified(proc, operand, line_number);
 }
 
 /*
