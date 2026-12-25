@@ -37,7 +37,7 @@ P3 = minor divergence or diagnostic quality.
 |-------------|---|---|--------|
 | Bug-1 #274  | P1 | Multi-value `return` overwrites values it has not yet read | Fixed  |
 | Bug-2 #275  | P1 | Integer `/` is compiled as C integer division; SIGFPE on zero | Fixed   |
-| Bug-3 #276  | P1 | Typed array reads have no bounds check | Open   |
+| Bug-3 #276  | P1 | Typed array reads have no bounds check | Fixed  |
 | Bug-4 #277  | P1 | String constants are emitted unescaped / corrupt the generated C | Fixed  |
 | Bug-5 #278  | P1 | Float assigned to an `integer` local is bit-reinterpreted | Fixed  |
 | Bug-6 #279  | P2 | `integer` parameters and upvalues are not converted from float | Fixed  |
@@ -357,7 +357,9 @@ the full `tests/run_tests.sh` passes on Release.
 
 ### Bug-3 P1 — Typed array reads have no bounds check
 
-Status: fix designed and prototyped, not implemented.
+Status: implemented in `ravicomp/src/codegen.c` with tests in
+`tests/comptests/inputs/91_array_bounds.lua`; awaiting review. Line numbers below
+refer to the code before the fix.
 
 Location: `ravicomp/src/codegen.c`, `emit_op_arrayget_ikey` (line 2027).
 
@@ -389,17 +391,17 @@ Also reproduces through a typed parameter
 interpreter and the bytecode JIT both check. The bytecode JIT can omit the
 check, but only when `ravi.compile` is given `omitArrayGetRangeCheck`.
 
-#### Proposed fix
+#### Fix
 
-In `ravicomp/src/codegen.c` only. In `emit_op_arrayget_ikey`, compare the key
-with the length before the read. The comparison is unsigned, so it also catches
-negative keys:
+In `ravicomp/src/codegen.c` only. `emit_op_arrayget_ikey` now compares the
+key with the length before the read. The comparison is unsigned, so it also
+catches negative keys:
 
 ```c
 if (ukey >= (lua_Unsigned)(arr->len)) goto Lbounds_error;
 ```
 
-In `output_basic_block`, add the target just before `Lraise_error`, so that it
+`output_basic_block` emits the target just before `Lraise_error`, so that it
 falls through to the existing `raviV_raise_error` call:
 
 ```c
@@ -411,12 +413,12 @@ Lraise_error:
 The compiled message is "array index is out of bounds", the one
 `raviV_raise_error` already has. The interpreter says "array out of bounds".
 
-Setting the error code next to each read, as the other type checks do, gives the
-same results but is slower with MIR (see below). In a function with no
+Setting the error code next to each read, as the other type checks do, was also
+tried. It gives the same results but is slower with MIR (see below). In a function with no
 typed array read the new label is unused, which gcc reports only with
-`-Wall`; it can be emitted only when needed.
+`-Wall`.
 
-#### Validation of the prototype
+#### Validation
 
 Linux x86-64, on top of the Bug-24 fix. 91 probes were compared with the
 interpreter for both array types: constant, variable, computed and cast keys;
@@ -426,7 +428,7 @@ is ignored.
 
 | Build | Agree with the interpreter |
 |---|---|
-| Release, without the fix | 36 of 91 |
+| Release, without the fix | 35 of 91 |
 | Release, with the fix | 81 of 91 |
 | Debug/ASAN, with the fix | 81 of 91 |
 
@@ -434,7 +436,13 @@ The other 10 are not caused by the missing check: 4 use the key
 `9223372036854775807` (Bug-15), 5 are Bug-25, and 1 uses `defer`, which is not
 supported.
 
-The full `run_tests.sh` run with this change has not finished yet.
+`91_array_bounds.lua` covers keys inside and outside the bounds, constant,
+computed and upvalue keys, empty arrays, slices, nested reads, a loop that runs
+past the end, a failed assignment, and appending. The unfixed compiler fails it.
+It passes in the interpreter, the bytecode JIT, the compiler at `-O0` to `-O3`
+(Release and Debug/ASAN) and AOT.
+
+The full `run_tests.sh` run has not finished yet.
 
 #### Cost
 
@@ -442,7 +450,7 @@ Best of 5 in each process, 3 processes per build, on one core; the table gives
 the fastest. Timings varied by up to about 50% between processes, so treat them
 as approximate.
 
-| | MIR, before | MIR, inline error | MIR, proposed | gcc AOT, before | gcc AOT, proposed |
+| | MIR, before | MIR, inline error | MIR, fixed | gcc AOT, before | gcc AOT, fixed |
 |---|---|---|---|---|---|
 | Matrix multiply, 600 x 600 | 211 ms | 411 ms | 387 ms | 206 ms | 268 ms |
 | Sum of an `integer[]` | 212 ms | 420 ms | 308 ms | 93 ms | 113 ms |
@@ -455,11 +463,6 @@ the bytecode JIT with its check (627, 527 and 193 ms).
 An option to omit the check, like `omitArrayGetRangeCheck`, would be an
 enhancement and is not part of this fix. Embedded C (`C__unsafe`) can already
 read arrays without a check.
-
-#### Tests to add
-
-`tests/comptests/inputs/91_array_bounds.lua`: the probes above that raise an
-error, valid reads at 0, 1 and `len`, and appending at `len+1`.
 
 ### Bug-4 P1 — String constants are emitted unescaped / corrupt the generated C
 

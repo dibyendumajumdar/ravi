@@ -2050,6 +2050,8 @@ static int emit_op_arrayget_ikey(Function *fn, Instruction *insn)
 		return -1;
 	}
 	raviX_buffer_add_string(&fn->body, ";\n");
+	/* The error is raised at the end of the function to keep the normal path short */
+	raviX_buffer_add_string(&fn->body, " if (ukey >= (lua_Unsigned)(arr->len)) goto Lbounds_error;\n");
 	raviX_buffer_add_fstring(&fn->body, " %siptr = (%s)arr->data;\n ", array_type, array_type);
 	if (dst->type == type) {
 		emit_varname(fn, dst);
@@ -3494,6 +3496,8 @@ static int output_basic_block(Function *fn, BasicBlock *bb)
 	rc = output_instructions(fn, bb->insns);
 	if (bb->index == EXIT_BLOCK) {
 		raviX_buffer_add_string(&fn->body, " return result;\n");
+		raviX_buffer_add_string(&fn->body, "Lbounds_error:\n");
+		raviX_buffer_add_fstring(&fn->body, " raviX__error_code = %d;\n", Error_array_out_of_bounds);
 		raviX_buffer_add_string(&fn->body, "Lraise_error:\n");
 		raviX_buffer_add_string(&fn->body, " raviV_raise_error(L, raviX__error_code); /* does not return */\n");
 		raviX_buffer_add_string(&fn->body, " return result;\n");
