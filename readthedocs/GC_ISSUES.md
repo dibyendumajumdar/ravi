@@ -27,15 +27,15 @@ the other issue documents.
 
 | Id   | Pri | Issue | Mode | Status |
 |------|-----|---|---|--------|
-| GC-1 | P1 | Value captured from an abandoned coroutine is freed while still in use | Generational | Open |
-| GC-2 | P1 | New metatable of an all-weak table is freed while still in use | Incremental | Open |
-| GC-3 | P1 | `__newindex` assignment applies the write barrier to the wrong table | Generational | Open |
-| GC-4 | P1 | Loading a binary chunk through a reader function uses freed strings | Both | Open |
-| GC-5 | P2 | `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer | Both | Open |
-| GC-6 | P2 | A finalizer can close a file while it is being read | Both | Open |
-| GC-7 | P2 | A finalizer that runs near the C stack limit is lost | Both | Open |
-| GC-8 | P2 | Loading binary chunks never runs the collector | Both | Open |
-| GC-9 | P3 | The upvalue barrier ages objects in incremental mode | Incremental | Open |
+| GC-1 #314 | P1 | Value captured from an abandoned coroutine is freed while still in use | Generational | Open |
+| GC-2 #315 | P1 | New metatable of an all-weak table is freed while still in use | Incremental | Open |
+| GC-3 #316 | P1 | `__newindex` assignment applies the write barrier to the wrong table | Generational | Open |
+| GC-4 #317 | P1 | Loading a binary chunk through a reader function uses freed strings | Both | Open |
+| GC-5 #318 | P2 | `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer | Both | Open |
+| GC-6 #319 | P2 | A finalizer can close a file while it is being read | Both | Open |
+| GC-7 #320 | P2 | A finalizer that runs near the C stack limit is lost | Both | Open |
+| GC-8 #321 | P2 | Loading binary chunks never runs the collector | Both | Open |
+| GC-9 #322 | P3 | The upvalue barrier ages objects in incremental mode | Incremental | Open |
 
 ## Findings
 
