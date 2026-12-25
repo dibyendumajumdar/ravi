@@ -281,6 +281,87 @@ end
 
 Upstream: `9386e49a`, "New metatable in an all-weak table can fool the GC".
 
+#### Fix
+
+Status: open; fix proposed below, not implemented.
+
+Port the upstream change to `traversetable` in `src/lgc.c`. During the propagate
+phase, link an all-weak table into `grayagain`, so that it is visited again in the
+atomic phase. In the atomic phase, link it into `allweak` as now.
+
+```c
+else {  /* all weak; nothing to traverse */
+  if (g->gcstate == GCSpropagate)
+    linkgclist(h, g->grayagain);  /* must visit again its metatable */
+  else
+    linkgclist(h, g->allweak);  /* must clear collected entries */
+}
+```
+
+This code is derived from Lua 5.4. The change is the upstream one and makes the
+all-weak case behave like the two other kinds of weak table, which already go to
+`grayagain` during propagation.
+
+Why this is sufficient:
+
+- `atomic` traverses the `grayagain` list after the program can no longer run.
+  `traversetable` then marks whatever metatable the table has at that point.
+- The table stays gray between the two visits, so `setmetatable` still needs no
+  barrier.
+- `atomic` traverses `grayagain` before it first clears values from `allweak`. Dead
+  entries are therefore cleared in the same cycle as before.
+- The second visit also reads `__mode` again. If the new metatable has a different
+  mode, the table is handled according to that mode.
+- Generational collections are unaffected. They traverse tables only in the atomic
+  phase, where the behaviour does not change.
+- Ravi's typed arrays do not go through `traversetable` and cannot be weak.
+
+#### Cost
+
+Each all-weak table reached during propagation is visited twice per cycle. The
+second visit marks the metatable and reads its mode; it does not scan the entries.
+With 20,000 all-weak tables of 20 entries, the time for a full collection showed no
+difference beyond the variation between runs (3.5 to 5.7 ms with the change, 3.9 to
+5.6 ms without). The work estimate counts these tables twice, as it already does for
+other weak tables.
+
+#### Alternatives considered
+
+- **Add a barrier in `lua_setmetatable` for gray tables.** `luaC_objbarrier` acts
+  only on black objects, and every other gray object relies on being visited later.
+  This would make all-weak tables a special case and differ from upstream.
+
+#### Tests
+
+Add `tests/language/gc2_allweak_metatable.lua` and run it from `tests/run_tests.sh`
+with the JIT disabled and enabled. It should contain:
+
+1. The first reproducer with small collector steps, set by
+   `collectgarbage("incremental", 100, 100, 6)`, 2,000 live tables, 300 rounds and
+   one collection step per round. It needs about 0.1 seconds in Release and under a
+   second with ASAN. The reproducer as written above takes about 9 seconds with ASAN.
+2. The `ltests` reproducer, guarded by `if T then`.
+3. A check that entries of an all-weak table are still cleared when their key or
+   value is collected, and that strings, numbers and live objects are kept.
+
+The test should restore the original collector mode and parameters when it finishes.
+
+#### Validation of the design
+
+This change alone was applied to a scratch copy of the sources at `27201df4` and
+tested 2026-12-25 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without readline):
+
+- Both reproducers fail on the unmodified sources and pass with the change.
+- Item 1 crashes the unmodified MIR JIT Release build, with `ravi.jit(false)` and
+  with `ravi.auto(true,1)`, and reports a heap-use-after-free in the no-JIT Debug build
+  with ASAN. It did so in each of three runs. With the change it passes in all three
+  configurations.
+- Item 3 passes with and without the change, in incremental and generational mode.
+- With the change, every entry in `tests/run_tests.sh` passes on the MIR JIT Release
+  build. On the no-JIT Debug build with ASAN and `ltests` (leak detection off),
+  `gc.lua`, `gengc.lua`, `closure.lua`, `coroutine.lua`, `nextvar.lua` and
+  `events.lua` pass.
+
 ### GC-3 P1 — `__newindex` assignment applies the write barrier to the wrong table
 
 Location: `src/lvm.c`, `luaV_finishset` (line 285).
