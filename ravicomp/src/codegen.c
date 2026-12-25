@@ -690,6 +690,8 @@ static const char Lua_header[] =
     "#define intop(op,v1,v2) l_castU2S(l_castS2U(v1) op l_castS2U(v2))\n"
     "#define nan (0./0.)\n"
     "#define inf (1./0.)\n"
+    "#define NaN (0./0.)\n"
+    "#define Infinity (1./0.)\n"
     "#define luai_numunm(L,a)        (-(a))\n"
     "typedef struct {\n"
     "   char *ptr;\n"
@@ -2113,7 +2115,7 @@ static int emit_op_arrayput_val(Function *fn, Instruction *insn)
 		if (src->constant->type == RAVI_TNUMINT) {
 			raviX_buffer_add_fstring(&fn->body, "%lld", src->constant->i);
 		} else {
-			raviX_buffer_add_fstring(&fn->body, "%g", src->constant->n);
+			raviX_buffer_add_double(&fn->body, src->constant->n);
 		}
 	} else {
 		handle_error(fn, "Unexpected src pseudo");
@@ -2131,7 +2133,7 @@ static int emit_op_arrayput_val(Function *fn, Instruction *insn)
 		if (src->constant->type == RAVI_TNUMINT) {
 			raviX_buffer_add_fstring(&fn->body, "%lld", src->constant->i);
 		} else {
-			raviX_buffer_add_fstring(&fn->body, "%g", src->constant->n);
+			raviX_buffer_add_double(&fn->body, src->constant->n);
 		}
 	}
 	raviX_buffer_add_string(&fn->body, ");\n");

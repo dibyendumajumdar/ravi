@@ -44,7 +44,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-7 #280  | P2 | `(f())` is not adjusted to one value when `f` returns nothing | Fixed  |
 | Bug-8 #281  | P2 | Multiple assignment evaluates target subexpressions too late | Open   |
 | Bug-9 #282  | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends | Open   |
-| Bug-10 #283 | P2 | Constant-folded infinity and NaN are emitted as identifiers | Open   |
+| Bug-10 #283 | P2 | Constant-folded infinity and NaN are emitted as identifiers | Fixed  |
 | Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Fixed  |
 | Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Open   |
 | Bug-13 #286 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) | Open   |
@@ -59,7 +59,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-22      | P2 | Generic `for` with a field or chained iterator call asks for one value instead of three | Open   |
 | Bug-23 #299  | P1 | MIR code generator aborts on a float operation with the same variable as both operands | Fixed  |
 | Bug-24 #300  | P1 | `for` loop expressions see the loop's own variables | Fixed   |
-| Bug-25 #307  | P1 | Float constants stored in a `number[]` lose precision | Open   |
+| Bug-25 #307  | P1 | Float constants stored in a `number[]` lose precision | Fixed  |
 | Bug-26 #308   | P2 | `0.0` and `-0.0` in the same function become the same constant | Open   |
 | Bug-27 #309  | P2 | A typed array constructor rejects values that need conversion | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
@@ -1041,8 +1041,9 @@ local x = -(1/0)    -- undeclared identifier Infinity
 
 `math.huge` and non-constant expressions (`local a = 1.0 return a / 0.0`) work.
 
-The proposed fix for Bug-25 also fixes this: it defines the two names in the
-generated header. All the examples above are correct with the prototype.
+Fixed by the change for Bug-25, which defines the two names in the generated
+header. All the examples above are now correct, and are tested in
+`tests/comptests/inputs/92_float_constants.lua`.
 
 ### Bug-11 P2 — `and` / `or` with a call operand fails to compile
 
@@ -2010,7 +2011,9 @@ at `-O0` to `-O3`, AOT and Debug/ASAN.
 
 Found 2026-12-25 at `eb4e4fb1` while investigating Bug-3.
 
-Status: fix designed and prototyped, not implemented.
+Status: implemented in `ravicomp/src/codegen.c` with tests in
+`tests/comptests/inputs/92_float_constants.lua`; awaiting review. Also fixes Bug-10.
+Line numbers below refer to the code before the fix.
 
 Location: `ravicomp/src/codegen.c`, `emit_op_arrayput_val` (lines 2116 and
 2134).
@@ -2040,14 +2043,14 @@ An integer constant stored in a `number[]` is correct.
 `%g` also writes `-0.0` as `-0`, an integer constant in C, so the sign is lost.
 Subnormal and very large constants are rounded in the same way.
 
-#### Proposed fix
+#### Fix
 
 In `ravicomp/src/codegen.c` only:
 
-1. In both places, replace the `%g` format with `raviX_buffer_add_double`, which
+1. In both places, the `%g` format is replaced with `raviX_buffer_add_double`, which
    uses Ryu to write the shortest text that reads back as the same value. The
    other places in `codegen.c` that write float constants already use it.
-2. Next to the existing `nan` and `inf` macros in the generated header, add:
+2. Next to the existing `nan` and `inf` macros in the generated header, these are added:
 
 ```c
 #define NaN (0./0.)
@@ -2060,7 +2063,7 @@ the first change alone, storing `1e999` or `0/0` in a `number[]`, which works to
 stops compiling. These undefined names are also the cause of Bug-10, so this
 change fixes Bug-10 as well.
 
-#### Validation of the prototype
+#### Validation
 
 Linux x86-64, on top of the Bug-3 fix. 150 probes were compared with the
 interpreter: 37 constants stored, appended and used in a constructor of a
@@ -2082,12 +2085,13 @@ and compared bit for bit. Without the fix all 2,400 are wrong; with it, none of
 3,600 are, in either build. An AOT check of ordinary and infinite values is
 correct.
 
-The full `run_tests.sh` run with both changes has not finished yet.
+`92_float_constants.lua` covers stored, appended and constructor constants,
+extreme values, constant expressions, variable keys, parameters, upvalues, integer
+constants, `-0.0` in a constructor, infinity and NaN, and the examples from
+Bug-10. The unfixed compiler fails it. It passes in the interpreter, the bytecode
+JIT, the compiler at `-O0` to `-O3` (Release and Debug/ASAN) and AOT.
 
-#### Tests to add
-
-`tests/comptests/inputs/92_float_constants.lua`: the examples above, extreme
-values, `-0.0` in a constructor, infinity and NaN, and the examples from Bug-10.
+The full `run_tests.sh` run has not finished yet.
 
 ### Bug-26 P2 — `0.0` and `-0.0` in the same function become the same constant
 
