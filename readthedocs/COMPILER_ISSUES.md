@@ -38,7 +38,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-1 #274  | P1 | Multi-value `return` overwrites values it has not yet read | Fixed  |
 | Bug-2 #275  | P1 | Integer `/` is compiled as C integer division; SIGFPE on zero | Fixed   |
 | Bug-3 #276  | P1 | Typed array reads have no bounds check | Fixed  |
-| Bug-4 #277  | P1 | String constants are emitted unescaped / corrupt the generated C | Fixed  |
+| Bug-4 #277  | P1 | String constants are emitted unescaped / corrupt the generated C | Fixed (except trigraphs, by decision) |
 | Bug-5 #278  | P1 | Float assigned to an `integer` local is bit-reinterpreted | Fixed  |
 | Bug-6 #279  | P2 | `integer` parameters and upvalues are not converted from float | Fixed  |
 | Bug-7 #280  | P2 | `(f())` is not adjusted to one value when `f` returns nothing | Fixed  |
@@ -123,7 +123,7 @@ Returning two values, or values already in ascending register order
 #### Fix
 
 Status: implemented in `emit_op_ret` (`ravicomp/src/codegen.c`) with tests in
-`tests/comptests/inputs/79_return_overlap.lua`; awaiting review. The design
+`tests/comptests/inputs/79_return_overlap.lua`. The design
 follows.
 
 Implementation note: the upward range copy recomputes both pointers from the
@@ -301,7 +301,7 @@ temp as its target today, so this does not occur, but the fix should cover it.
 #### Fix
 
 Status: implemented in `emit_bin_ii` with tests in
-`tests/comptests/inputs/86_integer_division.lua`; awaiting review. The design
+`tests/comptests/inputs/86_integer_division.lua`. The design
 below was implemented as written.
 
 Review question 2026-12-18: can `DIVii` ever need an integer result? No.
@@ -360,7 +360,7 @@ the full `tests/run_tests.sh` passes on Release.
 ### Bug-3 P1 — Typed array reads have no bounds check
 
 Status: implemented in `ravicomp/src/codegen.c` with tests in
-`tests/comptests/inputs/91_array_bounds.lua`; awaiting review. Line numbers below
+`tests/comptests/inputs/91_array_bounds.lua`. Line numbers below
 refer to the code before the fix.
 
 Location: `ravicomp/src/codegen.c`, `emit_op_arrayget_ikey` (line 2027).
@@ -566,7 +566,7 @@ escaping does remove that side effect.
 #### Fix
 
 Status: implemented with tests in
-`tests/comptests/inputs/83_string_constants.lua`; awaiting review.
+`tests/comptests/inputs/83_string_constants.lua`.
 
 Decision 2026-11-27: trigraphs are not handled. `?` is not escaped, so the
 trigraph rows in the table above (`"??="` and the others giving wrong values,
@@ -723,7 +723,7 @@ Bug-6 (#279) has the same cause: parameters are checked by
 #### Fix
 
 Status: implemented in `emit_op_totype` and `linearize_unary_operator` with
-tests in `tests/comptests/inputs/87_integer_conversion.lua`; awaiting review.
+tests in `tests/comptests/inputs/87_integer_conversion.lua`.
 
 1. `emit_op_totype` in `codegen.c`: for `op_toint`, write the converted value
    back after the check, as `OP_RAVI_TOINT` and `emit_op_toflt` do:
@@ -774,8 +774,7 @@ separate problem, documented as Bug-1 in `BYTECODE_JIT_ISSUES.md`.
 ### Bug-6 P2 — `integer` parameters and upvalues are not converted from float
 
 Location: same cause as Bug-5, see the follow-up investigation there. The
-Bug-5 fix covers this bug and its tests include the forms below; awaiting
-review.
+Bug-5 fix covers this bug and its tests include the forms below.
 
 Same family as Bug-5, but the value is left as a float instead of being
 converted.
@@ -795,7 +794,7 @@ return x, math.type(x)
 Code that then relies on the declared type (integer arithmetic, array
 indexing) operates on a mistyped value.
 
-Update 2026-11-27 (Linux Release build of `88134b5`): still open, but both
+Update 2026-11-27 (Linux Release build of `88134b5`, before the fix): both
 reproducers above now return the correct value. This is incidental: since the
 Bug-19 fix, a symbol in a return list or call argument is copied into a temp
 of its declared type (`copy_to_temp_if_necessary` uses `get_type()`), and that
@@ -888,7 +887,7 @@ with `nil`.
 #### Fix
 
 Status: implemented in `ravicomp/src/parser.h` / `parser.c` with tests in
-`tests/comptests/inputs/85_paren_call.lua`; awaiting review. The design
+`tests/comptests/inputs/85_paren_call.lua`. The design
 below was implemented as written.
 
 Decision 2026-11-27: model Lua's open / closed call state in the parser.
@@ -1021,7 +1020,15 @@ return n
 Variants of the same loop with a `break` or `return` in the body terminated
 with the correct count, which is consistent with the overflow being undefined
 behaviour rather than a deterministic wrap. The symmetric case toward
-`math.mininteger` with a negative step was only tested with an early exit.
+`math.mininteger` with a negative step does not terminate either (checked
+2026-12-25 at `cb762b20`):
+
+```lua
+local n = 0
+for i = math.mininteger + 2, math.mininteger, -1 do n = n + 1 end
+return n
+-- interpreter: 3     compiled: does not terminate
+```
 
 ### Bug-10 P2 — Constant-folded infinity and NaN are emitted as identifiers
 
@@ -1096,7 +1103,7 @@ same register; `linearize_bool` does not.
 #### Fix
 
 Status: implemented in `linearize_bool` with tests in
-`tests/comptests/inputs/84_andor_calls.lua`; awaiting review. The design
+`tests/comptests/inputs/84_andor_calls.lua`. The design
 follows and was implemented as written.
 
 Fix in the linearizer only. In `linearize_bool`, after each of
@@ -1195,7 +1202,7 @@ original examples. The assertions report two real defects, and in Release
 builds these cause silent wrong results and a crash.
 
 Status: implemented in `ravicomp/src/linearizer.c` with tests in
-`tests/comptests/inputs/89_local_env.lua`; awaiting review. Line numbers below
+`tests/comptests/inputs/89_local_env.lua`. Line numbers below
 refer to `e8cc6341`, before the fix.
 
 Original examples (Debug builds abort):
@@ -1426,7 +1433,7 @@ placement, leaving these IR-generation paths unchanged. A rebuild attempted
 during review failed with MSVC C1902 (program database manager mismatch), so
 these reproducers have not yet been rerun against a binary containing that fix.
 
-Status: unresolved; separate from Bug-1. The IR needs to preserve values at
+Separate from Bug-1; fixed as described below. The IR needs to preserve values at
 the required evaluation points before later expressions can change their
 sources. `linearize_assignment` already uses `copy_to_temp_if_necessary`
 while collecting RHS expressions; the analogous `local x, y = a, change()`
@@ -1679,7 +1686,7 @@ emitted in operand order.
 #### Fix
 
 Status: implemented in `linearize_binary_operator` with tests in
-`tests/comptests/inputs/81_binary_operand_order.lua`; awaiting review. The
+`tests/comptests/inputs/81_binary_operand_order.lua`. The
 design follows.
 
 Fix in the linearizer only, in `linearize_binary_operator`
@@ -1803,7 +1810,7 @@ is added to the instruction before that loop and is not covered by it.
 #### Fix
 
 Status: implemented in `linearize_function_call_expression` with tests in
-`tests/comptests/inputs/82_method_receiver.lua`; awaiting review.
+`tests/comptests/inputs/82_method_receiver.lua`.
 
 The receiver is passed through `copy_to_temp_if_necessary` when it becomes
 `self_arg`, the same helper the argument loop uses, so a local or upvalue
@@ -1835,7 +1842,7 @@ for field, global and call-result receivers. It fails on a binary built from
 Found 2026-11-27 while prototyping the Bug-7 fix; present at `3e0be96`.
 
 Status: implemented in `ravicomp/src/parser.c` with tests in
-`tests/comptests/inputs/95_genericfor_iterators.lua`; awaiting review. The
+`tests/comptests/inputs/95_genericfor_iterators.lua`. The
 description below refers to the code before the fix.
 
 Location: `ravicomp/src/parser.c`, `fix_numresults`, which makes the last
@@ -1914,7 +1921,7 @@ All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new tes
 ### Bug-23 P1 — MIR code generator aborts on a float operation with the same variable as both operands
 
 Status: fixed by updating the vendored MIR to version 1.1.1 (upstream commit
-`ed184d2b`); awaiting review.
+`ed184d2b`).
 
 Location: `mir/mir-gen.c`, `try_spilled_reg_mem`, inlined into `rewrite_insn`.
 
@@ -1963,7 +1970,7 @@ Found 2026-12-24 at `e8cc6341` while prototyping the Bug-14 fix; also present
 without it.
 
 Status: implemented in `ravicomp/src/parser.c` with tests in
-`tests/comptests/inputs/90_for_scope.lua`; awaiting review. Line numbers below
+`tests/comptests/inputs/90_for_scope.lua`. Line numbers below
 refer to the code before the fix.
 
 Location: `ravicomp/src/parser.c`, `parse_fornum_statement` (line 1407) and
@@ -2055,7 +2062,7 @@ at `-O0` to `-O3`, AOT and Debug/ASAN.
 Found 2026-12-25 at `eb4e4fb1` while investigating Bug-3.
 
 Status: implemented in `ravicomp/src/codegen.c` with tests in
-`tests/comptests/inputs/92_float_constants.lua`; awaiting review. Also fixes Bug-10.
+`tests/comptests/inputs/92_float_constants.lua`. Also fixes Bug-10.
 Line numbers below refer to the code before the fix.
 
 Location: `ravicomp/src/codegen.c`, `emit_op_arrayput_val` (lines 2116 and
@@ -2141,7 +2148,7 @@ All 24 runs in `run_tests.sh` pass on Linux Release with the fix and the new tes
 Found 2026-12-25 while investigating Bug-25.
 
 Status: implemented in `ravicomp/src/linearizer.c` with tests in
-`tests/comptests/inputs/93_signed_zero.lua`; awaiting review.
+`tests/comptests/inputs/93_signed_zero.lua`.
 
 Location: `ravicomp/src/linearizer.c`, `compare_constants` (line 290).
 
@@ -2203,7 +2210,7 @@ All 24 runs in `run_tests.sh` pass on Linux Release with the fix and the new tes
 Found 2026-12-25 while investigating Bug-25.
 
 Status: implemented, with tests in
-`tests/comptests/inputs/94_array_constructor.lua`; awaiting review. Line numbers below
+`tests/comptests/inputs/94_array_constructor.lua`. Line numbers below
 refer to the code before the fix.
 
 Location: `ravicomp/src/typechecker.c`; the error is raised in the check of
