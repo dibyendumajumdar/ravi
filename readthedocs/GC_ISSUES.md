@@ -209,7 +209,16 @@ JIT disabled and enabled, covers:
 
 #### Validation
 
-Tested 2026-12-25 on Windows x64 with MSVC.
+Tested 2026-12-25 on Linux and Windows x64.
+
+Linux (Ubuntu 22.04 under WSL2, built without readline):
+
+- MIR JIT Release: every entry in `tests/run_tests.sh` passes with the fix. On the
+  sources before the fix, only the two entries for the new test fail.
+- No-JIT Debug with ASAN and `ltests` (leak detection off): the new test, `gc.lua`,
+  `gengc.lua`, `coroutine.lua` and `closure.lua` pass.
+
+Windows (MSVC):
 
 - The new test fails on the unmodified sources and passes with the fix in four
   configurations: no-JIT Release, no-JIT Debug with ASAN, and MIR JIT Release with
@@ -220,7 +229,8 @@ Tested 2026-12-25 on Windows x64 with MSVC.
 - On the JIT build, `all.lua` with `ravi.auto(true)` and `ravi.auto(true,1)` stops at
   `strings.lua:290`. `ravi_tests1.ravi` (both modes), `defer_tests.ravi` with
   `ravi.auto(true,1)`, and `comptests/test.lua` exit abnormally. The unmodified JIT
-  build fails at the same points, so these are not caused by the fix. The other
+  build fails at the same points, so these are not caused by the fix, and they do not
+  occur on Linux. The other
   scripts in `run_tests.sh` pass.
 
 `T.checkmemory()` cannot be used in the typed array case: `checkrefs` in
