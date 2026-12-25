@@ -59,6 +59,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-22      | P2 | Generic `for` with a field or chained iterator call asks for one value instead of three | Open   |
 | Bug-23 #299  | P1 | MIR code generator aborts on a float operation with the same variable as both operands | Fixed  |
 | Bug-24 #300  | P1 | `for` loop expressions see the loop's own variables | Fixed   |
+| Bug-25 #307  | P1 | Float constants stored in a `number[]` lose precision | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -356,7 +357,9 @@ the full `tests/run_tests.sh` passes on Release.
 
 ### Bug-3 P1 — Typed array reads have no bounds check
 
-Location: `ravicomp/src/codegen.c`, `emit_op_arrayget_ikey` (line 1892).
+Status: fix designed and prototyped, not implemented.
+
+Location: `ravicomp/src/codegen.c`, `emit_op_arrayget_ikey` (line 2027).
 
 The emitted code is `iptr[ukey]` with no comparison against `arr->len`. Reads
 past the end return whatever is in memory; far indices fault. Stores are
@@ -381,6 +384,82 @@ return a[i]
 
 Also reproduces through a typed parameter
 (`local function g(a: integer[], i: integer) return a[i] end`).
+
+`emit_op_arrayget_ikey` is the only place that generates these reads. The
+interpreter and the bytecode JIT both check. The bytecode JIT can omit the
+check, but only when `ravi.compile` is given `omitArrayGetRangeCheck`.
+
+#### Proposed fix
+
+In `ravicomp/src/codegen.c` only. In `emit_op_arrayget_ikey`, compare the key
+with the length before the read. The comparison is unsigned, so it also catches
+negative keys:
+
+```c
+if (ukey >= (lua_Unsigned)(arr->len)) goto Lbounds_error;
+```
+
+In `output_basic_block`, add the target just before `Lraise_error`, so that it
+falls through to the existing `raviV_raise_error` call:
+
+```c
+Lbounds_error:
+ raviX__error_code = Error_array_out_of_bounds;
+Lraise_error:
+```
+
+The compiled message is "array index is out of bounds", the one
+`raviV_raise_error` already has. The interpreter says "array out of bounds".
+
+Setting the error code next to each read, as the other type checks do, gives the
+same results but is slower with MIR (see below). In a function with no
+typed array read the new label is unused, which gcc reports only with
+`-Wall`; it can be emitted only when needed.
+
+#### Validation of the prototype
+
+Linux x86-64, on top of the Bug-24 fix. 91 probes were compared with the
+interpreter for both array types: constant, variable, computed and cast keys;
+keys 0, -1, `len+1`, and far out of range; empty arrays, parameters, upvalues,
+slices, nested reads, loops, `pcall`, and stores. The difference in message text
+is ignored.
+
+| Build | Agree with the interpreter |
+|---|---|
+| Release, without the fix | 36 of 91 |
+| Release, with the fix | 81 of 91 |
+| Debug/ASAN, with the fix | 81 of 91 |
+
+The other 10 are not caused by the missing check: 4 use the key
+`9223372036854775807` (Bug-15), 5 are Bug-25, and 1 uses `defer`, which is not
+supported.
+
+The full `run_tests.sh` run with this change has not finished yet.
+
+#### Cost
+
+Best of 5 in each process, 3 processes per build, on one core; the table gives
+the fastest. Timings varied by up to about 50% between processes, so treat them
+as approximate.
+
+| | MIR, before | MIR, inline error | MIR, proposed | gcc AOT, before | gcc AOT, proposed |
+|---|---|---|---|---|---|
+| Matrix multiply, 600 x 600 | 211 ms | 411 ms | 387 ms | 206 ms | 268 ms |
+| Sum of an `integer[]` | 212 ms | 420 ms | 308 ms | 93 ms | 113 ms |
+| Sieve | 156 ms | 164 ms | 167 ms | 131 ms | 141 ms |
+
+Loops that do little except read arrays are up to about twice as slow with MIR,
+because MIR does not move the check out of the loop. They are still faster than
+the bytecode JIT with its check (627, 527 and 193 ms).
+
+An option to omit the check, like `omitArrayGetRangeCheck`, would be an
+enhancement and is not part of this fix. Embedded C (`C__unsafe`) can already
+read arrays without a check.
+
+#### Tests to add
+
+`tests/comptests/inputs/91_array_bounds.lua`: the probes above that raise an
+error, valid reads at 0, 1 and `len`, and appending at `len+1`.
 
 ### Bug-4 P1 — String constants are emitted unescaped / corrupt the generated C
 
@@ -1918,6 +1997,38 @@ parameters, upvalues and globals, nested loops over the same name, closures in
 the loop expressions and body, and `_ENV` as a loop variable. It crashes the
 unfixed compiler and passes in the interpreter, the bytecode JIT, the compiler
 at `-O0` to `-O3`, AOT and Debug/ASAN.
+
+### Bug-25 P1 — Float constants stored in a `number[]` lose precision
+
+Found 2026-12-25 at `eb4e4fb1` while investigating Bug-3. Not fixed.
+
+Location: `ravicomp/src/codegen.c`, `emit_op_arrayput_val` (lines 2114 and
+2132).
+
+A float constant assigned to an element of a `number[]`, or used in its
+constructor, is written to the generated C with `%g`, which keeps only 6
+significant digits. No error is raised.
+
+```lua
+local a: number[] = {0.0}
+a[1] = 123456789.0
+return a[1]
+-- interpreter: 123456789.0         compiled: 123457000.0
+
+local a: number[] = {0.1234567890123}
+return a[1]
+-- interpreter: 0.1234567890123     compiled: 0.123457
+
+local a: number[] = {0.0}
+a[2] = 3.14159265358979
+return a[2]
+-- interpreter: 3.1415926535898     compiled: 3.14159
+```
+
+An integer constant stored in a `number[]` is correct. The other places in
+`codegen.c` that write float constants use `raviX_buffer_add_double`, which
+keeps the full value. Using it in both places here should be the fix; this has
+not been prototyped. Infinity and NaN are a separate problem (Bug-10).
 
 ## Limitations not listed in `ravi-compiler.rst`
 
