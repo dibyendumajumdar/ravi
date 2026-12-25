@@ -63,7 +63,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-26 #308   | P2 | `0.0` and `-0.0` in the same function become the same constant | Fixed  |
 | Bug-27 #309  | P2 | A typed array constructor rejects values that need conversion | Fixed  |
 | Bug-28 #312  | P1 | Swapping typed locals (`a, b = b, a`) loses a value | Fixed  |
-| Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Open   |
+| Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Fixed  |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -2459,6 +2459,10 @@ Found 2026-12-25 while investigating Bug-8; present at `cb762b20`.
 Location: `ravicomp/src/linearizer.c`, `linearize_assignment`, which calls
 `linearize_init` for a target that has no value.
 
+Status: implemented in `ravicomp/src/linearizer.c` with tests in
+`tests/comptests/inputs/98_missing_values.lua`. The description below refers to the code
+before the fix.
+
 ```lua
 local x, t = 0, {5}
 x, t[1] = 1
@@ -2470,6 +2474,52 @@ It happens when the target without a value is a field, an element or a global, a
 last expression is not a call. Debug builds stop at an assertion in
 `add_instruction_target`. An explicit `nil` works, and so does a last expression that is
 a call returning too few values.
+
+Cause: `linearize_init` emits `op_init`, which gives a declared local its initial value.
+It only works for a variable and not for an indexed target. This also stops
+common forms such as `self.a, self.b = nil` and `t[1], t[2] = nil`.
+
+#### Fix
+
+In `linearize_assignment` only. A target that is a field, element or global and has no
+value is now assigned `nil`, as if `nil` had been written out:
+
+```c
+} else if (varinfo[i].pseudo->type == PSEUDO_INDEXED) {
+	// A field, element or global is not being declared here, so it is set to nil
+	indexed_store(proc, varinfo[i].pseudo, allocate_nil_pseudo(proc), RAVI_TNIL);
+} else {
+```
+
+For an element of an `integer[]` or `number[]` this raises "integer expected" or "number
+expected" at run time, as in the interpreter.
+
+#### Validation
+
+Linux x86-64, on top of the fix for Bug-28. 79 probes were compared with the interpreter:
+fields, elements and globals in every position, different kinds of last expression,
+loops, metamethods, typed tables and arrays, upvalues, `_ENV`, and targets that raise an
+error.
+
+| Build | Agree with the interpreter |
+|---|---|
+| Release, without the fix | 13 of 79 |
+| Release, with the fix, `-O0` to `-O3` | 75 of 79 |
+| Debug/ASAN, with the fix | 75 of 79 |
+
+The other 4 are not this bug. In 3 the compiler reports at compile time an error that the
+interpreter raises at run time. The last leaves a `table` upvalue without a value, where
+the interpreter raises an error and the compiled code does not (see the note about typed
+locals in Bug-28).
+
+The Bug-8 probes improve from 100 to 101 of 111, and the Bug-28 probes are unchanged. An
+AOT check is correct.
+
+`98_missing_values.lua` covers the forms above. The unfixed compiler cannot compile it.
+It passes in the interpreter, the bytecode JIT, the compiler at `-O0` to `-O3` (Release
+and Debug/ASAN) and AOT.
+
+All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
 ## Limitations not listed in `ravi-compiler.rst`
 

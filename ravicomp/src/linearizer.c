@@ -1929,6 +1929,9 @@ static void linearize_assignment(Proc *proc, AstNodeList *expr_list, struct node
 						    valinfo[ne-1].vartype,
 				    range_select_pseudo, line_number);
 				free_temp_pseudo(proc, range_select_pseudo, false);
+			} else if (varinfo[i].pseudo->type == PSEUDO_INDEXED) {
+				// A field, element or global is not being declared here, so it is set to nil
+				indexed_store(proc, varinfo[i].pseudo, allocate_nil_pseudo(proc), RAVI_TNIL);
 			} else {
 				if (varinfo[i].vartype->type_code == RAVI_TTABLE ||
 				    varinfo[i].vartype->type_code == RAVI_TARRAYFLT ||
