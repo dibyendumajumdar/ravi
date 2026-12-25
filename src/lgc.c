@@ -449,6 +449,12 @@ static lu_mem markbeingfnz (global_State *g) {
 ** (Values from marked threads were already marked when traversing the
 ** thread.) Remove from the list threads that no longer have upvalues and
 ** not-marked threads.
+** In generational mode, simulate instead a barrier between each open
+** upvalue of a non-marked thread and its value. If the thread is
+** collected, its upvalues are closed during the sweep, when it is too
+** late for a barrier to act. Ravi upvalues have no age and may belong to
+** old closures, which are not traversed, so 'touched' cannot be trusted
+** here; as in 'luaC_upvalbarrier_', assume that the value must be kept.
 */
 static int remarkupvals (global_State *g) {
   lua_State *thread;
@@ -465,7 +471,16 @@ static int remarkupvals (global_State *g) {
       thread->twups = thread;  /* mark that it is out of list */
       for (uv = thread->openupval; uv != NULL; uv = uv->u.open.next) {
         work++;
-        if (uv->u.open.touched) {
+        if (g->gckind == KGC_GEN) {
+          if (uv->refcount > 0 && iscollectable(uv->v)) {
+            GCObject *o = gcvalue(uv->v);
+            markobject(g, o);
+            if (!isold(o))
+              setage(o, G_OLD0);  /* closure may be old */
+          }
+          uv->u.open.touched = 0;
+        }
+        else if (uv->u.open.touched) {
           markvalue(g, uv->v);  /* remark upvalue's value */
           uv->u.open.touched = 0;
         }

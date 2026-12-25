@@ -4,8 +4,8 @@ Tested 2026-12-25 at commit `46c15df4fe8dad96589380cff094308f7e300946`.
 Scope: Ravi's collector (`src/lgc.c`) and the code that must cooperate with it
 (write barriers, object anchoring, finalizers, state closing), compared with the
 Lua 5.5 development sources at commit `febad3d2`. No implementation files were
-changed. This document records the bugs and reproducers only; fixes are to be
-designed separately for each issue.
+changed during the original investigation. Fixes are designed separately for each
+issue and are recorded under the issue concerned.
 
 ## Method
 
@@ -27,7 +27,7 @@ the other issue documents.
 
 | Id   | Pri | Issue | Mode | Status |
 |------|-----|---|---|--------|
-| GC-1 #314 | P1 | Value captured from an abandoned coroutine is freed while still in use | Generational | Open |
+| GC-1 #314 | P1 | Value captured from an abandoned coroutine is freed while still in use | Generational | Fixed |
 | GC-2 #315 | P1 | New metatable of an all-weak table is freed while still in use | Incremental | Open |
 | GC-3 #316 | P1 | `__newindex` assignment applies the write barrier to the wrong table | Generational | Open |
 | GC-4 #317 | P1 | Loading a binary chunk through a reader function uses freed strings | Both | Open |
@@ -123,6 +123,108 @@ Upstream: no corresponding fix. In Lua 5.4 and later an upvalue is a collectable
 object with its own age, which carries the value through this transition. Ravi's
 reference-counted upvalues have no age. The generational coroutine check described
 in `INTERPRETER_REVIEW.md` did not cover this sequence.
+
+#### Fix
+
+Status: fixed.
+
+The change is confined to `remarkupvals` in `src/lgc.c`. This is the last point at
+which a barrier can still act: it runs in the atomic phase, before the sweep that
+frees the coroutine and closes its upvalues. It already visits every unmarked thread
+that has open upvalues.
+
+In generational mode, each open upvalue of an unmarked thread is treated as
+if its value were being stored in a closed upvalue:
+
+1. If the upvalue is referenced by a closure (`refcount > 0`) and its value is
+   collectable, mark the value.
+2. If the value is not already old, set its age to `G_OLD0`.
+
+```c
+for (uv = thread->openupval; uv != NULL; uv = uv->u.open.next) {
+  work++;
+  if (g->gckind == KGC_GEN) {
+    if (uv->refcount > 0 && iscollectable(uv->v)) {
+      GCObject *o = gcvalue(uv->v);
+      markobject(g, o);
+      if (!isold(o))
+        setage(o, G_OLD0);  /* closure may be old */
+    }
+    uv->u.open.touched = 0;
+  }
+  else if (uv->u.open.touched) {
+    markvalue(g, uv->v);  /* remark upvalue's value */
+    uv->u.open.touched = 0;
+  }
+}
+```
+
+Why this is sufficient:
+
+- It is the rule `luaC_upvalbarrier_` already applies when a value is stored in a
+  closed upvalue. The value becomes `G_OLD1` in this cycle's sweep, and `markold`
+  visits it in the next cycle, so objects it refers to are promoted in turn.
+- `atomic` calls `propagateall` straight after `remarkupvals`, so anything marked
+  here is traversed in the same cycle.
+- `touched` cannot be relied on in generational mode. It is set only when a closure
+  is traversed outside the atomic phase, and an old closure is not traversed at all.
+  `upvaluejoin` can attach such a closure. The test is therefore on `refcount`.
+- Entries for `defer` have a reference count of zero and are skipped. They are
+  discarded when the thread is freed, without being called.
+- If the thread is marked later in the same atomic phase, `traversethread` puts it
+  back on the `twups` list as it does now. The early promotion is harmless.
+- Incremental mode is unchanged. So are the full collections that generational mode
+  performs: they run with `gckind == KGC_INC` and visit every live closure.
+
+#### Cost
+
+The collector cannot tell which closures share an upvalue, so it also promotes
+values whose only closures are dead. Such a value, and whatever it refers to, can
+survive until the next major collection. `luaC_upvalbarrier_` already makes the same
+trade-off.
+
+In a worst-case loop that abandoned 300,000 coroutines, each with a captured table
+and an unreachable closure, peak memory was 70 KB with the change and 68 KB without
+it, and the running time was about the same.
+
+#### Alternatives considered
+
+- **Apply the barrier when the upvalue is closed.** This happens during the sweep,
+  when colours and ages are being changed and barriers must not act.
+- **Record the age of the oldest closure in `UpVal`.** This would be more precise,
+  but the field would have to be maintained wherever closures age or share upvalues.
+- **Make upvalues collectable objects, as in Lua 5.4.** This is a redesign of
+  Ravi's upvalues, not a bug fix.
+
+#### Tests
+
+`tests/language/gc1_abandoned_coroutine.lua`, run from `tests/run_tests.sh` with the
+JIT disabled and enabled, covers:
+
+1. Both scenarios above: a closure kept in a closed upvalue, and `debug.upvaluejoin`.
+2. Six kinds of captured value: a nested table, a long string, a closure, another
+   coroutine, the abandoned coroutine itself, and a typed array.
+3. For the first scenario, zero to four collection steps between creating the closure
+   and abandoning the coroutine, so that the closure is tested at every age.
+
+#### Validation
+
+Tested 2026-12-25 on Windows x64 with MSVC.
+
+- The new test fails on the unmodified sources and passes with the fix in four
+  configurations: no-JIT Release, no-JIT Debug with ASAN, and MIR JIT Release with
+  `ravi.jit(false)` and with `ravi.auto(true,1)`.
+- The full `tests/lua53` suite passes on the no-JIT Release build, and on the JIT
+  build with `ravi.jit(false)`. In Debug with ASAN, `gc.lua`, `gengc.lua`,
+  `coroutine.lua` and `closure.lua` pass.
+- On the JIT build, `all.lua` with `ravi.auto(true)` and `ravi.auto(true,1)` stops at
+  `strings.lua:290`. `ravi_tests1.ravi` (both modes), `defer_tests.ravi` with
+  `ravi.auto(true,1)`, and `comptests/test.lua` exit abnormally. The unmodified JIT
+  build fails at the same points, so these are not caused by the fix. The other
+  scripts in `run_tests.sh` pass.
+
+`T.checkmemory()` cannot be used in the typed array case: `checkrefs` in
+`src/ltests.c` does not handle Ravi arrays and asserts on unmodified sources too.
 
 ### GC-2 P1 — New metatable of an all-weak table is freed while still in use
 
