@@ -62,34 +62,38 @@ diagnostic quality.
 | Id | Pri | Issue | Prototyped |
 |---|---|---|---|
 | CC-1 (Bug-13 #286) | P2 | Out-of-bounds read in `C_equal` (ASAN) | yes |
-| CC-2 | P2 | A `//` comment at the end of embedded C crashes the compiler | yes, see note |
-| CC-3 | P2 | A missing `}` in `C__unsafe` crashes the compiler | yes |
-| CC-4 | P2 | An invalid number crashes: `longjmp` to a function that has returned | yes |
-| CC-5 | P2 | `return` and function calls are not detected in loops, `switch` and member access | yes |
-| CC-6 | P2 | A call through a function pointer, or a variable length array, crashes | yes |
-| CC-7 | P2 | Initialising a large array overflows the C stack | yes |
-| CC-8 | P2 | Division by zero in a constant expression raises SIGFPE | yes |
-| CC-9 | P2 | A struct that contains itself causes infinite recursion | yes |
-| CC-10 | P2 | An unnamed bit-field crashes member lookup | yes |
-| CC-11 | P2 | `number - pointer` crashes | yes |
-| CC-12 | P2 | A negative array designator reads out of bounds | yes |
-| CC-13 | P2 | Initialising a wider array from a string reads out of bounds | yes |
-| CC-14 | P2 | Initialising a union that has no members crashes | yes |
-| CC-15 | P2 | An address in an integer constant expression crashes | yes |
-| CC-16 | P2 | Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE | yes |
-| CC-17 | P2 | `C__new` crashes without a `C__decl`, or on an empty or incomplete struct | yes |
-| CC-18 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | yes |
-| CC-19 | P2 | Adjacent string literals are rejected | no |
-| CC-20 | P2 | An array size that uses `%` is treated as variable length | yes |
-| CC-21 | P2 | A compound literal cannot be followed by `[ ]`, `.` or `->` | yes |
-| CC-22 | P3 | `static long double` with an initialiser is an internal error | no |
-| CC-23 | P2 | A block comment in `C__decl` makes every later `C__unsafe` fail | no |
-| CC-24 | P3 | A trailing backslash in `C__decl` reads past the end of the buffer | yes |
-| CC-25 | P3 | A long error message is garbled (`va_list` used twice) | yes |
-| CC-26 | P3 | Reporting an error crashes for two constructs | yes |
-| CC-27 | P3 | Static mutable state: data races, and growth with each compile | no |
-| CC-28 | P3 | Nested parentheses take exponential time, or overflow the stack | no |
-| CC-29 | P2 | A cast to a pointer to a variable length array crashes when indexed | yes |
+| CC-2 #301 | P2 | A `//` comment at the end of embedded C crashes the compiler | yes, see note |
+| CC-3 #301 | P2 | A missing `}` in `C__unsafe` crashes the compiler | yes |
+| CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | yes |
+| CC-5 #302 | P2 | `return` and function calls are not detected in loops, `switch` and member access | yes |
+| CC-6 #301 | P2 | A call through a function pointer, or a variable length array, crashes | yes |
+| CC-7 #303 | P2 | Initialising a large array overflows the C stack | yes |
+| CC-8 #301 | P2 | Division by zero in a constant expression raises SIGFPE | yes |
+| CC-9 #301 | P2 | A struct that contains itself causes infinite recursion | yes |
+| CC-10 #303 | P2 | An unnamed bit-field crashes member lookup | yes |
+| CC-11 #301 | P2 | `number - pointer` crashes | yes |
+| CC-12 #301 | P2 | A negative array designator reads out of bounds | yes |
+| CC-13 #303 | P2 | Initialising a wider array from a string reads out of bounds | yes |
+| CC-14 #301 | P2 | Initialising a union that has no members crashes | yes |
+| CC-15 #301 | P2 | An address in an integer constant expression crashes | yes |
+| CC-16 #301 | P2 | Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE | yes |
+| CC-17 #301 | P2 | `C__new` crashes without a `C__decl`, or on an empty or incomplete struct | yes |
+| CC-18 #302 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | yes |
+| CC-19 #303 | P2 | Adjacent string literals are rejected | no |
+| CC-20 #303 | P2 | An array size that uses `%` is treated as variable length | yes |
+| CC-21 #303 | P2 | A compound literal cannot be followed by `[ ]`, `.` or `->` | yes |
+| CC-22 #303 | P3 | `static long double` with an initialiser is an internal error | no |
+| CC-23 #303 | P2 | A block comment in `C__decl` makes every later `C__unsafe` fail | no |
+| CC-24 #301 | P3 | A trailing backslash in `C__decl` reads past the end of the buffer | yes |
+| CC-25 #301 | P3 | A long error message is garbled (`va_list` used twice) | yes |
+| CC-26 #301 | P3 | Reporting an error crashes for two constructs | yes |
+| CC-27 #304 | P3 | Static mutable state: data races, and growth with each compile | no |
+| CC-28 #301 | P3 | Nested parentheses take exponential time, or overflow the stack | no |
+| CC-29 #303 | P2 | A cast to a pointer to a variable length array crashes when indexed | yes |
+
+GitHub issues: #301 invalid input crashes the compiler; #302 forbidden code is accepted; #303 valid C is
+rejected or crashes; #304 static mutable state. Two related problems outside chibicc are #305 and #306, see
+"Related problems outside chibicc".
 
 Suggested order: CC-1 (it blocks all other ASAN testing), then CC-2, CC-3 and CC-4, which are ordinary
 typing mistakes, then CC-5, CC-6 and CC-7. CC-8 to CC-16 are small independent checks.
@@ -233,8 +237,15 @@ Outside a loop the same `return` and call are correctly rejected.
 **Proposed fix.** Visit `node->then` for `ND_FOR` and `ND_SWITCH`, and `node->lhs` for `ND_MEMBER`.
 `ND_CAS` and `ND_EXCH` also do not visit their operands.
 
-`goto` out of the block, for example `goto Lraise_error`, is also accepted. The check for it is commented out,
-although `ravi-reference.rst` says `goto` is not allowed. The owner should decide which one is intended.
+**`goto`.** `goto` in user code, for example `goto Lraise_error`, is also accepted, although `ravi-reference.rst`
+says it is not allowed. Owner's decision: it must be rejected. The check in `walk_node` is commented out
+because the code that Ravi generates around the user's text also uses `goto` (`emit_userdata_C_variable_load`
+emits `goto Lraise_error`), and the two are parsed together, so they need to be told apart.
+
+Proposed fix, not prototyped: in `emit_op_C__unsafe`, record where the user's text starts and ends in the buffer and pass
+this to `analyze_C_code`. In `walk_node`, reject an `ND_GOTO` whose token (`node->tok->loc`) lies in that range. This does not
+depend on label names, so a user cannot avoid the check by using the wrapper's label. It relies on the `ND_FOR` and `ND_SWITCH`
+changes above to find a `goto` inside a loop or `switch`.
 
 ### CC-6 P2 — A call through a function pointer, or a variable length array, crashes
 
@@ -648,9 +659,14 @@ The `C__decl` alone, or with only `C__new`, is accepted.
 **Cause.** Block comments are rejected only when `parser.embedded_mode` is set. `analyze_C_code` sets it before parsing the
 declarations again.
 
-**Proposed fix.** The owner should decide whether block comments are allowed. The error is raised deliberately, but
-no reason is given and none was found: the text is not placed inside another comment. If they are not
-allowed, `emit_C__decl` should reject them too. Not prototyped.
+**Why the check exists.** According to the owner, the concern was that a comment in the user's text could affect the
+generated code around it, which is also C. This does not appear to be possible: the text is tokenized before it is
+emitted, and a comment that is not closed is already reported as `unclosed block comment`. A comment that is closed
+ends within the user's text.
+
+**Proposed fix.** Allow block comments by removing the `embedded_mode` check in `C_tokenize`. Test a comment in each of
+`C__decl` and `C__unsafe`, a comment at the very end of the text, and an unclosed comment, which must give an error. Not
+prototyped. A `//` comment at the end of the text does affect the generated code; that is CC-2.
 
 ### CC-24 P3 — A trailing backslash in `C__decl` reads past the end of the buffer
 
@@ -775,16 +791,16 @@ support variable length arrays in any case.
 
 ## Related problems outside chibicc
 
-These were found by the same tests, but the cause is elsewhere. They need their own entries if they are to be fixed.
+These were found by the same tests, but the cause is elsewhere. The first and third have GitHub issues.
 
-- **Copying a struct ends the process.** `y = x` for two structs is valid C and chibicc accepts it, but
-  c2mir compiles it to a call to `memcpy`, which `import_resolver` in `src/ravi_mirjit.c` does not provide. MIR's default error function
+- **Copying a struct ends the process (#305).** `y = x` for two structs is valid C and chibicc accepts it, but except for
+  small structs c2mir compiles it to a call to `memcpy`, which `import_resolver` in `src/ravi_mirjit.c` does not provide. MIR's default error function
   then prints `import of undefined item memcpy` and calls `exit(1)`, so `pcall` does not help. `char s[] = "hello"` is affected
-  as well. P2, and probably more often met than most of the above. Two changes are suggested: add `memcpy` (and `memset`, `memmove`)
+  as well. P2, and probably more often met than most of the above. Two changes are suggested: add `memcpy` (`memset` is already there)
   to the table, and install an error function with `MIR_set_error_func` that does not exit.
 - **c2mir also divides without checking for overflow.** `i = (-9223372036854775807LL-1) / -1;` raises SIGFPE in `c2mir.c`. This should
   be reported upstream. `i = 1/0;` is handled correctly.
-- **`raviX_buffer_addc` has an off-by-one assertion** (`ravicomp/src/membuf.h:50`). It checks `pos < capacity` after the increment, so it fails when a
+- **`raviX_buffer_addc` has an off-by-one assertion (#306)** (`ravicomp/src/membuf.h:50`). It checks `pos < capacity` after the increment, so it fails when a
   token exactly fills the lexer's buffer. The write itself is in bounds. In Debug builds a string constant of 5,000 characters, which
   includes a long `C__unsafe` block, aborts; so does `21_matrixmul.lua` in the test suite. The check should come before the increment.
 
