@@ -56,7 +56,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-19 #295 | P1 | Local values are read too late in return lists and call arguments | Fixed  |
 | Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed  |
 | Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed  |
-| Bug-22 #311  | P2 | Generic `for` with a field or chained iterator call asks for one value instead of three | Open   |
+| Bug-22 #311  | P2 | Generic `for` with a field or chained iterator call asks for one value instead of three | Fixed  |
 | Bug-23 #299  | P1 | MIR code generator aborts on a float operation with the same variable as both operands | Fixed  |
 | Bug-24 #300  | P1 | `for` loop expressions see the loop's own variables | Fixed   |
 | Bug-25 #307  | P1 | Float constants stored in a `number[]` lose precision | Fixed  |
@@ -1834,7 +1834,9 @@ for field, global and call-result receivers. It fails on a binary built from
 
 Found 2026-11-27 while prototyping the Bug-7 fix; present at `3e0be96`.
 
-Status: fix designed and prototyped, not implemented.
+Status: implemented in `ravicomp/src/parser.c` with tests in
+`tests/comptests/inputs/95_genericfor_iterators.lua`; awaiting review. The
+description below refers to the code before the fix.
 
 Location: `ravicomp/src/parser.c`, `fix_numresults`, which makes the last
 call in a generic `for` expression list return the three values the loop
@@ -1869,9 +1871,9 @@ CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 right answer in the probe; it should not be relied on. `for k, v in o:it()`
 and `for k, v in pairs(t)` are correct.
 
-#### Proposed fix
+#### Fix
 
-In `ravicomp/src/parser.c` only. `fix_numresults` should find the call with
+In `ravicomp/src/parser.c` only. `fix_numresults` now finds the call with
 `has_function_call`, which looks at the last suffix and is already used for local and
 assignment statements:
 
@@ -1884,13 +1886,13 @@ if (expr == NULL || !expr->function_call_expr.open_call) {
 ```
 
 A call in parentheses, `(lib.pairs(t))`, is still limited to one result. The
-function `astlist_get` in `parser.c` is then unused and can be removed.
+function `astlist_get` in `parser.c` was then unused and has been removed.
 
 Calls such as `lib.it(t)`, where `it` is a Lua function that returns the three
 values, already gave the right answer in many probes. That is luck: only one value was
 asked for, and the other two were still in the registers.
 
-#### Validation of the prototype
+#### Validation
 
 Linux x86-64, on top of the fix for #310. 65 probes were compared with the
 interpreter: iterators reached through fields, indexes, methods, chained calls and
@@ -1903,11 +1905,11 @@ parentheses; one to three expressions; one to five loop variables; nested loops,
 | Release, with the fix, `-O0` to `-O3` | 65 of 65 |
 | Debug/ASAN, with the fix | 65 of 65 |
 
-An AOT check is correct. The full `run_tests.sh` run has not finished yet.
+`95_genericfor_iterators.lua` covers the kinds of iterator listed above. The unfixed
+compiler fails it. It passes in the interpreter, the bytecode JIT, the compiler at
+`-O0` to `-O3` (Release and Debug/ASAN) and AOT.
 
-#### Tests to add
-
-`tests/comptests/inputs/95_genericfor_iterators.lua`: the kinds of iterator listed above.
+All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
 ### Bug-23 P1 — MIR code generator aborts on a float operation with the same variable as both operands
 

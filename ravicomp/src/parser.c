@@ -63,11 +63,6 @@ static int astlist_num_nodes(AstNodeList *list)
 	return raviX_ptrlist_size((struct PtrList *) list);
 }
 
-static AstNode* astlist_get(AstNodeList *list, unsigned int i)
-{
-	return (AstNode*) raviX_ptrlist_nth_entry((struct PtrList *) list, i);
-}
-
 static AstNode* astlist_last(AstNodeList *list)
 {
 	return (AstNode*) raviX_ptrlist_last((struct PtrList *) list);
@@ -1386,14 +1381,9 @@ static AstNodeList *fix_numresults(AstNodeList *exprlist, int num_results)
 		// already 3 or more values so OK
 		return exprlist;
 	}
-	AstNode *n = astlist_last(exprlist);
-	if (n->type != EXPR_SUFFIXED) {
-		// TODO last expression is not a simple function call
-		return exprlist;
-	}
-	AstNode *expr = astlist_get(n->suffixed_expr.suffix_list, 0);
-	if (expr == NULL || expr->type != EXPR_FUNCTION_CALL || !expr->function_call_expr.open_call) {
-		// TODO last expression is not a simple function call
+	AstNode *expr = has_function_call(astlist_last(exprlist));
+	if (expr == NULL || !expr->function_call_expr.open_call) {
+		// last expression is not a function call, or is limited to one result
 		return exprlist;
 	}
 	// adjust the number of results expected so that the last function call
