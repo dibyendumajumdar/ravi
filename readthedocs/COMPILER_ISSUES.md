@@ -2153,11 +2153,13 @@ give zero, equality and table keys, and NaN and infinity. The unfixed compiler
 fails it. It passes in the interpreter, the bytecode JIT, the compiler at `-O0`
 to `-O3` (Release and Debug/ASAN) and AOT.
 
-The full `run_tests.sh` run has not finished yet.
+All 24 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
 ### Bug-27 P2 — A typed array constructor rejects values that need conversion
 
-Found 2026-12-25 while investigating Bug-25. Not fixed.
+Found 2026-12-25 while investigating Bug-25.
+
+Status: fix designed and prototyped, not implemented.
 
 Location: `ravicomp/src/typechecker.c`; the error is raised in the check of
 assignments to typed locals (lines 304-344), and the element type is inferred
@@ -2183,7 +2185,68 @@ return a[1]
 ```
 
 The message is "Assignment to local symbol a is not type compatible". Assigning
-the same values to elements afterwards works. The fix has not been investigated.
+the same values to elements afterwards works.
+
+`infer_table_type` gives a constructor an array type only if every element is
+positional and already has exactly the element type. So these are rejected too:
+
+- mixed elements, `{1, 2.5}`
+- elements whose type is not known: `{f()}`, `{t[1]}`, `{#s}`
+- elements with a key, `{[1] = 5}`
+
+The casts `@number[] {1}` and `@integer[] {1.0}` fail in the same way, with
+"Cannot convert type to number[]".
+
+#### Proposed fix
+
+The generic array store already converts or checks a value at runtime, so the
+type checker does not need to know the element types.
+
+1. `ravicomp/src/typechecker.c`: a constructor that initialises a typed array
+   local, or is the operand of an array cast, always gets the array type.
+2. `ravicomp/src/linearizer.c`, `instruct_indexed_store`: use `op_iaput_ival` and
+   `op_faput_fval` only if the key is known to be an integer. These read the key as
+   an integer without checking, so `{[x] = 1}` could otherwise write to a wrong
+   index. (Bug-14 fixed a similar problem.)
+3. `ravicomp/src/codegen.c`, `emit_op_store_table`: handle a last element with
+   several values, such as `{1, f()}`, for arrays as is done for tables.
+4. `src/lvm.c`, `raviV_op_settable_totop`: its array branch reads
+   `first_val + i - 1`, where `i` is the array index, so it skips values unless
+   the call is the first element. It should read `first_val + (i - start)`. This function is
+   used only by compiled code, and the array branch was not reachable
+   until now.
+
+Assigning a constructor to an existing variable (`a = {1.5}`) is left as it is.
+The interpreter rejects that for every constructor; the compiler accepts it when the
+types match exactly.
+
+#### Validation of the prototype
+
+Linux x86-64, on top of the Bug-26 fix. 176 probes were compared with the
+interpreter, for both array types: constants, variables, calls, multiple values,
+expressions, keys of all kinds, invalid elements, casts, parameters, upvalues and
+loops. An error at compile time and one at runtime count as the same.
+
+| Build | Agree with the interpreter |
+|---|---|
+| Release, without the fix | 94 of 176 |
+| Release, with the fix, `-O0` to `-O3` | 168 of 176 |
+| Debug/ASAN, with the fix | 168 of 176 |
+
+Of the other 8, 2 are Bug-18 and 2 are an interpreter bug (Bug-5 in
+`INTERPRETER_REVIEW.md`), where the compiled result is correct. The remaining 4
+are a constructor in parentheses, `@number[]({1, 2})`. That is rejected today even if
+the types match, and is not covered by this fix.
+
+36 further constructors were compared element by element: 30 agree, and the other 6 mix
+positional and keyed elements, which is Lim-3. An AOT check is correct.
+
+All 24 runs in `run_tests.sh` pass on Linux Release with the prototype.
+
+#### Tests to add
+
+`tests/comptests/inputs/94_array_constructor.lua`: the kinds of element listed
+above, errors for invalid elements and keys, and casts.
 
 ## Limitations not listed in `ravi-compiler.rst`
 

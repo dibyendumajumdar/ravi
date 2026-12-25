@@ -105,6 +105,43 @@ Use checked integer conversion for the specialized opcode too. Test fractional,
 out-of-range and non-finite floats, plus integral floats that should succeed.
 The direct C cast also lacks a safe range check for non-finite/out-of-range input.
 
+### Bug-5 P1 #310 — Typed array constructors with more than 50 elements read the wrong values
+
+Found 2026-12-25 while investigating Bug-27 in `COMPILER_ISSUES.md`. Not fixed.
+
+Location: `src/lvm.c`, `OP_SETLIST` in `luaV_execute` (line 1960), and the copy of it
+in `raviV_op_setlist` (line 2804), which the bytecode JIT uses.
+
+A constructor stores its positional elements in batches of 50 (`LFIELDS_PER_FLUSH`).
+Each batch starts at the register after the table. The branch for typed
+arrays reads the value from `ra + i`, where `i` is the index in the whole array, not
+in the batch. From the second batch on it reads registers beyond the batch.
+
+This usually raises an error, for `integer[]` and `number[]`, whether the elements
+are constants or variables:
+
+```lua
+local a: integer[] = {1, 2, 3, --[[ ... ]] 51}
+-- value cannot be converted to integer
+```
+
+If those registers hold numbers left by an earlier call, the wrong values are stored
+without an error:
+
+```lua
+local e = {} for i = 1, 51 do e[i] = tostring(i) end
+local f = load('local function p() local ' .. ('v,'):rep(119) .. 'v=' ..
+    ('99,'):rep(119) .. '99 end p() ' ..
+    'local a: integer[]={' .. table.concat(e, ',') .. '} return a[50], a[51]')
+print(f())    -- 50  99, expected 50  51
+```
+
+Both examples give the same results in the interpreter and the bytecode JIT. The new
+compiler is correct. Constructors of ordinary tables are not affected.
+
+The likely fix is to read from the position within the batch, in both places:
+`ra + (i - (last - n))`. Not prototyped.
+
 ## GC and upvalue assessment
 
 The implementation is a hybrid, not an unchanged Lua 5.4 collector:
