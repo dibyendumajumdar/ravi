@@ -28,7 +28,7 @@ the other issue documents.
 | Id   | Pri | Issue | Mode | Status |
 |------|-----|---|---|--------|
 | GC-1 #314 | P1 | Value captured from an abandoned coroutine is freed while still in use | Generational | Fixed |
-| GC-2 #315 | P1 | New metatable of an all-weak table is freed while still in use | Incremental | Open |
+| GC-2 #315 | P1 | New metatable of an all-weak table is freed while still in use | Incremental | Fixed |
 | GC-3 #316 | P1 | `__newindex` assignment applies the write barrier to the wrong table | Generational | Open |
 | GC-4 #317 | P1 | Loading a binary chunk through a reader function uses freed strings | Both | Open |
 | GC-5 #318 | P2 | `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer | Both | Open |
@@ -283,11 +283,11 @@ Upstream: `9386e49a`, "New metatable in an all-weak table can fool the GC".
 
 #### Fix
 
-Status: open; fix proposed below, not implemented.
+Status: fixed.
 
-Port the upstream change to `traversetable` in `src/lgc.c`. During the propagate
-phase, link an all-weak table into `grayagain`, so that it is visited again in the
-atomic phase. In the atomic phase, link it into `allweak` as now.
+This ports the upstream change to `traversetable` in `src/lgc.c`. During the propagate
+phase, an all-weak table is linked into `grayagain`, so that it is visited again in the
+atomic phase. In the atomic phase, it is linked into `allweak` as before.
 
 ```c
 else {  /* all weak; nothing to traverse */
@@ -333,31 +333,25 @@ other weak tables.
 
 #### Tests
 
-Add `tests/language/gc2_allweak_metatable.lua` and run it from `tests/run_tests.sh`
-with the JIT disabled and enabled. It should contain:
+`tests/language/gc2_allweak_metatable.lua`, run from `tests/run_tests.sh` with the JIT
+disabled and enabled, covers:
 
-1. The first reproducer with small collector steps, set by
-   `collectgarbage("incremental", 100, 100, 6)`, 2,000 live tables, 300 rounds and
-   one collection step per round. It needs about 0.1 seconds in Release and under a
-   second with ASAN. The reproducer as written above takes about 9 seconds with ASAN.
-2. The `ltests` reproducer, guarded by `if T then`.
-3. A check that entries of an all-weak table are still cleared when their key or
-   value is collected, and that strings, numbers and live objects are kept.
+1. The first reproducer with small collector steps, so that metatables change at many
+   points of the cycle. The whole test takes about 0.25 seconds in Release and
+   1.5 seconds with ASAN.
+2. The `ltests` reproducer, when `T` is available.
+3. Entries of an all-weak table are still cleared when their key or value is
+   collected, and strings, numbers and live objects are kept, in both modes.
 
-The test should restore the original collector mode and parameters when it finishes.
+#### Validation
 
-#### Validation of the design
+Tested 2026-12-25 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without readline):
 
-This change alone was applied to a scratch copy of the sources at `27201df4` and
-tested 2026-12-25 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without readline):
-
-- Both reproducers fail on the unmodified sources and pass with the change.
-- Item 1 crashes the unmodified MIR JIT Release build, with `ravi.jit(false)` and
-  with `ravi.auto(true,1)`, and reports a heap-use-after-free in the no-JIT Debug build
-  with ASAN. It did so in each of three runs. With the change it passes in all three
-  configurations.
-- Item 3 passes with and without the change, in incremental and generational mode.
-- With the change, every entry in `tests/run_tests.sh` passes on the MIR JIT Release
+- The new test crashes the unmodified MIR JIT Release build, with `ravi.jit(false)`
+  and with `ravi.auto(true,1)`, and reports a heap-use-after-free in the no-JIT Debug
+  build with ASAN. With the fix it passes in all three configurations.
+- Both reproducers above fail on the unmodified sources and pass with the fix.
+- With the fix, every entry in `tests/run_tests.sh` passes on the MIR JIT Release
   build. On the no-JIT Debug build with ASAN and `ltests` (leak detection off),
   `gc.lua`, `gengc.lua`, `closure.lua`, `coroutine.lua`, `nextvar.lua` and
   `events.lua` pass.
