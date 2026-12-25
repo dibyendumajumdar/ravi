@@ -62,6 +62,8 @@ P3 = minor divergence or diagnostic quality.
 | Bug-25 #307  | P1 | Float constants stored in a `number[]` lose precision | Fixed  |
 | Bug-26 #308   | P2 | `0.0` and `-0.0` in the same function become the same constant | Fixed  |
 | Bug-27 #309  | P2 | A typed array constructor rejects values that need conversion | Fixed  |
+| Bug-28 #312  | P1 | Swapping typed locals (`a, b = b, a`) loses a value | Open   |
+| Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -987,7 +989,9 @@ Release.
 
 ### Bug-8 P2 — Multiple assignment evaluates target subexpressions too late
 
-Location: not localised (linearizer assignment handling).
+Location: `ravicomp/src/linearizer.c`, `linearize_expression_statement`.
+
+Status: fix designed and prototyped, not implemented.
 
 The Lua manual requires all expressions, including table and key expressions
 on the left, to be evaluated before any assignment is performed.
@@ -999,6 +1003,75 @@ i, t[i] = i + 1, 20
 return t
 -- interpreter: t[1] == 20     compiled: t[2] == 20
 ```
+
+#### Follow-up investigation (2026-12-25, Linux Release build of `cb762b20`)
+
+Cause: for a target `t[i]`, the table and key are kept as references to the variables
+`t` and `i`. They are read by the store, which runs after the assignments to its left.
+Only a table or key that is itself an indexed value is loaded early.
+
+The table is affected as well as the key, with locals, parameters and upvalues, typed
+or not, and with `_ENV`:
+
+| Example | Interpreter | Compiled |
+|---|---|---|
+| `t, t.x = {9}, 5` | `x` set in the old table | set in the new table |
+| `k, t[k] = "b", 9` with `k == "a"` | `t.a` | `t.b` |
+| `i, a[i] = i + 1, 20` on an `integer[]` | `a[1]` | `a[2]` |
+| `p, l, l[2] = l, l[2], p` (list reversal) | works | "attempt to index a nil value" |
+| `_ENV, x = e2, 5` | `x` set in the old environment | set in `e2` |
+
+`t[i], i = 20, i + 1` works, because assignments are performed from left to right.
+
+A single assignment can differ too. In `t[i] = f()`, where `i` is an upvalue that `f`
+changes, the interpreter uses the old `i` and the compiled code the new one.
+
+#### Proposed fix
+
+1. In `linearize_expression_statement`, once a target has been evaluated, copy its table
+   and key to temps if they are variables that are modified somewhere (the existing
+   `modified` flag). Variables that never change are not copied. A new function
+   `capture_target_operand` does this. It also handles `integer` and `number` locals,
+   which live in C variables and which `copy_to_temp_if_necessary` does not copy.
+2. With a single target only an upvalue key is copied, as in the interpreter.
+3. When `_ENV` has been copied, the store becomes an ordinary table store.
+4. In `ravicomp/src/parser.c`, `set_local_modified_flag` also sets the flag for the
+   chunk's own `_ENV`, so that assigning to it is noticed.
+
+#### Validation of the prototype
+
+Linux x86-64. 111 probes were compared with the interpreter.
+
+| Build | Agree with the interpreter |
+|---|---|
+| Release, without the fix | 42 of 111 |
+| Release, with the fix, `-O0` to `-O3` | 97 of 111 |
+| Debug/ASAN, with the fix | 97 of 111 |
+
+The other 14:
+
+- 4 are Bug-28 and 1 is Bug-29.
+- 2 index an `integer[]` with an untyped variable, which the compiler rejects.
+- 2 assign a value of the wrong type, which the interpreter rejects at run time. The
+  compiler rejects one at compile time and does not check the other, a `boolean`.
+- 3 depend on the order of the stores (`t[1], t[1] = 1, 2`). The interpreter works from
+  right to left and the compiler from left to right. Lua leaves this undefined.
+- 2 agreed before the fix and now differ: `t[i], x = f(), 1` and `t[i], t[f()] = 1, 2`,
+  where `f` changes the local `i`. The interpreter uses the new `i` and the fix uses the
+  old one. Lua does not define the order of evaluation here. Copying only the variables
+  assigned by the statement would keep these two, but then a `__newindex` metamethod
+  run by one store could change the key of a later store.
+
+An AOT check is correct. Cost, best of 5 at `-O2`: a loop swapping `t[i], t[j]` with
+untyped variables takes about 15% longer (0.20 s to 0.23 s). Swaps on an `integer[]` with
+typed indexes are unchanged, and a single store with an upvalue key takes about 5% longer.
+
+The full `run_tests.sh` run has not finished yet.
+
+#### Tests to add
+
+`tests/comptests/inputs/96_multiple_assignment.lua`: the forms above, with stores through
+locals, parameters, upvalues, typed arrays and `_ENV`, and a `__newindex` metamethod.
 
 ### Bug-9 P2 — Numeric `for` loop overflows at `math.maxinteger` and never ends
 
@@ -2301,6 +2374,49 @@ interpreter, the bytecode JIT, the compiler at `-O0` to `-O3` (Release and
 Debug/ASAN) and AOT.
 
 All 24 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
+
+### Bug-28 P1 — Swapping typed locals (`a, b = b, a`) loses a value
+
+Found 2026-12-25 while investigating Bug-8; present at `cb762b20`.
+
+Location: `ravicomp/src/linearizer.c`, `linearize_assignment`.
+
+```lua
+local a: integer, b: integer = 1, 2
+a, b = b, a
+return a, b
+-- interpreter: 2 1     compiled: 2 2
+```
+
+The same happens with `number` locals, with `a, b = 5, a` (gives `5 5`), with
+`a, t[1] = 5, a`, and with parentheses, `a, b = (b), (a)`. No error is raised.
+
+Not affected: untyped locals, parameters, locals captured by a closure, and values that
+are computed, such as `a, b = b + 0, a + 0`.
+
+Cause: the values on the right are copied to temps by `copy_to_temp_if_necessary`, which
+only recognises variables held in Lua registers. An `integer` or `number` local that is
+not captured by a closure is held in a C variable, so it is not copied and is read after
+it has been assigned.
+
+### Bug-29 P2 — Multiple assignment to a field or global with too few values fails to compile
+
+Found 2026-12-25 while investigating Bug-8; present at `cb762b20`.
+
+Location: `ravicomp/src/linearizer.c`, `linearize_assignment`, which calls
+`linearize_init` for a target that has no value.
+
+```lua
+local x, t = 0, {5}
+x, t[1] = 1
+return x, t[1]
+-- interpreter: 1 nil     compiled: "Unexpected pseudo", fails to compile
+```
+
+It happens when the target without a value is a field, an element or a global, and the
+last expression is not a call. Debug builds stop at an assertion in
+`add_instruction_target`. An explicit `nil` works, and so does a last expression that is
+a call returning too few values.
 
 ## Limitations not listed in `ravi-compiler.rst`
 
