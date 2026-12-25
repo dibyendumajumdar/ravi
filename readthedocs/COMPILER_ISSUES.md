@@ -60,6 +60,8 @@ P3 = minor divergence or diagnostic quality.
 | Bug-23 #299  | P1 | MIR code generator aborts on a float operation with the same variable as both operands | Fixed  |
 | Bug-24 #300  | P1 | `for` loop expressions see the loop's own variables | Fixed   |
 | Bug-25 #307  | P1 | Float constants stored in a `number[]` lose precision | Open   |
+| Bug-26 #308   | P2 | `0.0` and `-0.0` in the same function become the same constant | Open   |
+| Bug-27 #309  | P2 | A typed array constructor rejects values that need conversion | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -442,7 +444,7 @@ past the end, a failed assignment, and appending. The unfixed compiler fails it.
 It passes in the interpreter, the bytecode JIT, the compiler at `-O0` to `-O3`
 (Release and Debug/ASAN) and AOT.
 
-The full `run_tests.sh` run has not finished yet.
+All 24 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
 #### Cost
 
@@ -1038,6 +1040,9 @@ local x = -(1/0)    -- undeclared identifier Infinity
 ```
 
 `math.huge` and non-constant expressions (`local a = 1.0 return a / 0.0`) work.
+
+The proposed fix for Bug-25 also fixes this: it defines the two names in the
+generated header. All the examples above are correct with the prototype.
 
 ### Bug-11 P2 — `and` / `or` with a call operand fails to compile
 
@@ -2003,10 +2008,12 @@ at `-O0` to `-O3`, AOT and Debug/ASAN.
 
 ### Bug-25 P1 — Float constants stored in a `number[]` lose precision
 
-Found 2026-12-25 at `eb4e4fb1` while investigating Bug-3. Not fixed.
+Found 2026-12-25 at `eb4e4fb1` while investigating Bug-3.
 
-Location: `ravicomp/src/codegen.c`, `emit_op_arrayput_val` (lines 2114 and
-2132).
+Status: fix designed and prototyped, not implemented.
+
+Location: `ravicomp/src/codegen.c`, `emit_op_arrayput_val` (lines 2116 and
+2134).
 
 A float constant assigned to an element of a `number[]`, or used in its
 constructor, is written to the generated C with `%g`, which keeps only 6
@@ -2028,10 +2035,112 @@ return a[2]
 -- interpreter: 3.1415926535898     compiled: 3.14159
 ```
 
-An integer constant stored in a `number[]` is correct. The other places in
-`codegen.c` that write float constants use `raviX_buffer_add_double`, which
-keeps the full value. Using it in both places here should be the fix; this has
-not been prototyped. Infinity and NaN are a separate problem (Bug-10).
+An integer constant stored in a `number[]` is correct.
+
+`%g` also writes `-0.0` as `-0`, an integer constant in C, so the sign is lost.
+Subnormal and very large constants are rounded in the same way.
+
+#### Proposed fix
+
+In `ravicomp/src/codegen.c` only:
+
+1. In both places, replace the `%g` format with `raviX_buffer_add_double`, which
+   uses Ryu to write the shortest text that reads back as the same value. The
+   other places in `codegen.c` that write float constants already use it.
+2. Next to the existing `nan` and `inf` macros in the generated header, add:
+
+```c
+#define NaN (0./0.)
+#define Infinity (1./0.)
+```
+
+The second change is needed because `%g` writes `inf` and `nan`, which the header
+defines, while Ryu writes `Infinity` and `NaN`, which it does not. With
+the first change alone, storing `1e999` or `0/0` in a `number[]`, which works today,
+stops compiling. These undefined names are also the cause of Bug-10, so this
+change fixes Bug-10 as well.
+
+#### Validation of the prototype
+
+Linux x86-64, on top of the Bug-3 fix. 150 probes were compared with the
+interpreter: 37 constants stored, appended and used in a constructor of a
+`number[]`; 10 for an `integer[]`; and variable keys, parameters, upvalues, loops
+and multiple assignment. Floats are compared exactly.
+
+| Build | Agree with the interpreter |
+|---|---|
+| Release, without the fix | 82 of 150 |
+| Release, change 1 only | 123 of 150 |
+| Release, both changes | 132 of 150 |
+| Debug/ASAN, both changes | 132 of 150 |
+
+The other 18 have other causes: 12 are Bug-27, 2 are Bug-26, and in 4 both
+raise an error but the text differs.
+
+Random constants, including very large and very small ones, were also stored
+and compared bit for bit. Without the fix all 2,400 are wrong; with it, none of
+3,600 are, in either build. An AOT check of ordinary and infinite values is
+correct.
+
+The full `run_tests.sh` run with both changes has not finished yet.
+
+#### Tests to add
+
+`tests/comptests/inputs/92_float_constants.lua`: the examples above, extreme
+values, `-0.0` in a constructor, infinity and NaN, and the examples from Bug-10.
+
+### Bug-26 P2 — `0.0` and `-0.0` in the same function become the same constant
+
+Found 2026-12-25 while investigating Bug-25. Not fixed.
+
+Location: `ravicomp/src/linearizer.c`, `compare_constants` (line 290).
+
+Float constants are compared with `==`, for which `0.0` and `-0.0` are equal.
+Whichever is used first in the function is used for both.
+
+```lua
+local x = 0.0
+local y = -0.0
+return 1/x, 1/y
+-- interpreter: inf  -inf     compiled: inf  inf
+
+local y = -0.0
+local x = 0.0
+return 1/x, 1/y
+-- interpreter: inf  -inf     compiled: -inf  -inf
+```
+
+Comparing the bits of the two values instead should fix it; not prototyped.
+
+### Bug-27 P2 — A typed array constructor rejects values that need conversion
+
+Found 2026-12-25 while investigating Bug-25. Not fixed.
+
+Location: `ravicomp/src/typechecker.c`; the error is raised in the check of
+assignments to typed locals (lines 304-344), and the element type is inferred
+at line 525.
+
+A constructor assigned to a `number[]` must contain only values known to be floats, and one
+assigned to an `integer[]` only integers. The interpreter converts the values,
+or checks them at runtime.
+
+```lua
+local a: number[] = {123456789}
+return a[1]
+-- interpreter: 123456789.0     compiled: does not compile
+
+local a: integer[] = {3.0}
+return a[1]
+-- interpreter: 3               compiled: does not compile
+
+local x = 3
+local a: number[] = {x}
+return a[1]
+-- interpreter: 3.0             compiled: does not compile
+```
+
+The message is "Assignment to local symbol a is not type compatible". Assigning
+the same values to elements afterwards works. The fix has not been investigated.
 
 ## Limitations not listed in `ravi-compiler.rst`
 
