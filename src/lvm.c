@@ -2880,7 +2880,7 @@ void raviV_op_settable_totop(lua_State *L, CallInfo *ci, TValue *ra, TValue *fir
     RaviArray *h = arrvalue(ra);
     int i = start;
     for (; i <= (int)last; i++) {
-      TValue *val = first_val + i - 1;
+      TValue *val = first_val + (i - start);
       unsigned int u = (unsigned int)(i);
       if ((h->flags & RAVI_ARRAY_ISFLOAT) == 0) {
         if (ttisinteger(val)) {

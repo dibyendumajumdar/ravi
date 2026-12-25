@@ -1611,10 +1611,11 @@ static int emit_op_store_table(Function *fn, Instruction *insn)
 	// Our pseudo reg will break I think
 	Pseudo *src = get_operand(insn, 0);
 	const char *fname = "luaV_settable";
+	if (src->type == PSEUDO_RANGE &&
+	    (insn->opcode == op_tput_ikey || insn->opcode == op_iaput || insn->opcode == op_faput)) {
+		return emit_store_range_to_table(fn, insn);
+	}
 	if (insn->opcode == op_tput_ikey) {
-		if (src->type == PSEUDO_RANGE) {
-			return emit_store_range_to_table(fn, insn);
-		}
 		fname = "raviV_settable_i";
 	} else if (insn->opcode == op_tput_skey) {
 		fname = "raviV_settable_sskey";

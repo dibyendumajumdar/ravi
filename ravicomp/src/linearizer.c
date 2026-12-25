@@ -1421,13 +1421,13 @@ static void instruct_indexed_store(Proc *proc, ravitype_t table_type, Pseudo *ta
 	switch (table_type) {
 	case RAVI_TARRAYINT:
 		op = op_iaput;
-		if (value_type == RAVI_TNUMINT) {
+		if (value_type == RAVI_TNUMINT && index_type == RAVI_TNUMINT) {
 			op = op_iaput_ival;
 		}
 		break;
 	case RAVI_TARRAYFLT:
 		op = op_faput;
-		if (value_type == RAVI_TNUMFLT) {
+		if (value_type == RAVI_TNUMFLT && index_type == RAVI_TNUMINT) {
 			op = op_faput_fval;
 		}
 		break;

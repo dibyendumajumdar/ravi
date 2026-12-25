@@ -61,6 +61,16 @@ static void typecheck_ast_list(CompilerState *compiler_state, AstNode *function,
 	END_FOR_EACH_PTR(node);
 }
 
+/**
+ * A table constructor that initializes a typed array creates an array. The elements
+ * need not have the array's element type as they are converted or checked at runtime.
+ */
+static void set_table_literal_type(AstNode *expr, ravitype_t type_code)
+{
+	if (expr->type == EXPR_TABLE_LITERAL && (type_code == RAVI_TARRAYINT || type_code == RAVI_TARRAYFLT))
+		set_type(&expr->table_expr.type, type_code);
+}
+
 /* Type checker - WIP  */
 static void typecheck_unary_operator(CompilerState *compiler_state, AstNode *function, AstNode *node)
 {
@@ -110,23 +120,17 @@ static void typecheck_unary_operator(CompilerState *compiler_state, AstNode *fun
 		set_type(&node->unary_expr.type, RAVI_TSTRING);
 		break;
 	case UNOPR_TO_INTARRAY:
-		if (node->unary_expr.expr->type == EXPR_TABLE_LITERAL &&
-		    (node->unary_expr.expr->table_expr.inferred_type_code == RAVI_TARRAYINT ||
-		     raviX_ptrlist_size((PtrList *)node->unary_expr.expr->table_expr.expr_list) == 0)) {
-			set_type(&node->unary_expr.expr->table_expr.type, RAVI_TARRAYINT);
-		} else if (node->unary_expr.expr->common_expr.type.type_code != RAVI_TANY &&
-			   node->unary_expr.expr->common_expr.type.type_code != RAVI_TARRAYINT) {
+		set_table_literal_type(node->unary_expr.expr, RAVI_TARRAYINT);
+		if (node->unary_expr.expr->common_expr.type.type_code != RAVI_TANY &&
+		    node->unary_expr.expr->common_expr.type.type_code != RAVI_TARRAYINT) {
 			handle_error(compiler_state, "Cannot convert type to integer[]");
 		}
 		set_type(&node->unary_expr.type, RAVI_TARRAYINT);
 		break;
 	case UNOPR_TO_NUMARRAY:
-		if (node->unary_expr.expr->type == EXPR_TABLE_LITERAL &&
-		    (node->unary_expr.expr->table_expr.inferred_type_code == RAVI_TARRAYFLT ||
-		     raviX_ptrlist_size((PtrList *)node->unary_expr.expr->table_expr.expr_list) == 0)) {
-			set_type(&node->unary_expr.expr->table_expr.type, RAVI_TARRAYFLT);
-		} else if (node->unary_expr.expr->common_expr.type.type_code != RAVI_TANY &&
-			   node->unary_expr.expr->common_expr.type.type_code != RAVI_TARRAYFLT) {
+		set_table_literal_type(node->unary_expr.expr, RAVI_TARRAYFLT);
+		if (node->unary_expr.expr->common_expr.type.type_code != RAVI_TANY &&
+		    node->unary_expr.expr->common_expr.type.type_code != RAVI_TARRAYFLT) {
 			handle_error(compiler_state, "Cannot convert type to number[]");
 		}
 		set_type(&node->unary_expr.type, RAVI_TARRAYFLT);
@@ -388,6 +392,7 @@ static void typecheck_local_statement(CompilerState *compiler_state, AstNode *fu
 		const StringObject *var_name = var->variable.var_name;
 
 		typecheck_local_symbol(var);
+		set_table_literal_type(expr, var_type->type_code);
 		typecheck_var_assignment(compiler_state, var_type, expr, var_name);
 
 		NEXT_PTR_LIST(LuaSymbol, var);
