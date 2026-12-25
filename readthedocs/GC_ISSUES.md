@@ -29,7 +29,7 @@ the other issue documents.
 |------|-----|---|---|--------|
 | GC-1 #314 | P1 | Value captured from an abandoned coroutine is freed while still in use | Generational | Fixed |
 | GC-2 #315 | P1 | New metatable of an all-weak table is freed while still in use | Incremental | Fixed |
-| GC-3 #316 | P1 | `__newindex` assignment applies the write barrier to the wrong table | Generational | Open |
+| GC-3 #316 | P1 | `__newindex` assignment applies the write barrier to the wrong table | Both | Open |
 | GC-4 #317 | P1 | Loading a binary chunk through a reader function uses freed strings | Both | Open |
 | GC-5 #318 | P2 | `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer | Both | Open |
 | GC-6 #319 | P2 | A finalizer can close a file while it is being read | Both | Open |
@@ -381,9 +381,115 @@ assert(parent.__newindex.x == "hello")
 Expected: the assertion holds, as it does in Lua 5.5. Actual: Release fails the
 assertion; Debug reports a heap-use-after-free.
 
-The barrier is also skipped in incremental mode, but no failure was reproduced there.
+The default incremental mode is affected too. This was not reproduced in the original
+investigation, but fails when the collector runs in small steps:
+
+```lua
+collectgarbage()
+collectgarbage("incremental", 100, 100, 6)  -- small steps
+local live = {}
+for i = 1, 2000 do live[i] = {i} end
+local parent, child = {}, {}
+for i = 1, 50 do
+  parent[i] = {}
+  child[i] = setmetatable({}, parent[i])
+end
+for r = 1, 300 do
+  for i = 1, 50 do
+    rawset(parent[i], "__newindex", parent[i])
+    child[i].__newindex = {id = r}
+  end
+  collectgarbage("step", 0)
+  for i = 1, 50 do
+    local v = rawget(parent[i], "__newindex")
+    assert(type(v) == "table" and v.id == r)
+  end
+end
+```
+
+Actual: Release crashes or fails the assertion; Debug reports a heap-use-after-free.
 
 Upstream: `b996f8fd`, "Bug: Issues with write barrier for __newindex".
+
+#### Fix
+
+Status: open; fix proposed below, not implemented.
+
+In `luaV_finishset` in `src/lvm.c`, save the table before storing the value, and use
+the saved table for the barrier:
+
+```c
+t = tm;  /* else repeat assignment over 'tm' */
+if (luaV_fastget(L, t, key, slot, luaH_get)) {
+  Table *h = hvalue(t);  /* 't' may be the value at 'slot' */
+  setobj2t(L, cast(TValue *, slot), val);
+  luaC_barrierback(L, obj2gco(h), val);
+  return;  /* done */
+}
+```
+
+This code is derived from Lua 5.3 and 5.4. The change has the same effect as the
+upstream one. Upstream also expands the lookup by hand, because in Lua 5.5 the lookup
+and the store are a single operation (`luaH_pset`). In Ravi they are separate, and the
+lookup does not modify the table, so only the store and the barrier need to change.
+
+Why this is sufficient:
+
+- `h` is read after the lookup and before the store, so it is always the table that is
+  modified, even when `t` points into that table.
+- The other branch of `luaV_finishset`, which adds a new key, already saves the table
+  before modifying it.
+- The other users of `luaV_finishfastset`, in `src/lapi.c`, and the inline assignments
+  in `src/lvm.c` take `t` from a register, an upvalue, the registry or a stack slot, not
+  from the field being assigned. They do not need to change.
+- The JIT compilers have no copy of this code. No file in `src/ravi_*.c` or
+  `ravicomp/src` contains its own `__newindex` handling or backward barrier.
+
+#### Cost
+
+None. The same operations are performed, and only when `__newindex` is a table that
+already has the key.
+
+#### Alternatives considered
+
+- **Port the upstream text exactly.** It would replace `luaV_fastget` with an expanded
+  copy for no benefit in Ravi.
+- **Change the `luaV_finishfastset` macro to save the table.** This would fix the same
+  case, but it alters a macro that has other users which are already correct.
+
+#### Tests
+
+Add `tests/language/gc3_newindex_barrier.lua` and run it from `tests/run_tests.sh`
+with the JIT disabled and enabled. It should contain:
+
+1. The incremental reproducer.
+2. The generational reproducer, with the assignment made through a chain of two
+   `__newindex` tables.
+3. An assignment through `__newindex` to a different existing field, and one of a
+   value that is not collectable.
+4. Checks that the assignment does not create a field in the child table.
+
+The test should restore the original collector mode and parameters when it finishes.
+
+#### Validation of the design
+
+This change alone was applied to a scratch copy of the sources at `71216d59` and
+tested 2026-12-25 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without readline):
+
+- Both reproducers fail on the unmodified sources and pass with the change, in the MIR
+  JIT Release build with `ravi.jit(false)` and with `ravi.auto(true,1)`, and in the
+  no-JIT Debug build with ASAN.
+- A draft of the test described above failed in all three configurations on the
+  unmodified sources and passed with the change, in each of three runs. It takes about
+  0.1 seconds in Release and 0.4 seconds with ASAN.
+- With the change, every entry in `tests/run_tests.sh` passes on the MIR JIT Release
+  build. On the no-JIT Debug build with ASAN and `ltests` (leak detection off),
+  `gc.lua`, `gengc.lua`, `closure.lua`, `coroutine.lua`, `nextvar.lua` and
+  `events.lua` pass.
+
+A typed array used as `__newindex` also reaches this code and crashes, with or without
+this change, because `luaV_fastget` treats it as a Lua table. That is a separate
+problem, documented as Bug-6 in `INTERPRETER_REVIEW.md`, and is not addressed here.
 
 ### GC-4 P1 — Loading a binary chunk through a reader function uses freed strings
 

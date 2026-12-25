@@ -180,6 +180,94 @@ in both without the fix, and passes in both with it, in Release and Debug/ASAN.
 
 All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
+### Bug-6 #323 P1 — Typed array is treated as a Lua table when reached through a metatable or the C API
+
+Found 2026-12-25 at commit `71216d59` while designing the fix for GC-3 (#316) in
+`GC_ISSUES.md`.
+
+Status: open.
+
+Location: `src/lvm.h`, the macros `luaV_fastget` (line 83) and `luaV_fastgeti`
+(line 94).
+
+`luaV_fastget` checks its operand with `ttistable`, which is true for `integer[]` and
+`number[]` arrays as well as for Lua tables. It then uses `hvalue` and a table lookup
+function on it. `RaviArray` and `Table` have different layouts, so the lookup reads
+the array's length, size and data as table fields and follows invalid pointers.
+
+Assignments and lookups written directly on an array do not fail, because the VM
+checks for arrays before it uses these macros. These routes reach the macro with an
+array:
+
+| Route | Location |
+| --- | --- |
+| Array as the `__index` value of a metatable | `luaV_finishget`, `src/lvm.c:237` |
+| Array as the `__newindex` value of a metatable | `luaV_finishset`, `src/lvm.c:284` |
+| `lua_getfield` on an array | `auxgetstr`, `src/lapi.c:640` |
+| Method call on an array, with a method name longer than 40 characters | `OP_SELF`, `src/lvm.c:1505` |
+
+An array as `__index`:
+
+```lua
+local a = table.intarray(3, 1)
+local t = setmetatable({}, {__index = a})
+print(t[2])
+```
+
+An array as `__newindex`:
+
+```lua
+local a = table.intarray(3, 1)
+local t = setmetatable({}, {__newindex = a})
+t[2] = 7
+print(a[2])
+```
+
+`lua_getfield`, called here by `os.time`, which accepts the array as a table:
+
+```lua
+print(pcall(os.time, table.intarray(3, 1)))
+```
+
+A method call with a long name:
+
+```lua
+local a = table.intarray(3, 1)
+print(pcall(function()
+  return a:a_method_name_that_is_longer_than_forty_characters()
+end))
+```
+
+Expected: Ravi arrays are a subtype of Lua tables, so an array used as the `__index` or
+`__newindex` value of an ordinary table's metatable should behave as a table does there:
+the lookup or assignment is repeated on the array, with the same result as `a[k]` or
+`a[k] = v` written directly. The first example should print `1` and the second `7`. A
+key or value that the array does not accept should raise the same error as the direct
+form.
+
+The last two should raise an error that `pcall` catches, as `a.foo` and `a:foo()` do
+("attempt to incorrectly index a table value").
+
+Ravi does not allow `__index`, `__newindex` or `__len` to override access to an array,
+because its elements are of primitive type (`ravi-reference.rst`). That is not what
+happens here: the metamethod belongs to an ordinary table and the array is only its
+value. The rule does mean that the lookup or assignment must end at the array. If the
+array has a metatable of its own, its `__index` and `__newindex` must be ignored, as
+they are when the array is accessed directly.
+
+Actual, on Linux x64: all four end the process with a segmentation fault in Release.
+In Debug with `ltests` they fail the assertion in `hvalue` that the value is a Lua
+table. The first three also crash with `ravi.auto(true,1)`. The fourth does not: the
+JIT-compiled code raises an error.
+
+The first two also crash with `table.numarray`. The first also crashes with a string
+key, a slice, and an array of 1,000 elements.
+
+Two other uses have not been shown to fail. `auxsetstr` (`src/lapi.c:978`), used by
+`lua_setfield`, has the same unchecked `luaV_fastget`, but no way to reach it with an
+array from a script was found. `lua_geti` and `lua_seti` use `luaV_fastgeti` but check for
+arrays first, so they are not affected.
+
 ## GC and upvalue assessment
 
 The implementation is a hybrid, not an unchanged Lua 5.4 collector:
