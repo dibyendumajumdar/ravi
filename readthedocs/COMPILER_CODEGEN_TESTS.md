@@ -198,11 +198,22 @@ So the full execution tests stay in `run_tests.sh` and CI.
 
 ## Related: making `test.lua` faster
 
-This is independent of the design above. Test 77 compiles each expression as its own
-chunk, and MIR parses the 23 KB header every time. Putting 64 expressions in each chunk
-halved the time in a trial of 256 expressions, with the same results. Applied to test 77
-this should bring `test.lua` from about 118 to about 75 seconds, with every expression
-still checked.
+This is independent of the design above. Test 77 compiled each of its 12,996 expressions
+as its own chunk, and MIR parsed the 23 KB header every time. It now puts 64 expressions
+in each chunk, each in its own function, which gives 204 chunks. Batches of 32, 128 and
+256 were slower.
+
+All the expressions are still checked, and the IR for each one is the same as before. A
+wrong result is still reported with the expression that caused it. If the compiler itself
+fails, only the batch is known.
+
+| | Before | After |
+|---|---|---|
+| Test 77 on its own, Windows | 86 s | 41 s |
+| `test.lua`, Windows | 118 s | 81 s |
+| `test.lua`, Linux (WSL) | 267 s | 135 s |
+
+The figures earlier in this document are from before this change.
 
 ## Implementation steps
 
@@ -215,7 +226,7 @@ Each step can be reviewed and committed separately.
 4. Add the script to `run_tests.sh` (done), and check the CI results, including macOS
    (to do).
 5. Optional: raise the message for compile errors.
-6. Optional: batch the expressions in test 77.
+6. Optional: batch the expressions in test 77 (done).
 
 ## Decisions for review
 

@@ -35,14 +35,25 @@ do --- allcases
     return res
   end
 
-  for _, v in pairs(allcases(4)) do
-    local code = "return " .. v[1]
-    --print('evaluating ' .. code)
-    local res = compiler.load(code)()
-    if res ~= v[2] then
-      --error(string.format("bad conditional eval\n%s\nexpected: %s\ngot: %s",
-      --  v[1], tostring(v[2]), tostring(res)))
-      error("bad condition eval " .. v[1] .. " expected " .. tostring(v[2]) .. " got " .. tostring(res))
+  -- Compiling a chunk is slow, so each chunk evaluates many expressions. Each one is
+  -- in its own function, so that it is compiled as a return statement.
+  local BATCH = 64
+
+  local cases = allcases(4)
+  for first = 1, #cases, BATCH do
+    local last = math.min(first + BATCH - 1, #cases)
+    local code = {"local r = {}"}
+    for i = first, last do
+      code[#code + 1] = string.format("r[%d] = (function() return %s end)()", i - first + 1, cases[i][1])
+    end
+    code[#code + 1] = "return r"
+    local res = compiler.load(table.concat(code, "\n"))()
+    for i = first, last do
+      local v = cases[i]
+      local got = res[i - first + 1]
+      if got ~= v[2] then
+        error("bad condition eval " .. v[1] .. " expected " .. tostring(v[2]) .. " got " .. tostring(got))
+      end
     end
   end
 end
