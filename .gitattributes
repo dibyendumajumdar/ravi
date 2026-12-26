@@ -1,0 +1,2 @@
+# Contains lines with CRLF endings, needed to patch upstream files that use them
+patches/mir-win64-unwind.patch -text
