@@ -127,9 +127,10 @@ own `raviV_compile`. The MIR backend has not had the check since it was added in
 Effect on tests: automatic compilation is off by default, so a script run with
 `ravi.jit(false)` is interpreted unless it calls `ravi.auto` or `ravi.compile` itself.
 `tests/language/ravi_tests1.ravi` calls both. Its `ravi.jit(false)` entry in
-`tests/run_tests.sh` therefore uses the JIT, and on Windows, where JIT-compiled code
-fails because of `setjmp`/`longjmp`, it ends after test 61. With `ravi.compile`
-replaced by a stub, the whole file passes there.
+`tests/run_tests.sh` therefore uses the JIT. On Windows this used to end the script after
+test 61, because errors could not be raised through JIT-compiled code. That has been fixed
+by generating unwind information in MIR (`patches/mir-win64-unwind.md`), and the script now
+passes there, but it still uses the JIT.
 
 To be decided in the fix: whether functions that are already compiled should be
 interpreted while the JIT is off. At present `luaD_precall` (`src/ldo.c`) runs the
