@@ -4409,13 +4409,25 @@ typedef struct code_holder code_holder_t;
 
 DEF_VARR (code_holder_t);
 
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+#define MIR_WIN64_UNWIND 1
+typedef PRUNTIME_FUNCTION unwind_table_t;
+DEF_VARR (unwind_table_t);
+#else
+#define MIR_WIN64_UNWIND 0
+#endif
+
 struct machine_code_ctx {
   VARR (code_holder_t) * code_holders;
+#if MIR_WIN64_UNWIND
+  VARR (unwind_table_t) * unwind_tables; /* tables registered in the OS */
+#endif
   size_t page_size;
   uint8_t *code_reserve_start, *code_reserve_free, *code_reserve_bound;
 };
 
 #define code_holders ctx->machine_code_ctx->code_holders
+#define unwind_tables ctx->machine_code_ctx->unwind_tables
 #define page_size ctx->machine_code_ctx->page_size
 #define code_reserve_start ctx->machine_code_ctx->code_reserve_start
 #define code_reserve_free ctx->machine_code_ctx->code_reserve_free
@@ -4568,11 +4580,26 @@ uint8_t *_MIR_get_new_code_addr (MIR_context_t ctx, size_t size) {
   return ch_ptr == NULL ? NULL : ch_ptr->free;
 }
 
+#if MIR_WIN64_UNWIND
+/* Tell the OS how to unwind a generated function.  FUNCTION_ENTRY is a RUNTIME_FUNCTION whose
+   fields are offsets from BASE.  It should live as long as the generated code. */
+void _MIR_register_unwind_table (MIR_context_t ctx, uint8_t *base, void *function_entry) {
+  unwind_table_t table = (unwind_table_t) function_entry;
+
+  if (!RtlAddFunctionTable (table, 1, (DWORD64) base))
+    MIR_get_error_func (ctx) (MIR_alloc_error, "Can not register unwind info of generated code");
+  VARR_PUSH (unwind_table_t, unwind_tables, table);
+}
+#endif
+
 static void code_init (MIR_context_t ctx) {
   if ((ctx->machine_code_ctx = MIR_malloc (ctx->alloc, sizeof (struct machine_code_ctx))) == NULL)
     MIR_get_error_func (ctx) (MIR_alloc_error, "Not enough memory for ctx");
   page_size = mem_page_size ();
   VARR_CREATE (code_holder_t, code_holders, ctx->alloc, 128);
+#if MIR_WIN64_UNWIND
+  VARR_CREATE (unwind_table_t, unwind_tables, ctx->alloc, 128);
+#endif
   code_reserve_start = code_reserve_free = code_reserve_bound = NULL;
   if (MIR_CODE_RESERVE_SIZE != 0) {
     uint8_t *mem = (uint8_t *) MIR_mem_map (ctx->code_alloc, MIR_CODE_RESERVE_SIZE);
@@ -4584,6 +4611,12 @@ static void code_init (MIR_context_t ctx) {
 }
 
 static void code_finish (MIR_context_t ctx) {
+#if MIR_WIN64_UNWIND
+  /* The tables are in the code memory: unregister them before unmapping it. */
+  while (VARR_LENGTH (unwind_table_t, unwind_tables) != 0)
+    RtlDeleteFunctionTable (VARR_POP (unwind_table_t, unwind_tables));
+  VARR_DESTROY (unwind_table_t, unwind_tables);
+#endif
   while (VARR_LENGTH (code_holder_t, code_holders) != 0) {
     code_holder_t ch = VARR_POP (code_holder_t, code_holders);
     if (code_reserve_start != NULL && ch.start >= code_reserve_start

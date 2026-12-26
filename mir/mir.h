@@ -686,6 +686,9 @@ extern MIR_item_t _MIR_builtin_func (MIR_context_t ctx, MIR_module_t module, con
 extern void _MIR_flush_code_cache (void *start, void *bound);
 extern uint8_t *_MIR_publish_code (MIR_context_t ctx, const uint8_t *code, size_t code_len);
 extern uint8_t *_MIR_get_new_code_addr (MIR_context_t ctx, size_t size);
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+extern void _MIR_register_unwind_table (MIR_context_t ctx, uint8_t *base, void *function_entry);
+#endif
 extern uint8_t *_MIR_publish_code_by_addr (MIR_context_t ctx, void *addr, const uint8_t *code,
                                            size_t code_len);
 struct MIR_code_reloc {
