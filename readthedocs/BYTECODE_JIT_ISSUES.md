@@ -12,8 +12,9 @@ result with `ravi.auto(true,1)`. Priorities are as in `COMPILER_ISSUES.md`.
 
 | Id    | Pri | Issue | Status |
 |-------|---|---|--------|
-| Bug-1 | P2 | Integral floats are rejected when stored in an `integer` local or `integer[]` element | Open   |
-| Bug-2 | P2 | `ravi.jit(false)` does not disable the JIT compiler | Open   |
+| Bug-1 #325 | P2 | Integral floats are rejected when stored in an `integer` local or `integer[]` element | Open   |
+| Bug-2 #326 | P2 | `ravi.jit(false)` does not disable the JIT compiler | Open   |
+| Bug-3 #327 | P1 | Some negative integer constants are wrong in JIT code | Open   |
 
 ## Findings
 
@@ -135,3 +136,97 @@ passes there, but it still uses the JIT.
 To be decided in the fix: whether functions that are already compiled should be
 interpreted while the JIT is off. At present `luaD_precall` (`src/ldo.c`) runs the
 compiled code of any function that has it, without checking the setting.
+
+### Bug-3 P1 — Some negative integer constants are wrong in JIT code
+
+Status: open; workaround proposed below, not implemented. The c2mir bug behind the Windows
+case is reported upstream as
+[vnmakarov/mir#516](https://github.com/vnmakarov/mir/issues/516).
+
+Added 2026-12-26, found at commit `fa77b4e1` (Windows x64, MSVC Release build, MIR
+backend). On Linux only the smallest integer is affected, see below.
+
+Location: `mir/c2mir/c2mir.c`, `get_int_node_from_repr` (line 1917), reached from the
+constants emitted by `src/ravi_jitshared.c`.
+
+On Windows, integer constants from -4294967295 to -2147483648 get the wrong value, without
+an error:
+
+```lua
+local function id(...) return ... end
+local a, b, c = -2147483648, -2147483649, -4294967295
+print(a, b, c)
+print(id(-2147483647 - 1) == -2147483648)
+```
+
+| | Interpreter | JIT on Windows |
+|---|---|---|
+| `a` | -2147483648 | 2147483648 |
+| `b` | -2147483649 | 2147483647 |
+| `c` | -4294967295 | 1 |
+| comparison | true | false |
+
+Assignments, comparisons and typed arithmetic with such a constant are wrong. For example,
+`i - -2147483648` with `i` an `integer` local holding 5 gives -2147483643 instead of
+2147483653. Positive constants, and negative ones outside this range, gave the right
+results, except for the smallest integer.
+
+Comparisons with the smallest integer are wrong on both Linux and Windows:
+
+```lua
+local i: integer = 5
+print(i < -9223372036854775807-1, i > -9223372036854775807-1)
+-- interpreter: false true     JIT: true false
+```
+
+Cause: the JIT writes the constant into the generated C code as plain decimal, for example
+`setivalue(ra, -2147483648);`. C reads this as the constant `2147483648` with a minus sign
+applied to it. A decimal constant without a `U` suffix must have a signed type, so here it
+should be `long long`. c2mir also tries `unsigned long`, before `long long`. On Windows
+`long` has 32 bits, so the constant becomes a 32-bit unsigned value and negating it wraps
+around. On Linux `long` has 64 bits, so these constants fit in `long`.
+
+The Windows case is a bug in c2mir, also present in upstream MIR 1.1.1 (`ed184d2b`) and reported there
+as [vnmakarov/mir#516](https://github.com/vnmakarov/mir/issues/516). It can be seen without
+Ravi:
+
+```c
+extern int printf (const char *, ...);
+int main (void) {
+  long long a = -2147483648;
+  printf ("%lld %d\n", a, (int) sizeof (2147483648));
+  return 0;
+}
+```
+
+This should print `-2147483648 8`. With `c2m` on Windows it prints `2147483648 4`. Line
+1905 has the same problem for constants with an `L` suffix.
+
+The smallest integer is written as `-9223372036854775808`. The constant without its sign
+does not fit in `long long`, so it becomes unsigned, and so does the comparison. This is not
+a c2mir bug: C has no signed decimal constant of that size. The fix for mir#516 will not
+change it.
+
+Effect on tests: with the JIT on, `strings.lua`, `tpack.lua`, `math.lua` and `sort.lua` in
+`tests/lua53` fail on Windows. All four have this cause: they pass with the fix proposed
+below, and so does the rest of that suite.
+
+The new compiler emits constants in the same way (`ravicomp/src/codegen.c`) and has the
+same problem:
+
+```lua
+local compiler = require('compiler')
+compiler.load("print(-2147483648)")()  -- prints 2147483648 on Windows
+```
+
+Proposed fix: emit every integer constant with an `LL` suffix, and the smallest integer as
+`(-9223372036854775807LL - 1)`. The constants then have the type of `lua_Integer` on every
+platform, and no change to MIR is needed. The upstream fix would also correct the Windows
+case, but not comparisons with the smallest integer.
+
+A small formatting function is enough, used wherever `%lld` now writes a constant into
+generated code: 7 constants in `src/ravi_jitshared.c` and 10 in `ravicomp/src/codegen.c`.
+
+Tests: run constants at and around -2147483648, -4294967295 and the smallest integer through
+assignment, `==`, `<`, `<=` and typed arithmetic, with `ravi.jit(false)`, with
+`ravi.auto(true,1)` and with the new compiler, and compare the results.
