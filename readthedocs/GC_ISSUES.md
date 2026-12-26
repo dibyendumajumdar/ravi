@@ -32,7 +32,7 @@ the other issue documents.
 | GC-3 #316 | P1 | `__newindex` assignment applies the write barrier to the wrong table | Both | Fixed |
 | GC-4 #317 | P1 | Loading a binary chunk through a reader function uses freed strings | Both | Fixed |
 | GC-5 #318 | P2 | `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer | Both | Fixed |
-| GC-6 #319 | P2 | A finalizer can close a file while it is being read | Both | Open |
+| GC-6 #319 | P2 | A finalizer can close a file while it is being read | Both | Fixed |
 | GC-7 #320 | P2 | A finalizer that runs near the C stack limit is lost | Both | Open |
 | GC-8 #321 | P2 | Loading binary chunks never runs the collector | Both | Open |
 | GC-9 #322 | P3 | The upvalue barrier ages objects in incremental mode | Incremental | Open |
@@ -800,7 +800,7 @@ and on Windows x64 (Visual Studio):
 ### GC-6 P2 — A finalizer can close a file while it is being read
 
 Location: `src/liolib.c`, `read_line`, `read_all`, `read_chars`, `test_eof` and
-`g_read` (from line 475).
+`g_read`.
 
 The read functions fetch the `FILE *` once. Growing the read buffer allocates
 memory, which can run a finalizer that closes the file. Reading then continues on
@@ -829,9 +829,150 @@ assert(not ok)
 
 Expected: `false`, "attempt to use a closed file", as in Lua 5.5. Actual:
 `true 3000000 closed file`. The read reports success although the file was closed
-part way through. Other C libraries may crash here.
+part way through. In other runs a read returned `nil` and no error.
+
+All forms of reading are affected: `file:read`, `io.read`, `file:lines` and `io.lines`,
+with every format. For a number, the file must be closed while an earlier format of the
+same call is read.
+
+There is also a crash. When the iterator of `io.lines` finds the end of the file, it
+closes the file with `aux_close`, which calls the close function in the file handle.
+This function is `NULL` if a finalizer has already closed the file. A script can
+only do that by getting the handle from the iterator with the `debug` library:
+
+```lua
+local name = os.tmpname()
+assert(io.open(name, "w")):close()
+for i = 1, 3000 do
+  local iter = io.lines(name, 50000)
+  local _, h = debug.getupvalue(iter, 1)
+  local inside = false
+  setmetatable({}, {__gc = function() if inside then h:close() end end})
+  inside = true
+  pcall(iter)
+  inside = false
+end
+os.remove(name)
+```
+
+Expected: no crash. Actual: Release crashes on Windows, and on Linux with
+`ravi.jit(false)`. It did not crash on Linux with `ravi.auto(true,1)` or in Debug,
+because it depends on when the collector runs.
 
 Upstream: `564aab76`, "Bug: Finalizer can close file while it is being read".
+
+#### Fix
+
+Status: fixed.
+
+This ports the upstream change to the read functions in `src/liolib.c`. They now receive
+the file handle (`LStream *`) instead of the `FILE *`, and get the `FILE *` from it again
+after each operation that can run a finalizer. A new function does the check that was
+in `tofile`:
+
+```c
+static FILE *getopenfile (lua_State *L, LStream *p) {
+  if (isclosed(p))
+    luaL_error(L, "attempt to use a closed file");
+  lua_assert(p->f);
+  return p->f;
+}
+
+
+static FILE *tofile (lua_State *L) {
+  return getopenfile(L, tolstream(L));
+}
+```
+
+It is called at these points:
+
+| Function | Where |
+|---|---|
+| `read_line`, `read_all` | in the loop, after each `luaL_prepbuffer` and before the file is locked or read |
+| `read_chars` | after `luaL_prepbuffsize` |
+| `test_eof`, `read_number` | at the start |
+| `g_read` | before `clearerr`, and before the final `ferror` |
+
+For example, in `read_all`:
+
+```c
+char *buff = luaL_prepbuffer(&b);
+FILE *f = getopenfile(L, p);  /* previous call can close the file */
+nr = fread(buff, sizeof(char), LUAL_BUFFERSIZE, f);
+```
+
+`getiofile` is now `getiostream` and returns the handle. `io_write` and `io_flush` use
+its `f` field. `f_read` and `io_readline` pass the handle to `g_read`.
+
+This code is derived from Lua 5.3.
+
+Why this is sufficient:
+
+- A finalizer runs only when an object is created. In the read functions this happens
+  when a buffer grows and when a result is pushed. The file is checked after both,
+  before it is used again. `read_number` and the locked part of `read_line` create no
+  objects.
+- The handle itself cannot be collected during a read. It is on the stack, or is an
+  upvalue of the running iterator.
+- If the check raises an error while a buffer is in use, the buffer is a userdata on
+  the stack and is collected as usual.
+- The crash in `io_readline` cannot happen, because nothing is created between the last
+  check in `g_read` and the call to `aux_close`.
+- The other functions do not need to change. `g_write` creates no objects while it uses
+  the file. `f_seek` and `f_setvbuf` can create a string only from a number given as an
+  option name, and then raise an error without using the file.
+
+If the file is closed while the last result is being created, the read raises an error
+although all the data was read. Lua 5.5 does the same.
+
+#### Differences from upstream
+
+- `io_readline` keeps its own check and its message, "file is already closed", which
+  `tests/lua53/files.lua` expects. Upstream changed the message.
+- `io_readline` still calls `aux_close` directly, for the reason given above. Upstream
+  uses `f_close`.
+- The changes to the write functions are not needed, as explained above.
+
+#### Cost
+
+A test of one field for each buffer of data read.
+
+#### Alternatives considered
+
+- **Stop the collector during a read.** A long read would create a lot of garbage that
+  could not be collected, and `luaL_error` would have to restart the collector.
+- **Refuse to close a file while it is being read.** This needs a new field in
+  `luaL_Stream`, which is part of the public API and is used by other C libraries.
+
+#### Tests
+
+`tests/language/gc6_close_while_reading.lua`, run from `tests/run_tests.sh` with the
+JIT disabled and enabled. In incremental and generational modes, it repeats each read
+until a finalizer closes the file, and checks that this read raises the error. It
+covers:
+
+1. `file:read`, `io.read` and `file:lines`, with each format, with several formats, and
+   with none.
+2. A file of `io.lines` that is closed when the end of the file is found.
+3. Reads that are not interrupted.
+
+It takes about 0.1 seconds on Linux and 0.2 seconds on Windows.
+
+#### Validation
+
+Tested 2026-12-26 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without readline)
+and on Windows x64 (Visual Studio):
+
+- The new test fails on the unmodified sources and passes with the fix, with
+  `ravi.jit(false)` and with `ravi.auto(true,1)` in the MIR JIT Release build on both
+  systems, and in the no-JIT Debug build with ASAN on Linux.
+- The first reproducer fails on the unmodified sources in every configuration, and
+  passes with the fix. The second crashes the unmodified Release build on Windows, and
+  on Linux with `ravi.jit(false)`, and passes with the fix.
+- With the fix, every entry in `tests/run_tests.sh` passes on the MIR JIT Release build
+  on both systems. On the no-JIT Debug build with ASAN and `ltests` (leak detection
+  off), `gc.lua`, `gengc.lua`, `closure.lua`, `coroutine.lua`, `nextvar.lua`,
+  `events.lua`, `calls.lua` and `files.lua` pass.
 
 ### GC-7 P2 — A finalizer that runs near the C stack limit is lost
 
