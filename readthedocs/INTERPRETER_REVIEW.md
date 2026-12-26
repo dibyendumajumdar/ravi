@@ -268,16 +268,17 @@ Two other uses have not been shown to fail. `auxsetstr` (`src/lapi.c:978`), used
 array from a script was found. `lua_geti` and `lua_seti` use `luaV_fastgeti` but check for
 arrays first, so they are not affected.
 
-### Bug-7 #330 P1 � Deferred functions run with an inconsistent call stack during coroutine error recovery
+### Bug-7 #330 P1 — Deferred functions run with an inconsistent call stack during coroutine error recovery
 
 Found 2026-12-26 at commit `2f109c52` while updating the Lua 5.3 defer patch for #298.
 
-Status: open.
+Status: fixed.
 
 Location: `src/ldo.c`, `recover`.
 
-When a coroutine that has yielded inside a protected call is resumed and raises an
-error, `recover` completes the interrupted `luaD_pcall`. It calls `luaF_close`, which
+When an error is raised inside `pcall` or `xpcall` in a coroutine that can yield, `recover`
+completes the work of `luaD_pcall`. The example below yields first, but the bug does not
+depend on that: it also crashes without the call to `coroutine.yield`. `recover` calls `luaF_close`, which
 runs the deferred functions, before it sets `L->ci` to the call that is being
 recovered. The deferred functions therefore run while the calls that failed are still
 in the list of active calls, although their part of the stack is being reused.
@@ -312,6 +313,49 @@ Actual, on Linux x64: Release prints one `defer` line and ends with a segmentati
 fault, in the interpreter, with the JIT available, and with `ravi.auto(true,1)`. Debug
 fails the assertion in `lua_getinfo` (`src/ldebug.c`, line 350) that the active call is
 a function.
+
+Upstream: `171dcd7d`, "'recover' finish of 'luaD_pcall' should follow the original", first
+released in Lua 5.4.2.
+
+#### Fix
+
+`recover` in `src/ldo.c` now restores the state of the protected call before it closes
+the upvalues, in the same order as `luaD_pcall`:
+
+```c
+  oldtop = restorestack(L, ci->extra);
+  L->ci = ci;
+  L->allowhook = getoah(ci->callstatus);  /* restore original 'allowhook' */
+  L->nny = 0;  /* should be zero to be yieldable */
+#ifdef RAVI_DEFER_STATEMENT
+  luaF_close(L, oldtop, status);
+  oldtop = restorestack(L, ci->extra);  /* deferred calls may reallocate stack */
+```
+
+Three existing statements move up; nothing else changes. The code is derived from Lua 5.3.
+The order is the same as in the upstream fix. Upstream also assigns the result of `luaF_close`
+to `status`. That is not needed here: when `status` is an error, Ravi's `luaF_close` returns it
+unchanged, because an error in a deferred function does not replace the original error.
+
+- The calls above `ci` have failed and are never resumed. The deferred functions are found
+  through the list of open upvalues, not through the call list.
+- `ci` is the call to `pcall` or `xpcall`, which is still active, so the call list is valid
+  while the deferred functions run. If the stack is reallocated, `correctstack` corrects
+  the calls that can be reached from `L->ci`, and `ci` is one of them.
+- Hooks are enabled again, if they were before the call, while the deferred functions run.
+  `luaD_pcall` does the same.
+- Deferred functions still cannot yield, because they are called with `luaD_callnoyield`.
+- Without `RAVI_DEFER_STATEMENT`, `luaF_close` calls no Lua code and does not use these
+  fields, so the order does not matter.
+
+The same change is in the `defer` patch for Lua 5.3 (#298).
+
+#### Tests
+
+A regression test in `tests/language/defer_tests.ravi`, which `tests/run_tests.sh` runs with
+the JIT disabled and enabled. The deferred functions run the collector and inspect the call
+stack, with and without raising an error of their own. Without the fix the test crashes in
+both modes.
 
 ## GC and upvalue assessment
 

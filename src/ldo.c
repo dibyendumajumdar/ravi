@@ -701,6 +701,9 @@ static int recover (lua_State *L, int status) {
   if (ci == NULL) return 0;  /* no recovery point */
   /* "finish" luaD_pcall */
   oldtop = restorestack(L, ci->extra);
+  L->ci = ci;
+  L->allowhook = getoah(ci->callstatus);  /* restore original 'allowhook' */
+  L->nny = 0;  /* should be zero to be yieldable */
 #ifdef RAVI_DEFER_STATEMENT
   luaF_close(L, oldtop, status);
   oldtop = restorestack(L, ci->extra);  /* deferred calls may reallocate stack */
@@ -708,9 +711,6 @@ static int recover (lua_State *L, int status) {
   luaF_close(L, oldtop);
 #endif
   luaD_seterrorobj(L, status, oldtop);
-  L->ci = ci;
-  L->allowhook = getoah(ci->callstatus);  /* restore original 'allowhook' */
-  L->nny = 0;  /* should be zero to be yieldable */
   luaD_shrinkstack(L);
   L->errfunc = ci->u.c.old_errfunc;
   return 1;  /* continue running the coroutine */
