@@ -258,6 +258,8 @@ void *ravi_alloc_f(void *msp, void *ptr, size_t osize, size_t nsize)
 
 static void close_state (lua_State *L) {
   global_State *g = G(L);
+  if (g->version)  /* closing a fully built state? */
+    L->ci = &L->base_ci;  /* unwind CallInfo list */
 #ifdef RAVI_DEFER_STATEMENT
   luaF_close(L, L->stack, CLOSEPROTECT);  /* close all upvalues for this thread */
 #else

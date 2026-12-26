@@ -31,7 +31,7 @@ the other issue documents.
 | GC-2 #315 | P1 | New metatable of an all-weak table is freed while still in use | Incremental | Fixed |
 | GC-3 #316 | P1 | `__newindex` assignment applies the write barrier to the wrong table | Both | Fixed |
 | GC-4 #317 | P1 | Loading a binary chunk through a reader function uses freed strings | Both | Fixed |
-| GC-5 #318 | P2 | `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer | Both | Open |
+| GC-5 #318 | P2 | `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer | Both | Fixed |
 | GC-6 #319 | P2 | A finalizer can close a file while it is being read | Both | Open |
 | GC-7 #320 | P2 | A finalizer that runs near the C stack limit is lost | Both | Open |
 | GC-8 #321 | P2 | Loading binary chunks never runs the collector | Both | Open |
@@ -675,7 +675,7 @@ Tested 2026-12-25 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without read
 
 ### GC-5 P2 — `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer
 
-Location: `src/lstate.c`, `close_state` (line 259).
+Location: `src/lstate.c`, `close_state`.
 
 `close_state` runs the deferred functions, which lowers `L->top`, but leaves `L->ci`
 at the frame that called `os.exit`. Finalizers then run with an inconsistent call
@@ -695,10 +695,107 @@ deep(5)
 
 Expected: six `defer` lines, then `gc ran true`, and exit code 0. Actual: the
 `defer` lines are printed, then Release crashes with an access violation and Debug
-fails an assertion in `src/ldebug.c`, line 350. A variant without a finalizer
-exits normally.
+fails an assertion in `src/ldebug.c`, line 350.
+
+A finalizer is not required. The deferred functions also run with the inconsistent
+call stack, and fail in the same way if they inspect it:
+
+```lua
+local function deep(n)
+  local a, b, c, d, e, f, g = 1, 2, 3, 4, 5, 6, 7
+  defer local z = {}; print("defer", n, #debug.traceback() > 0) end
+  if n == 0 then os.exit(true, true) end
+  deep(n - 1)
+  return a
+end
+deep(5)
+```
+
+Expected: six `defer` lines ending in `true`. Actual: Release crashes after two lines;
+Debug fails the same assertion.
 
 Upstream: `1de95e97`, "Bug: Lua stack still active when closing a state".
+
+#### Fix
+
+Status: fixed.
+
+This ports the upstream change to `close_state` in `src/lstate.c`. The list of active
+calls is now unwound before the deferred functions are run:
+
+```c
+static void close_state (lua_State *L) {
+  global_State *g = G(L);
+  if (g->version)  /* closing a fully built state? */
+    L->ci = &L->base_ci;  /* unwind CallInfo list */
+#ifdef RAVI_DEFER_STATEMENT
+  luaF_close(L, L->stack, CLOSEPROTECT);  /* close all upvalues for this thread */
+```
+
+The rest of the function does not change. The code is derived from Lua 5.3. As
+upstream, the change applies only to a state that was completely built;
+`g->version` is the test that Ravi already uses for this.
+
+Why this is sufficient:
+
+- Deferred functions and finalizers are called from the base level, which is always
+  valid. The calls that led to `os.exit` are never resumed: `lua_close` frees the state,
+  and `os.exit` then ends the process.
+- The values of pending `defer` statements are found through the list of open upvalues,
+  not through the call list. They are closed from the top of the stack down, and each
+  function is called just above its own value, so the values still to be closed are not
+  overwritten.
+- `luaF_close` is called with `CLOSEPROTECT`, so each deferred function already runs in
+  its own protected call. After an error, `luaD_pcall` restores `L->ci` to the base
+  level. The behaviour of errors does not change: the remaining deferred functions
+  run, and the exit code is the one given to `os.exit`.
+- If the stack is reallocated, `correctstack` corrects the pointers of the calls that
+  can be reached from `L->ci`. The base level is one of them. The abandoned calls are
+  not corrected, and are not used again.
+- When `os.exit` is called in a coroutine, `lua_close` switches to the main thread, and
+  it is the main thread's call list that is unwound. The deferred functions of the
+  coroutine itself are not run, as now.
+- `lua_resetthread` already unwinds the call list in the same way before it calls
+  `luaF_close`.
+
+#### Cost
+
+None. One assignment when a state is closed.
+
+#### Alternatives considered
+
+- **Also empty the stack before finalizers run**, with `L->top = L->stack + 1` after
+  `luaF_close`. Lua 5.5 does this (`921832be`). It is not needed for this bug. It fixes
+  a different one: if the stack is nearly full when `os.exit` is called, finalizers that
+  need stack space fail, with no message. That happens without `defer` too, and is not
+  addressed here.
+- **Keep the call list and correct `L->top` before finalizers run.** Deferred functions
+  would still run with an inconsistent call stack.
+
+#### Tests
+
+`tests/language/gc5_exit_defer.lua`, run from `tests/run_tests.sh` with the JIT
+disabled and enabled. `os.exit` ends the process, so the test runs each case in a new
+process, with its own JIT settings, and checks the output and the exit code. It covers:
+
+1. The two reproducers.
+2. Deferred functions that raise errors, run the collector, or grow the stack.
+3. `os.exit` inside `pcall`, inside a coroutine, and inside a finalizer.
+4. An exit code other than 0, an exit without deferred functions, and a script that
+   ends normally.
+
+#### Validation
+
+Tested 2026-12-26 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without readline)
+and on Windows x64 (Visual Studio):
+
+- The new test and both reproducers fail on the unmodified sources and pass with the
+  fix, with `ravi.jit(false)` and with `ravi.auto(true,1)` in the MIR JIT Release build
+  on both systems, and in the no-JIT Debug build with ASAN on Linux.
+- With the fix, every entry in `tests/run_tests.sh` passes on the MIR JIT Release build
+  on both systems. On the no-JIT Debug build with ASAN and `ltests` (leak detection
+  off), `gc.lua`, `gengc.lua`, `closure.lua`, `coroutine.lua`, `nextvar.lua`,
+  `events.lua` and `calls.lua` pass.
 
 ### GC-6 P2 — A finalizer can close a file while it is being read
 
