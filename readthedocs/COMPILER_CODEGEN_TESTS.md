@@ -1,8 +1,8 @@
 # Design: testing the output of the Ravi compiler
 
-Status: partly implemented. The IR is checked by `tests/comptests/test_codegen.lua`.
-Checking the C, and running the script from `run_tests.sh`, are still to be done; see
-[Implementation steps](#implementation-steps). Unless stated otherwise, measurements
+Status: partly implemented. The IR and C are checked by
+`tests/comptests/test_codegen.lua`. Running the script from `run_tests.sh` is still to be
+done; see [Implementation steps](#implementation-steps). Unless stated otherwise, measurements
 were made on 2026-12-26 with a prototype that is not in the repository.
 
 ## Problem
@@ -84,7 +84,7 @@ These replace the earlier contents of `tests/comptests/expected`:
 |---|---|---|---|
 | `header.c` | Runtime header | one copy | 23 KB |
 | `<test>.ir` | IR | all | 1.3 MB |
-| `<test>.c` | Generated C | the C set, below | about 0.7 MB |
+| `<test>.c` | Generated C | the C set, below | 0.5 MB |
 
 The files replaced totalled 1.6 MB. Storing the C for every test would need
 about 10 MB, and every code generator change would rewrite most of it.
@@ -98,19 +98,22 @@ Files are read and written in binary mode with LF line endings. `.gitattributes`
 
 ### The C set
 
-Tests `00` to `52` are small, about 630 KB of C in total, and use 66 of the 89 IR
-instructions that appear anywhere in the test suite. The other 23 are:
+Tests `00` to `52` are small and use 66 of the 89 IR instructions that appeared in the
+test suite. The input `codegen_ops.lua` uses the other 23, each in a small function:
 
 `BXOR`, `BXORii`, `C__NEW`, `C__UNSAFE`, `DIVff`, `DIVii`, `EQff`, `FAPUT`, `GET`,
 `IAPUT`, `LEff`, `LTff`, `MOD`, `NEWIARRAY`, `POW`, `SUBff`, `TGETsk`, `TOCLOSURE`,
 `TOSTRING`, `TOTYPE`, `UNM`, `UNMf`, `UNMi`
 
-A new input, `codegen_ops.lua`, will use each of these in a small function. The C set
-is tests `00` to `52` plus this file.
+It also uses four that no test used before: `MOVfi`, `MOVif`, `TGET` and `TPUT`. The C
+set is tests `00` to `52` plus this file, and covers all 93 instructions. These tests are
+marked with `code = true` in `tests.lua`. `test.lua` runs `codegen_ops.lua` too, and it
+checks the results.
 
-Seven instructions in the enum are not used by any test: `FAGET`, `IAGET`, `MOVFI`,
-`MOVIF`, `NOP`, `TGET` and `TPUT`. While adding `codegen_ops.lua` we should check
-whether the compiler can produce them, and add those it can.
+Three instructions in the enum remain unused, as the compiler does not produce them.
+`IAGET` and `FAGET` need an array index that is not known to be an integer, which the
+type checker rejects ("invalid type in index"). `NOP` is only a placeholder within the
+compiler.
 
 ### Capturing the chunks
 
@@ -208,14 +211,14 @@ Each step can be reviewed and committed separately.
 1. Fix the `LIii` name (done).
 2. Add the shared test list and `test_codegen.lua`. Replace the old expected files with
    the IR files and `header.c` (done). The script takes 0.7 seconds on Windows.
-3. Add `codegen_ops.lua` and the C files.
+3. Add `codegen_ops.lua` and the C files (done).
 4. Add the script to `run_tests.sh` and check the CI results, including macOS.
 5. Optional: raise the message for compile errors.
 6. Optional: batch the expressions in test 77.
 
 ## Decisions for review
 
-1. Is about 2 MB of expected output acceptable? `99_integer_constants`,
+1. Is 1.8 MB of expected output acceptable? `99_integer_constants`,
    `83_string_constants` and `53_ravi_tests` account for nearly half of the IR, and
    could be sampled like test 77.
 2. Should a mismatch fail CI from the start, or only warn until the macOS results are
