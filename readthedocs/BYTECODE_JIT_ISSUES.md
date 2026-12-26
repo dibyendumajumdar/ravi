@@ -14,7 +14,7 @@ result with `ravi.auto(true,1)`. Priorities are as in `COMPILER_ISSUES.md`.
 |-------|---|---|--------|
 | Bug-1 #325 | P2 | Integral floats are rejected when stored in an `integer` local or `integer[]` element | Open   |
 | Bug-2 #326 | P2 | `ravi.jit(false)` does not disable the JIT compiler | Open   |
-| Bug-3 #327 | P1 | Some negative integer constants are wrong in JIT code | Open   |
+| Bug-3 #327 | P1 | Some negative integer constants are wrong in JIT code | Fixed  |
 
 ## Findings
 
@@ -139,8 +139,8 @@ compiled code of any function that has it, without checking the setting.
 
 ### Bug-3 P1 — Some negative integer constants are wrong in JIT code
 
-Status: open; workaround proposed below, not implemented. The c2mir bug behind the Windows
-case is reported upstream as
+Status: fixed, without a change to MIR. The c2mir bug behind the Windows case is reported
+upstream as
 [vnmakarov/mir#516](https://github.com/vnmakarov/mir/issues/516).
 
 Added 2026-12-26, found at commit `fa77b4e1` (Windows x64, MSVC Release build, MIR
@@ -208,10 +208,9 @@ a c2mir bug: C has no signed decimal constant of that size. The fix for mir#516 
 change it.
 
 Effect on tests: with the JIT on, `strings.lua`, `tpack.lua`, `math.lua` and `sort.lua` in
-`tests/lua53` fail on Windows. All four have this cause: they pass with the fix proposed
-below, and so does the rest of that suite.
+`tests/lua53` failed on Windows. All four had this cause, and pass with the fix.
 
-The new compiler emits constants in the same way (`ravicomp/src/codegen.c`) and has the
+The new compiler emitted constants in the same way (`ravicomp/src/codegen.c`) and had the
 same problem:
 
 ```lua
@@ -219,14 +218,15 @@ local compiler = require('compiler')
 compiler.load("print(-2147483648)")()  -- prints 2147483648 on Windows
 ```
 
-Proposed fix: emit every integer constant with an `LL` suffix, and the smallest integer as
+Fix: every integer constant is now emitted with an `LL` suffix, and the smallest integer as
 `(-9223372036854775807LL - 1)`. The constants then have the type of `lua_Integer` on every
 platform, and no change to MIR is needed. The upstream fix would also correct the Windows
 case, but not comparisons with the smallest integer.
 
-A small formatting function is enough, used wherever `%lld` now writes a constant into
-generated code: 7 constants in `src/ravi_jitshared.c` and 10 in `ravicomp/src/codegen.c`.
+`src/ravi_jitshared.c` and `ravicomp/src/codegen.c` each have a function
+`emit_integer_constant` for this. All code that writes an integer constant uses it.
 
-Tests: run constants at and around -2147483648, -4294967295 and the smallest integer through
-assignment, `==`, `<`, `<=` and typed arithmetic, with `ravi.jit(false)`, with
-`ravi.auto(true,1)` and with the new compiler, and compare the results.
+Tests: `tests/language/jit3_integer_constants.lua`, run with `ravi.jit(false)` and with
+`ravi.auto(true,1)`, and `tests/comptests/inputs/99_integer_constants.lua` for the new
+compiler. They use constants at and around -2147483648, -4294967295 and the smallest integer
+in assignments, comparisons, arithmetic, bitwise operations, tables and arrays.

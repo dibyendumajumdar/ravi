@@ -25,6 +25,7 @@
 
 #include <stddef.h>
 #include <assert.h>
+#include <limits.h>
 
 #define GOTO_ON_ERROR 1
 
@@ -731,6 +732,18 @@ static void emit_reg_or_k(struct function *fn, const char *name, int regnum) {
   }
 }
 
+// Writes an integer constant to the generated code. The LL suffix gives the constant
+// the type of lua_Integer on all platforms. The smallest integer has to be an expression
+// because C has no negative constants, and its absolute value does not fit in a long long.
+static void emit_integer_constant(struct function *fn, lua_Integer i) {
+  if (i == LLONG_MIN) {
+    membuff_add_fstring(&fn->body, "(%lldLL - 1)", (long long)(i + 1));
+  }
+  else {
+    membuff_add_fstring(&fn->body, "%lldLL", (long long)i);
+  }
+}
+
 // Updates the savedpc pointer in the call frame
 // The savedpc is unimportant for the JIT but it is relied upon
 // by the debug interface. So we need to set this in order for the
@@ -982,17 +995,25 @@ static void emit_comparison(struct function *fn, int A, int B, int C, int j, int
       if (ISK(B) && ISK(C)) {
         TValue *Konst1 = &fn->p->k[INDEXK(B)];
         TValue *Konst2 = &fn->p->k[INDEXK(C)];
-        membuff_add_fstring(&fn->body, "result = (%lld %s %lld);\n", Konst1->value_.i, oper, Konst2->value_.i);
+        membuff_add_string(&fn->body, "result = (");
+        emit_integer_constant(fn, Konst1->value_.i);
+        membuff_add_fstring(&fn->body, " %s ", oper);
+        emit_integer_constant(fn, Konst2->value_.i);
+        membuff_add_string(&fn->body, ");\n");
       }
       else if (ISK(B)) {
         TValue *Konst1 = &fn->p->k[INDEXK(B)];
         emit_reg_or_k(fn, "rc", C);
-        membuff_add_fstring(&fn->body, "result = (%lld %s ivalue(rc));\n", Konst1->value_.i, oper);
+        membuff_add_string(&fn->body, "result = (");
+        emit_integer_constant(fn, Konst1->value_.i);
+        membuff_add_fstring(&fn->body, " %s ivalue(rc));\n", oper);
       }
       else if (ISK(C)) {
         TValue *Konst2 = &fn->p->k[INDEXK(C)];
         emit_reg_or_k(fn, "rb", B);
-        membuff_add_fstring(&fn->body, "result = (ivalue(rb) %s %lld);\n", oper, Konst2->value_.i);
+        membuff_add_fstring(&fn->body, "result = (ivalue(rb) %s ", oper);
+        emit_integer_constant(fn, Konst2->value_.i);
+        membuff_add_string(&fn->body, ");\n");
       }
       else {
         emit_reg_or_k(fn, "rb", B);
@@ -1087,7 +1108,9 @@ static void emit_op_loadk(struct function *fn, int A, int Bx, int pc) {
   TValue *Konst = &fn->p->k[Bx];
   switch (Konst->tt_) {
     case LUA_TNUMINT:
-      membuff_add_fstring(&fn->body, "setivalue(ra, %lld);\n", Konst->value_.i);
+      membuff_add_string(&fn->body, "setivalue(ra, ");
+      emit_integer_constant(fn, Konst->value_.i);
+      membuff_add_string(&fn->body, ");\n");
       break;
     case LUA_TNUMFLT:
       membuff_add_fstring(&fn->body, "setfltvalue(ra, %.17g);\n", Konst->value_.n);
@@ -1443,12 +1466,16 @@ static void emit_ii_op(struct function *fn, int A, int B, int C, int pc, const c
   if (ISK(B)) {
     TValue *Konst1 = &fn->p->k[INDEXK(B)];
     emit_reg_or_k(fn, "rc", C);
-    membuff_add_fstring(&fn->body, "setivalue(ra, %lld %s ivalue(rc));\n", Konst1->value_.i, op);
+    membuff_add_string(&fn->body, "setivalue(ra, ");
+    emit_integer_constant(fn, Konst1->value_.i);
+    membuff_add_fstring(&fn->body, " %s ivalue(rc));\n", op);
   }
   else if (ISK(C)) {
     TValue *Konst1 = &fn->p->k[INDEXK(C)];
     emit_reg_or_k(fn, "rb", B);
-    membuff_add_fstring(&fn->body, "setivalue(ra, ivalue(rb) %s %lld);\n", op, Konst1->value_.i);
+    membuff_add_fstring(&fn->body, "setivalue(ra, ivalue(rb) %s ", op);
+    emit_integer_constant(fn, Konst1->value_.i);
+    membuff_add_string(&fn->body, ");\n");
   }
   else {
     emit_reg_or_k(fn, "rb", B);

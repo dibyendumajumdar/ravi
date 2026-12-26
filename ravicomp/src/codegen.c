@@ -33,6 +33,7 @@
 #include "ravi_api.h"
 
 #include <assert.h>
+#include <limits.h>
 #include <setjmp.h>
 
 /*
@@ -989,6 +990,20 @@ static unsigned compute_register_from_base(Function *fn, const Pseudo *pseudo)
 }
 
 /*
+ * Outputs an integer constant. The LL suffix gives the constant the type of lua_Integer on
+ * all platforms. The smallest integer has to be an expression because C has no negative
+ * constants, and its absolute value does not fit in a long long.
+ */
+static void emit_integer_constant(Function *fn, lua_Integer i)
+{
+	if (i == LLONG_MIN) {
+		raviX_buffer_add_fstring(&fn->body, "(%lldLL - 1)", i + 1);
+	} else {
+		raviX_buffer_add_fstring(&fn->body, "%lldLL", i);
+	}
+}
+
+/*
 Outputs accessor for a pseudo so that the accessor is always of type
 TValue *. Thus for constants, we need to use a temp stack variable of type TValue.
 For this purpose we have a predefined set of temp TValue objects on the stack.
@@ -1028,8 +1043,9 @@ static int emit_reg_accessor(Function *fn, const Pseudo *pseudo, unsigned discri
 			unsigned k = pseudo->constant->index;
 			raviX_buffer_add_fstring(&fn->body, "K(%d)", k);
 		} else if (pseudo->constant->type == RAVI_TNUMINT) {
-			raviX_buffer_add_fstring(&fn->body, "&ival%u; ival%u.value_.i = %lld", discriminator,
-						 discriminator, pseudo->constant->i);
+			raviX_buffer_add_fstring(&fn->body, "&ival%u; ival%u.value_.i = ", discriminator,
+						 discriminator);
+			emit_integer_constant(fn, pseudo->constant->i);
 		} else if (pseudo->constant->type == RAVI_TNUMFLT) {
 			raviX_buffer_add_fstring(&fn->body, "&fval%u; fval%u.value_.n = ", discriminator,
 						 discriminator);
@@ -1073,7 +1089,7 @@ static void emit_varname_or_constant(Function *fn, Pseudo *pseudo)
 {
 	if (pseudo->type == PSEUDO_CONSTANT) {
 		if (pseudo->constant->type == RAVI_TNUMINT) {
-			raviX_buffer_add_fstring(&fn->body, "%lld", pseudo->constant->i);
+			emit_integer_constant(fn, pseudo->constant->i);
 		} else if (pseudo->constant->type == RAVI_TNUMFLT) {
 			raviX_buffer_add_double(&fn->body, pseudo->constant->n);
 		} else {
@@ -1159,7 +1175,9 @@ static int emit_move_flttemp(Function *fn, Pseudo *src, Pseudo *dst)
 			raviX_buffer_add_string(&fn->body, ";\n");
 		} else if (src->constant->type == RAVI_TNUMINT) {
 			emit_varname(fn, dst);
-			raviX_buffer_add_fstring(&fn->body, " = (lua_Number)%lld;\n", src->constant->i);
+			raviX_buffer_add_string(&fn->body, " = (lua_Number)");
+			emit_integer_constant(fn, src->constant->i);
+			raviX_buffer_add_string(&fn->body, ";\n");
 		} else {
 			handle_error_bad_pseudo(fn, src, "emit_move_flttemp: Unexpected src pseudo");
 			return -1;
@@ -1189,7 +1207,9 @@ static int emit_move_inttemp(Function *fn, Pseudo *src, Pseudo *dst)
 	if (src->type == PSEUDO_CONSTANT) {
 		if (src->constant->type == RAVI_TNUMINT) {
 			emit_varname(fn, dst);
-			raviX_buffer_add_fstring(&fn->body, " = %lld;\n", src->constant->i);
+			raviX_buffer_add_string(&fn->body, " = ");
+			emit_integer_constant(fn, src->constant->i);
+			raviX_buffer_add_string(&fn->body, ";\n");
 		} else {
 			// FIXME can we have float value?
 			handle_error_bad_pseudo(fn, src, "emit_move_inttemp: Unexpected pseudo");
@@ -1267,7 +1287,9 @@ static int emit_move(Function *fn, Pseudo *src, Pseudo *dst)
 			emit_reg_accessor(fn, dst, 0);
 			raviX_buffer_add_string(&fn->body, ";\n");
 			if (src->constant->type == RAVI_TNUMINT) {
-				raviX_buffer_add_fstring(&fn->body, " setivalue(dst_reg, %lld);\n", src->constant->i);
+				raviX_buffer_add_string(&fn->body, " setivalue(dst_reg, ");
+				emit_integer_constant(fn, src->constant->i);
+				raviX_buffer_add_string(&fn->body, ");\n");
 			} else if (src->constant->type == RAVI_TNUMFLT) {
 				raviX_buffer_add_string(&fn->body, " setfltvalue(dst_reg, ");
 				raviX_buffer_add_double(&fn->body, src->constant->n);
@@ -1599,7 +1621,9 @@ static int emit_store_range_to_table(Function *fn, Instruction *insn) {
 	emit_reg_accessor(fn, t, 0);
 	raviX_buffer_add_string(&fn->body, ";\n TValue *src = ");
 	emit_reg_accessor(fn, v, 1);
-	raviX_buffer_add_fstring(&fn->body, ";\n raviV_op_settable_totop(L, ci, tab, src, %lld);\n ", (long long)k->constant->i);
+	raviX_buffer_add_string(&fn->body, ";\n raviV_op_settable_totop(L, ci, tab, src, ");
+	emit_integer_constant(fn, k->constant->i);
+	raviX_buffer_add_string(&fn->body, ");\n ");
 	raviX_buffer_add_string(&fn->body, "}\n");
 	return 0;
 }
@@ -2040,7 +2064,7 @@ static int emit_op_arrayget_ikey(Function *fn, Instruction *insn)
 	emit_reg_accessor(fn, arr, 0);
 	raviX_buffer_add_string(&fn->body, ");\n lua_Unsigned ukey = (lua_Unsigned) ");
 	if (key->type == PSEUDO_CONSTANT) {
-		raviX_buffer_add_fstring(&fn->body, "%lld", key->constant->i);
+		emit_integer_constant(fn, key->constant->i);
 	} else if (key->type == PSEUDO_TEMP_INT) {
 		emit_varname(fn, key);
 	} else if (key->type == PSEUDO_SYMBOL) {
@@ -2090,7 +2114,7 @@ static int emit_op_arrayput_val(Function *fn, Instruction *insn)
 	emit_reg_accessor(fn, arr, 0);
 	raviX_buffer_add_string(&fn->body, ");\n lua_Unsigned ukey = (lua_Unsigned) ");
 	if (key->type == PSEUDO_CONSTANT) {
-		raviX_buffer_add_fstring(&fn->body, "%lld", key->constant->i);
+		emit_integer_constant(fn, key->constant->i);
 	} else if (key->type == PSEUDO_TEMP_INT) {
 		emit_varname(fn, key);
 	} else if (key->type == PSEUDO_SYMBOL) {
@@ -2114,7 +2138,7 @@ static int emit_op_arrayput_val(Function *fn, Instruction *insn)
 		raviX_buffer_add_string(&fn->body, ")");
 	} else if (src->type == PSEUDO_CONSTANT) {
 		if (src->constant->type == RAVI_TNUMINT) {
-			raviX_buffer_add_fstring(&fn->body, "%lld", src->constant->i);
+			emit_integer_constant(fn, src->constant->i);
 		} else {
 			raviX_buffer_add_double(&fn->body, src->constant->n);
 		}
@@ -2132,7 +2156,7 @@ static int emit_op_arrayput_val(Function *fn, Instruction *insn)
 		raviX_buffer_add_string(&fn->body, ")");
 	} else if (src->type == PSEUDO_CONSTANT) {
 		if (src->constant->type == RAVI_TNUMINT) {
-			raviX_buffer_add_fstring(&fn->body, "%lld", src->constant->i);
+			emit_integer_constant(fn, src->constant->i);
 		} else {
 			raviX_buffer_add_double(&fn->body, src->constant->n);
 		}
