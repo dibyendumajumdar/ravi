@@ -32,6 +32,7 @@ local tostring = tostring
 local type = type
 
 local curr_test = 0
+local failed_tests = 0
 local expected_tests = 0
 local todo_upto = 0
 local todo_reason
@@ -45,6 +46,11 @@ end
 
 function done_testing ()
     print("1.." .. tostring(curr_test))
+end
+
+-- number of failed tests so far, over all the test files that were run
+function failed_count ()
+    return failed_tests
 end
 
 function skip_all (reason)
@@ -68,6 +74,8 @@ function truthy (test, name)
     end
     if todo_reason and todo_upto >= curr_test then
         out = out .. " # TODO # " .. todo_reason
+    elseif not test then
+        failed_tests = failed_tests + 1
     end
     print(out)
 end

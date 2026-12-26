@@ -69,6 +69,8 @@ P3 = minor divergence or diagnostic quality.
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
+| Lim-4       | — | Runtime errors in compiled code have no source location | Open   |
+| Test-1      | — | `test.lua` reports success when lua-Harness checks fail | Fixed  |
 
 ## Findings
 
@@ -1085,7 +1087,7 @@ follow-up below.
 
 Location: linearizer `for` loop lowering (`ravicomp/src/linearizer.c`, near
 line 2600). The IR pre-decrements the index, then on each iteration does
-`ADDii idx, step` followed by `LIii limit, idx`.
+`ADDii idx, step` followed by `LTii limit, idx`.
 
 When the limit is `math.maxinteger` the increment overflows (signed overflow,
 undefined behaviour in C) and the exit test never succeeds. Lua 5.4 avoids
@@ -2652,6 +2654,74 @@ return t[1]   -- interpreter: 1   compiled: "ov"
 
 Lua leaves the order of assignments in a constructor unspecified, so this is a
 divergence rather than a bug.
+
+### Lim-4 — Runtime errors in compiled code have no source location
+
+Compiled functions carry no line information, so an error message has either
+`?:-1:` or nothing in place of the file and line. Variable names are missing too.
+
+```lua
+local function f(a, b) return a + b end
+f(1, nil)      -- interpreter: file:1: attempt to perform arithmetic on a nil value (local 'b')
+               -- compiled:    ?:-1: attempt to perform arithmetic on a nil value
+f('10', true)  -- interpreter: file:1: attempt to add a 'string' with a 'boolean'
+               -- compiled:    attempt to add a 'string' with a 'boolean'
+```
+
+The second form is raised by the string metamethods through `luaL_error`, which
+adds no prefix when the line is unknown.
+
+## Test suite issues
+
+### Test-1 — `test.lua` reports success when lua-Harness checks fail
+
+Found 2026-12-26, on Windows. The `lua-Harness-*.t` files use
+`tests/comptests/test_assertion.lua`, which prints `not ok` for a failed check but
+does not raise an error or keep a count. `test.lua` therefore prints `SUCCESS` and
+exits with 0, and `run_tests.sh` and CI do not notice.
+
+Reproduce: from `tests/comptests`, run `ravi test.lua` and search the output for
+lines starting with `not ok`. There are 34, and 540 checks pass.
+
+None of the 34 is a wrong result from the compiler:
+
+| Failures | File | Cause |
+|---|---|---|
+| 19 | `lua-Harness-105-string.t` | Wrong setting in `profile.lua` |
+| 14 | `lua-Harness-105-string.t` | Error message has no source location (Lim-4) |
+| 1 | `lua-Harness-201-assign.t` | Global variable left by an earlier test |
+
+- **Setting.** `profile.lua` has `nocvts2n = true`, so the tests expect arithmetic on
+  numeric strings, such as `'10' + 2`, to fail. Ravi allows it, through the string
+  metamethods back-ported from Lua 5.4. Changing the setting is not enough. It is
+  also used for bitwise operations such as `'4' | 1`, which Ravi does reject, both
+  interpreted and compiled. With only the setting changed, `lexico53/string.t`
+  stops with an error.
+- **Source location.** The checks expect `^.*: attempt to`, which needs a prefix that
+  compiled code does not produce. The rest of the message is correct.
+- **Global variable.** The test expects the global `b` to be nil, but it is 6 when
+  the test runs, left over from earlier tests. The test passes when run on its own.
+
+Fix, in the tests only:
+
+1. In `profile.lua`, set `nocvts2n = false` and add `nocvts2n_bitwise = true`.
+2. In `lexico53/string.t` and `lexico53/number.t`, use `nocvts2n_bitwise` for the
+   bitwise checks. These are the conditions that also test for Lua 5.4.
+3. In `lua-Harness-105-string.t`, change the pattern `^.*: attempt to` to `attempt to`.
+4. In `test.lua`, set `b = nil` before `lua-Harness-201-assign.t`.
+5. In `test_assertion.lua`, count failed checks. At the end of `test.lua`, raise an
+   error if there are any.
+
+All 574 checks pass in a full run of `test.lua`, on Windows and on Linux x86-64. With
+step 4 left out, `test.lua` exits with an error that reports the one failure.
+
+Three harness files are disabled in `test.lua`, and stay disabled:
+`lua-Harness-104-number.t` fails to compile because it indexes a number constant to
+check for an error ("invalid type in index"),
+`lua-Harness-212-function.t` uses var args, which are not supported, and
+`lua-Harness-202-expr.t` has 3 failures because a nil `for` loop bound or step gives
+the message "integer expected" instead of naming the bad value (Lim-2). With the
+changes above, all three pass in the interpreter.
 
 ## Areas that matched the interpreter
 

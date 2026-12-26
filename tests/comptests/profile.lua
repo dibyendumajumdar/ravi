@@ -31,7 +31,9 @@ local profile = {
 --]]
 
     nocvtn2s = false,
-    nocvts2n = true,
+    -- Ravi converts strings to numbers in arithmetic but not in bitwise operations
+    nocvts2n = false,
+    nocvts2n_bitwise = true,
 
     compat53 = false,
 --[[

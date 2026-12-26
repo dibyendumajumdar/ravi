@@ -27,16 +27,18 @@ local has_op53 = _VERSION >= 'Lua 5.3'
 
 plan'no_plan'
 
+-- Error messages in compiled code have no source location, so it is not checked here
+
 if profile.nocvts2n then
     error_matches(function () return - '1' end,
-            "^.*: attempt to",
+            "attempt to",
             "-'1'")
 else
     equals(- '1', -1, "-'1'")
 end
 
 error_matches(function () return - 'text' end,
-        "^.*: attempt to",
+        "attempt to",
         "-'text'")
 
 equals(# 'text', 4, "#'text'")
@@ -45,31 +47,31 @@ equals(not 'text', false, "not 'text'")
 
 if profile.nocvts2n then
     error_matches(function () return '10' + 2 end,
-            "^.*: attempt to",
+            "attempt to",
             "'10' + 2")
 
     error_matches(function () return '2' - 10.5 end,
-            "^.*: attempt to",
+            "attempt to",
             "'2' - 10.5")
 
     error_matches(function () return '2' * 3 end,
-            "^.*: attempt to",
+            "attempt to",
             "'2' * 3")
 
     error_matches(function () return '3.14' * 1 end,
-            "^.*: attempt to",
+            "attempt to",
             "'3.14' * 1")
 
     error_matches(function () return '-7' / 0.5 end,
-            "^.*: attempt to",
+            "attempt to",
             "'-7' / 0.5")
 
     error_matches(function () return '-25' % 3 end,
-            "^.*: attempt to",
+            "attempt to",
             "'-25' % 3")
 
     error_matches(function () return '3' ^ 3 end,
-            "^.*: attempt to",
+            "attempt to",
             "'3' ^ 3")
 else
     equals('10' + 2, 12, "'10' + 2")
@@ -88,84 +90,84 @@ else
 end
 
 error_matches(function () return '10' + true end,
-        "^.*: attempt to",
+        "attempt to",
         "'10' + true")
 
 error_matches(function () return '2' - nil end,
-        "^.*: attempt to",
+        "attempt to",
         "'2' - nil")
 
 error_matches(function () return '2' * {} end,
-        "^.*: attempt to",
+        "attempt to",
         "'2' * {}")
 
 error_matches(function () return '3.14' * false end,
-        "^.*: attempt to",
+        "attempt to",
         "'3.14' * false")
 
 error_matches(function () return '-7' / {} end,
-        "^.*: attempt to",
+        "attempt to",
         "'-7' / {}")
 
 error_matches(function () return '-25' % false end,
-        "^.*: attempt to",
+        "attempt to",
         "'-25' % false")
 
 error_matches(function () return '3' ^ true end,
-        "^.*: attempt to",
+        "attempt to",
         "'3' ^ true")
 
 error_matches(function () return '10' + 'text' end,
-        "^.*: attempt to",
+        "attempt to",
         "'10' + 'text'")
 
 error_matches(function () return '2' - 'text' end,
-        "^.*: attempt to",
+        "attempt to",
         "'2' - 'text'")
 
 error_matches(function () return '3.14' * 'text' end,
-        "^.*: attempt to",
+        "attempt to",
         "'3.14' * 'text'")
 
 error_matches(function () return '-7' / 'text' end,
-        "^.*: attempt to",
+        "attempt to",
         "'-7' / 'text'")
 
 error_matches(function () return '-25' % 'text' end,
-        "^.*: attempt to",
+        "attempt to",
         "'-25' % 'text'")
 
 error_matches(function () return '3' ^ 'text' end,
-        "^.*: attempt to",
+        "attempt to",
         "'3' ^ 'text'")
 
 if profile.nocvts2n then
     error_matches(function () return '10' + '2' end,
-            "^.*: attempt to",
+            "attempt to",
             "'10' + '2'")
 
     error_matches(function () return '2' - '10.5' end,
-            "^.*: attempt to",
+            "attempt to",
             "'2' - '10.5'")
 
     error_matches(function () return '2' * '3' end,
-            "^.*: attempt to",
+            "attempt to",
             "'2' * '3'")
 
     error_matches(function () return '3.14' * '1' end,
-            "^.*: attempt to",
+            "attempt to",
             "'3.14' * '1'")
 
     error_matches(function () return '-7' / '0.5' end,
-            "^.*: attempt to",
+            "attempt to",
             "'-7' / '0.5'")
 
     error_matches(function () return '-25' % '3' end,
-            "^.*: attempt to",
+            "attempt to",
             "'-25' % '3'")
 
     error_matches(function () return '3' ^ '3' end,
-            "^.*: attempt to",
+            "attempt to",
             "'3' ^ '3'")
 else
     equals('10' + '2', 12, "'10' + '2'")

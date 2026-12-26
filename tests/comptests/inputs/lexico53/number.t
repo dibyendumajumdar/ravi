@@ -101,7 +101,7 @@ else
     equals(25 // '3', 8, "25 // '3'")
 end
 
-if profile.nocvts2n or _VERSION >= 'Lua 5.4' then
+if profile.nocvts2n_bitwise or _VERSION >= 'Lua 5.4' then
     error_matches(function () return 3 & '7' end,
             "^.*: attempt to",
             "3 & '7'")

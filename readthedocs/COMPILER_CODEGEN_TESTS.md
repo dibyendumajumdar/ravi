@@ -6,7 +6,7 @@ prototype that is not in the repository.
 ## Problem
 
 `tests/comptests/test.lua` tests the compiler (`ravicomp`) by compiling each test
-to machine code and running it. It takes about 100 seconds on Windows.
+to machine code and running it. It takes about 2 minutes on Windows.
 
 Most of that is not spent running the tests. In a profiled run:
 
@@ -167,9 +167,8 @@ Step 3 must come before step 4. Otherwise wrong output can be saved as expected.
 
 ## Changes needed first
 
-- **Instruction name.** The IR dump prints `LIii` for the integer less-than
-  instruction. It should be `LTii` (name table in `ravicomp/src/linearizer.c`). Fixing
-  this first avoids storing the wrong name.
+- **Instruction name (done).** The IR dump printed `LIii` for the integer less-than
+  instruction. It now prints `LTii`.
 - **Compile errors.** When compilation fails, `compiler.compile` prints the message and
   raises whatever value is on top of the Lua stack, usually one of its own arguments. It
   should raise the message. Until then the harness can record that a chunk failed, but
@@ -196,14 +195,14 @@ So the full execution tests stay in `run_tests.sh` and CI.
 This is independent of the design above. Test 77 compiles each expression as its own
 chunk, and MIR parses the 23 KB header every time. Putting 64 expressions in each chunk
 halved the time in a trial of 256 expressions, with the same results. Applied to test 77
-this should bring `test.lua` from about 100 to about 65 seconds, with every expression
+this should bring `test.lua` from about 118 to about 75 seconds, with every expression
 still checked.
 
 ## Implementation steps
 
 Each step can be reviewed and committed separately.
 
-1. Fix the `LIii` name.
+1. Fix the `LIii` name (done).
 2. Add the shared test list and `test_codegen.lua`. Replace the old expected files with
    the IR files and `header.c`.
 3. Add `codegen_ops.lua` and the C files.

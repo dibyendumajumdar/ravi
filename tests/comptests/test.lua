@@ -122,6 +122,7 @@ runfile("inputs/lua-Harness-105-string.t")
 runfile("inputs/lua-Harness-106-table.t")
 runfile("inputs/lua-Harness-108-userdata.t")
 runfile("inputs/lua-Harness-200-examples.t")
+b = nil -- the next test expects this global to be unset
 runfile("inputs/lua-Harness-201-assign.t")
 --runfile("inputs/lua-Harness-202-expr.t")
 runfile("inputs/lua-Harness-211-scope.t")
@@ -132,6 +133,11 @@ runfile("inputs/lua-Harness-222-constructor.t")
 runfile("inputs/lua-Harness-223-iterator.t")
 runfile("inputs/lua-Harness-231-metatable.t")
 runfile("inputs/lua-Harness-232-object.t")
+
+local failed = failed_count()
+if failed > 0 then
+    error(failed .. " lua-Harness checks failed, search the output for 'not ok'")
+end
 
 print 'SUCCESS'
 
