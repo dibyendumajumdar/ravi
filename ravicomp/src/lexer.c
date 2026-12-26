@@ -33,7 +33,7 @@
 #include <math.h>
 
 enum { EOZ = -1 }; /* end of stream */
-#define cast(t, v) ((t)v)
+#define cast(t, v) ((t)(v))
 #define cast_int(v) cast(int, v)
 #define cast_uchar(c) cast(unsigned char, c)
 #define cast_num(n) cast(lua_Number, n)

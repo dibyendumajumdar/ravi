@@ -9,11 +9,10 @@ local constants = {
     '-2147483647', '-2147483648', '-2147483649',
     '4294967294', '4294967295', '4294967296', '4294967297',
     '-4294967294', '-4294967295', '-4294967296', '-4294967297',
-    -- in hexadecimal because the compiler reads these as floats when they are in decimal
-    '0x7ffffffffffffffe', '0x7fffffffffffffff',
-    '-0x7ffffffffffffffe', '-0x7fffffffffffffff',
+    '9223372036854775806', '9223372036854775807',
+    '-9223372036854775806', '-9223372036854775807',
     -- the smallest integer has no literal, so it is a constant expression
-    '-0x7fffffffffffffff-1',
+    '-9223372036854775807-1',
 }
 
 -- K is replaced by the constant. v holds the same value, but not as a constant.
@@ -62,7 +61,7 @@ local checks = {
 
 for _, k in ipairs(constants) do
     -- evaluated at run time so that the expected value is not a constant in compiled code
-    local value = k:find('%w%-1$') and math.mininteger or tonumber(k)
+    local value = k:find('%d%-1$') and math.mininteger or tonumber(k)
     assert(math.type(value) == 'integer', k)
     for _, code in ipairs(checks) do
         code = code:gsub('%f[%w]K%f[%W]', '(' .. k .. ')')

@@ -49,7 +49,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Open   |
 | Bug-13 #286 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) | Open   |
 | Bug-14 #287 | P1 | Local `_ENV` uses the wrong register; string key on a typed array uses the wrong instruction | Fixed   |
-| Bug-15 #288 | P3 | Large decimal integer literals become floats | Open   |
+| Bug-15 #288 | P3 | Large decimal integer literals become floats | Fixed  |
 | Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Open   |
 | Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Open   |
 | Bug-18 #291 | P3 | `@number` cast of an integer-typed expression fails to compile | Open   |
@@ -1427,18 +1427,50 @@ AOT and Debug/ASAN.
 
 ### Bug-15 P3 — Large decimal integer literals become floats
 
-Location: not localised (`ravicomp/src/lexer.c` numeral handling or constant
-emission).
+Status: fixed.
 
-```lua
-return 9223372036854775807   -- interpreter: integer   compiled: 9.2233720368548e+18
-return 9223372036854775806   -- interpreter: integer   compiled: 9.2233720368548e+18
+Location: `ravicomp/src/lexer.c`, the `cast` macro (line 36), as used by `MAXLASTD`
+(line 493) in `l_str2int`.
+
+Decimal literals from 9223372036854775800 to 9223372036854775807 were read as floats,
+on Linux and Windows:
+
+| Expression | Interpreter | Compiled, before the fix |
+|---|---|---|
+| `9223372036854775799` | 9223372036854775799 | 9223372036854775799 |
+| `9223372036854775800` | 9223372036854775800 | 9.2233720368548e+18 |
+| `9223372036854775807` | 9223372036854775807 | 9.2233720368548e+18 |
+| `-9223372036854775807-1` | -9223372036854775808 | -9.2233720368548e+18 |
+| `9223372036854775807 == math.maxinteger` | true | false |
+| `9223372036854775806 == 9223372036854775807` | false | true |
+| `9223372036854775807 // 2` | 4611686018427387903 | 4.6116860184274e+18 |
+| `9223372036854775807 & 1` | 1 | error "number has no integer representation" |
+
+Initialising an `integer` local with such a literal raised "integer expected" when the code
+ran. `for i = 9223372036854775805, 9223372036854775807` was rejected as a non-integer loop.
+`0x7fffffffffffffff` and `math.maxinteger` were correct.
+
+Cause: `l_str2int` accepts a last digit up to `MAXLASTD`, which should be 7, when the digits
+before it equal `LUA_MAXINTEGER / 10`. `MAXLASTD` is `cast_int(LUA_MAXINTEGER % 10)`, but
+`cast` was defined without parentheses around its second argument:
+
+```c
+#define cast(t, v) ((t)v)
 ```
 
-`0x7fffffffffffffff` and `math.maxinteger` are correct. The smallest affected
-magnitude was not determined. A side effect is that
-`for i = 9223372036854775805, 9223372036854775807` is rejected as a
-non-integer loop.
+So this expanded to `((int)LLONG_MAX % 10)`. The cast applied to `LLONG_MAX` alone and gave
+-1, and `-1 % 10` is -1. Every last digit was then too large, so the literal was rejected
+as an integer and read as a float. The same macro in `src/llimits.h` and in
+`ravicomp/src/ast_simplify.c` has the parentheses.
+
+Fix: the macro is now `((t)(v))`. The only other argument in this file that is an expression
+with an operator is in `MAXBY10`, where the result does not change.
+
+The `for` loop above now compiles, but never ends, because its limit is `math.maxinteger`.
+That is Bug-9.
+
+Tests: `tests/comptests/inputs/100_large_integer_literals.lua`.
+`99_integer_constants.lua` now also writes these values in decimal.
 
 ### Bug-16 P3 — `\u{XXX}` escape is rejected by the lexer
 
