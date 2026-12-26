@@ -64,8 +64,8 @@ P3 = minor divergence or diagnostic quality.
 | Bug-27 #309  | P2 | A typed array constructor rejects values that need conversion | Fixed  |
 | Bug-28 #312  | P1 | Swapping typed locals (`a, b = b, a`) loses a value | Fixed  |
 | Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Fixed  |
-| Bug-30       | P2 | `@integer f()` and `@number f()` fail to compile | Open   |
-| Bug-31       | P3 | Integer overflow is undefined behaviour in AOT builds | Open   |
+| Bug-30 #328  | P2 | `@integer f()` and `@number f()` fail to compile | Open   |
+| Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
