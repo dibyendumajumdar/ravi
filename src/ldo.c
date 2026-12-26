@@ -252,6 +252,17 @@ void luaD_shrinkstack (lua_State *L) {
 }
 
 
+/*
+** Check whether there is room to run a simple function (such as a
+** finalizer): BASIC_STACK_SIZE slots in the Lua stack and 4 levels of C
+** calls. (A JIT-compiled function uses two levels.)
+*/
+int luaD_checkminstack (lua_State *L) {
+  return (L->nCcalls < LUAI_MAXCCALLS - 4 &&
+          L->top - L->stack <= LUAI_MAXSTACK - BASIC_STACK_SIZE - EXTRA_STACK);
+}
+
+
 void luaD_inctop (lua_State *L) {
   luaD_checkstack(L, 1);
   L->top++;

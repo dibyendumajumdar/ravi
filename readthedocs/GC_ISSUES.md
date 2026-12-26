@@ -33,7 +33,7 @@ the other issue documents.
 | GC-4 #317 | P1 | Loading a binary chunk through a reader function uses freed strings | Both | Fixed |
 | GC-5 #318 | P2 | `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer | Both | Fixed |
 | GC-6 #319 | P2 | A finalizer can close a file while it is being read | Both | Fixed |
-| GC-7 #320 | P2 | A finalizer that runs near the C stack limit is lost | Both | Open |
+| GC-7 #320 | P2 | A finalizer that runs near the C stack limit is lost | Both | Fixed |
 | GC-8 #321 | P2 | Loading binary chunks never runs the collector | Both | Open |
 | GC-9 #322 | P3 | The upvalue barrier ages objects in incremental mode | Incremental | Open |
 
@@ -976,12 +976,11 @@ and on Windows x64 (Visual Studio):
 
 ### GC-7 P2 — A finalizer that runs near the C stack limit is lost
 
-Location: `src/lgc.c`, `finishgencycle` (line 1327) and the `GCScallfin` case of
-`singlestep` (line 1720).
+Location: `src/lgc.c`, `finishgencycle` and the `GCScallfin` case of `singlestep`.
 
-The collector does not check that there is room to call a finalizer. `GCTM` first
-removes the object from the pending list. If the call then fails with a C stack
-overflow, the error is discarded and the finalizer is never tried again.
+The collector did not check that there was room to call a finalizer. `GCTM` first
+removes the object from the pending list. If the call then failed with a C stack
+overflow, the error was discarded and the finalizer was never tried again.
 
 ```lua
 local created, ran = 0, 0
@@ -1002,10 +1001,124 @@ assert(created == ran)
 ```
 
 Expected: both counts are equal, as in Lua 5.5. Actual: 122 objects created, 121
-finalized. Use a Release build: the Debug/ASAN build runs out of native stack first.
+finalized, with `ravi.jit(false)`. Use a Release build: the Debug/ASAN build can run out
+of native stack first. With `ravi.auto(true,1)` compiled functions use more C levels, and
+this example happens to stop at a level where nothing is lost; other nestings do lose a
+finalizer.
+
+The same happened when the Lua stack was almost full: the call failed with a stack
+overflow and the finalizer was lost.
 
 Upstream: `a5522f06`, "GC checks stack space before running finalizer";
 `2a7cf4f3`, "More effort in avoiding errors in finalizers".
+
+#### Fix
+
+Status: fixed.
+
+The collector now checks that there is room before calling finalizers. If there is not,
+the objects stay in the pending list (`tobefnz`), and a later cycle finalizes them.
+This ports `a5522f06`, with a larger C stack margin.
+
+A new function in `src/ldo.c`, declared in `src/ldo.h`:
+
+```c
+/*
+** Check whether there is room to run a simple function (such as a
+** finalizer): BASIC_STACK_SIZE slots in the Lua stack and 4 levels of C
+** calls. (A JIT-compiled function uses two levels.)
+*/
+int luaD_checkminstack (lua_State *L) {
+  return (L->nCcalls < LUAI_MAXCCALLS - 4 &&
+          L->top - L->stack <= LUAI_MAXSTACK - BASIC_STACK_SIZE - EXTRA_STACK);
+}
+```
+
+In `src/lgc.c`, `finishgencycle` (generational mode):
+
+```c
+  if (!g->gcemergency && luaD_checkminstack(L))
+    callallpendingfinalizers(L);
+```
+
+and the `GCScallfin` case of `singlestep` (incremental mode):
+
+```c
+      if (g->tobefnz && !g->gcemergency && luaD_checkminstack(L)) {
+```
+
+When the check fails, `singlestep` takes the existing `else` branch, which ends the cycle.
+This is what already happens in an emergency collection, so pending objects that outlive a
+cycle are not a new state: `atomic` marks them again (`markbeingfnz`) in the next one.
+
+`luaC_freeallobjects` does not check, because there is no later cycle when the state is
+being closed.
+
+#### Why 4 levels
+
+Upstream reserves 2. In Ravi, a call to a JIT-compiled function counts twice in
+`nCcalls`: once in `luaD_call` and once in `luaD_precall`. A finalizer that calls one
+function or metamethod therefore needs 4 levels when both are compiled. With a margin of
+2, 56 of 120 combinations of finalizer and nesting still lost a finalizer with
+`ravi.auto(true,1)`; with 4, none did.
+
+The margin only covers simple finalizers. One that nests calls more deeply can still
+fail near the limit, as in Lua 5.5.
+
+#### Effect on programs
+
+- A finalizer can run later than before, but only when the stack is almost full.
+- `collectgarbage()` called that deep can return with finalizers still pending. The next
+  collection made with enough room runs them.
+
+#### Differences from upstream
+
+- The margin is 4 levels instead of 2.
+- The Lua stack is checked by the slots in use, not by the allocated size
+  (`stacksize`). The allocated size can be at the limit while most of the stack is free,
+  and finalizers would then be postponed without need.
+- `2a7cf4f3` is not ported. It allocates the stack slots and `CallInfo`s before the call,
+  so that a finalizer is not lost when memory runs out. It is a different failure, needs
+  changes to `luaE_extendCI` and `luaD_growstack`, and its tests need functions that
+  Ravi's `ltests` does not have. It can be handled separately if wanted.
+
+#### Cost
+
+Two comparisons, made only when a cycle ends or finalizers are about to be called.
+
+#### Alternatives considered
+
+- **Put the object back in the list when the call fails.** The finalizer can have run in
+  part, and would run twice.
+- **Raise the C stack limit while finalizers run.** Ravi lowered `LUAI_MAXCCALLS` to 125,
+  and this would use native stack beyond it.
+
+#### Tests
+
+`tests/language/gc7_finalizer_stack.lua`, run from `tests/run_tests.sh` with the JIT
+disabled and enabled. In incremental and generational modes, it checks that every
+finalizer runs when objects are created and collected:
+
+1. At each level of nesting until the C stack overflows, through a C function callback, a
+   metamethod and coroutines, from three starting levels. The finalizers are a simple
+   one, and ones that call a function, a metamethod and `pcall`, or use `defer`.
+2. With 25 to 50 slots left in the Lua stack.
+
+#### Validation
+
+Tested 2026-12-26 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without readline)
+and on Windows x64 (Visual Studio):
+
+- The new test fails on the unmodified sources and passes with the fix, with
+  `ravi.jit(false)` and with `ravi.auto(true,1)` in the MIR JIT Release build on both
+  systems, and in the no-JIT Debug build with ASAN on Linux. It takes about 1 second in
+  Release.
+- The example above fails on the unmodified sources with `ravi.jit(false)` on both
+  systems, and passes with the fix.
+- With the fix, every entry in `tests/run_tests.sh` passes on the MIR JIT Release build
+  on both systems. On the no-JIT Debug build with ASAN and `ltests` (leak detection
+  off), `gc.lua`, `gengc.lua`, `closure.lua`, `coroutine.lua`, `nextvar.lua`,
+  `events.lua`, `calls.lua` and `files.lua` pass.
 
 ### GC-8 P2 — Loading binary chunks never runs the collector
 
