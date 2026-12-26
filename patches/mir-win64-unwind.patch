@@ -1,0 +1,570 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c518f74..1a5458a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -142,6 +142,11 @@ target_link_libraries(io_test mir)
+ add_test(simplify-test simplify_test)
+ add_test(fp-op-test fp_op_test)
+ add_test(multi-ret-test multi_ret_test)
++if(WIN32)
++  add_executable (win64_unwind_test "mir-tests/win64-unwind.c")
++  target_link_libraries(win64_unwind_test mir)
++  add_test(win64-unwind-test win64_unwind_test)
++endif()
+ add_test(scan-test scan_test)
+ add_test(io-test io_test)
+ 
+diff --git a/GNUmakefile b/GNUmakefile
+index 4c4eabb..6034ea5 100644
+--- a/GNUmakefile
++++ b/GNUmakefile
+@@ -17,6 +17,7 @@ OBJO=-o #trailing space is important
+ EXEO=-o #trailing space is important
+ ifeq ($(OS),Windows_NT)
+   EXE=.exe
++  WIN64-UNWIND-TEST=win64-unwind-test
+   ifeq ($(CC),cc)
+     ifeq ($(findstring MINGW,$(UNAME_S)),MINGW)
+       CC=gcc
+@@ -201,7 +202,7 @@ endif
+ clean: clean-mir clean-c2m clean-utils clean-l2m clean-adt-tests clean-mir-tests clean-mir2c-test clean-bench
+ 	$(RM) $(EXECUTABLES) $(BUILD_DIR)/libmir.$(LIBSUFF) $(BUILD_DIR)/$(SOLIB)
+ 
+-test: header-test readme-example-test mir-bin-run-test aarch64-far-branch-test gen-c2mir-log-test gen-lazy-test scan-number-test scan-func-context-test multi-ret-test c2mir-test
++test: header-test readme-example-test mir-bin-run-test aarch64-far-branch-test gen-c2mir-log-test gen-lazy-test scan-number-test scan-func-context-test multi-ret-test $(WIN64-UNWIND-TEST) c2mir-test
+ 
+ test-all: adt-test simplify-test fp-op-test io-test scan-test mir2c-test $(L2M-TEST) test
+ 
+@@ -398,7 +399,7 @@ clean-mir-tests: clean-mir-utility-tests clean-mir-interp-tests clean-mir-gen-te
+ 
+ # ------------------ MIR utility tests ------------------------
+ 
+-.PHONY: simplify-test fp-op-test multi-ret-test scan-test scan-number-test scan-func-context-test io-test ssa-combine-loop-phi-test aarch64-mem-disp-test aarch64-far-branch-test clean-mir-utility-tests
++.PHONY: simplify-test fp-op-test multi-ret-test win64-unwind-test scan-test scan-number-test scan-func-context-test io-test ssa-combine-loop-phi-test aarch64-mem-disp-test aarch64-far-branch-test clean-mir-utility-tests
+ 
+ simplify-test: $(BUILD_DIR)/mir.$(OBJSUFF) $(SRC_DIR)/mir-tests/simplify.c
+ 	$(COMPILE_AND_LINK) $^ $(EXEO)$(BUILD_DIR)/simplify-test $(LDLIBS) && $(BUILD_DIR)/simplify-test$(EXE)
+@@ -409,6 +410,9 @@ fp-op-test: $(BUILD_DIR)/mir.$(OBJSUFF) $(SRC_DIR)/mir-tests/fp-op-test.c
+ multi-ret-test: $(BUILD_DIR)/mir.$(OBJSUFF) $(SRC_DIR)/mir-tests/multi-ret-test.c
+ 	$(COMPILE_AND_LINK) $^ $(EXEO)$(BUILD_DIR)/multi-ret-test $(LDLIBS) && $(BUILD_DIR)/multi-ret-test$(EXE)
+ 
++win64-unwind-test: $(BUILD_DIR)/mir.$(OBJSUFF) $(BUILD_DIR)/mir-gen.$(OBJSUFF) $(SRC_DIR)/mir-tests/win64-unwind.c
++	$(COMPILE_AND_LINK) $^ $(EXEO)$(BUILD_DIR)/win64-unwind-test $(LDLIBS) && $(BUILD_DIR)/win64-unwind-test$(EXE)
++
+ hello-test: $(BUILD_DIR)/mir.$(OBJSUFF) $(BUILD_DIR)/mir-gen.$(OBJSUFF) $(SRC_DIR)/mir-tests/hello.c
+ 	$(COMPILE_AND_LINK) $^ $(EXEO)$(BUILD_DIR)/hello-test $(LDLIBS) && $(BUILD_DIR)/hello-test$(EXE)
+ 
+@@ -434,7 +438,7 @@ io-test: $(BUILD_DIR)/mir.$(OBJSUFF) $(SRC_DIR)/mir-tests/io.c
+ 
+ clean-mir-utility-tests:
+ 	$(RM) $(BUILD_DIR)/run-test$(EXE) $(BUILD_DIR)/simplify-test$(EXE) $(BUILD_DIR)/fp-op-test$(EXE)
+-	$(RM) $(BUILD_DIR)/multi-ret-test$(EXE) $(BUILD_DIR)/hello-test$(EXE)
++	$(RM) $(BUILD_DIR)/multi-ret-test$(EXE) $(BUILD_DIR)/win64-unwind-test$(EXE) $(BUILD_DIR)/hello-test$(EXE)
+ 	$(RM) $(BUILD_DIR)/scan-test$(EXE) $(BUILD_DIR)/scan-number-test$(EXE) $(BUILD_DIR)/scan-func-context-test$(EXE) $(BUILD_DIR)/io-test$(EXE)
+ 	$(RM) $(BUILD_DIR)/aarch64-mem-disp-test$(EXE) $(BUILD_DIR)/aarch64-far-branch-test$(EXE)
+ 
+diff --git a/mir-gen-x86_64.c b/mir-gen-x86_64.c
+index 7641fae..90ef93f 100644
+--- a/mir-gen-x86_64.c
++++ b/mir-gen-x86_64.c
+@@ -63,6 +63,15 @@ static const int spill_space_size = 0;
+ #else
+ static const int reg_save_area_size = 0;
+ static const int spill_space_size = 32;
++/* Windows unwind info can describe registers saved only up to 240 bytes below the frame pointer.
++   So when FP is required, callee saved regs are put right below the saved bp and the stack slots
++   are put after them (in the layout above the slots go first).  Slot offsets are used before we
++   know what regs should be saved, therefore we reserve space for all of them (7 int and 10 xmm
++   regs, multiple of 16 bytes) if there are slots. */
++static const int win_saved_regs_area_size = 224;
++/* Max size of UNWIND_INFO: header, 7 int regs (2 codes each), 10 xmm regs (2), setting FP (1),
++   allocation (up to 3), and bp push (1).  Saves with 32-bit offsets need one more code. */
++#define WIN_MAX_UNWIND_INFO_SIZE (4 + 2 * (17 * 3 + 5))
+ #endif
+ 
+ static const MIR_insn_code_t target_io_dup_op_insn_codes[] = {
+@@ -648,6 +657,10 @@ struct target_ctx {
+   VARR (uint64_t) * abs_address_locs;
+   VARR (MIR_code_reloc_t) * relocs;
+   VARR (call_ref_t) * call_refs;
++#ifdef _WIN32
++  uint32_t unwind_info_len, function_entry_disp; /* zero if there is no unwind info */
++  uint8_t unwind_info[WIN_MAX_UNWIND_INFO_SIZE];
++#endif
+ };
+ 
+ #define alloca_p gen_ctx->target_ctx->alloca_p
+@@ -674,6 +687,9 @@ static MIR_disp_t target_get_stack_slot_offset (gen_ctx_t gen_ctx, MIR_type_t ty
+   /* slot is 0, 1, ... */
+   if (keep_fp_p)
+     return -((MIR_disp_t) (slot + (type == MIR_T_LD ? 2 : 1)) * 8
++#ifdef _WIN32
++             + win_saved_regs_area_size
++#endif
+              + (curr_func_item->u.func->vararg_p ? reg_save_area_size : 0));
+   return (MIR_disp_t) slot * 8;
+ }
+@@ -1156,6 +1172,105 @@ static void dsave (gen_ctx_t gen_ctx, MIR_insn_t anchor, int disp, MIR_reg_t har
+            _MIR_new_var_op (ctx, hard_reg));
+ }
+ 
++#ifdef _WIN32
++/* Generation of UNWIND_INFO and RUNTIME_FUNCTION for the current function.  They permit the OS to
++   unwind stack through the generated code, e.g. for longjmp, SEH, C++ exceptions, and debuggers.
++   See https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64.  We describe only the
++   function frame after the prologue.  Therefore the prologue size in the info is zero and the
++   unwind codes are not required to correspond to the prologue insns. */
++enum {
++  UWOP_PUSH_NONVOL = 0,
++  UWOP_ALLOC_LARGE = 1,
++  UWOP_SET_FPREG = 3,
++  UWOP_SAVE_NONVOL = 4,
++  UWOP_SAVE_NONVOL_FAR = 5,
++  UWOP_SAVE_XMM128 = 8,
++  UWOP_SAVE_XMM128_FAR = 9,
++};
++
++static void set_unwind_value (uint8_t *addr, uint64_t v, int nb) { /* little endian */
++  for (; nb > 0; nb--, v >>= 8) *addr++ = (uint8_t) v;
++}
++
++static void add_unwind_code (gen_ctx_t gen_ctx, int op, int info) {
++  struct target_ctx *t = gen_ctx->target_ctx;
++
++  gen_assert (t->unwind_info_len + 2 <= WIN_MAX_UNWIND_INFO_SIZE);
++  t->unwind_info[t->unwind_info_len++] = 0; /* prologue offset */
++  t->unwind_info[t->unwind_info_len++] = (uint8_t) (info << 4 | op);
++}
++
++static void add_unwind_value (gen_ctx_t gen_ctx, uint64_t v, int nb) {
++  struct target_ctx *t = gen_ctx->target_ctx;
++
++  gen_assert (t->unwind_info_len + nb <= WIN_MAX_UNWIND_INFO_SIZE);
++  set_unwind_value (&t->unwind_info[t->unwind_info_len], v, nb);
++  t->unwind_info_len += nb;
++}
++
++static void start_unwind_info (gen_ctx_t gen_ctx) {
++  add_unwind_value (gen_ctx, 1, 4); /* version 1, no handlers, the rest will be set up later */
++}
++
++/* Hard REG was saved at OFFSET from the frame base. */
++static void add_unwind_saved_reg (gen_ctx_t gen_ctx, MIR_reg_t reg, uint64_t offset) {
++  int xmm_p = reg >= XMM0_HARD_REG;
++  int info = (int) (xmm_p ? reg - XMM0_HARD_REG : reg), scale = xmm_p ? 16 : 8;
++
++  gen_assert (offset % scale == 0);
++  if (offset / scale <= UINT16_MAX) {
++    add_unwind_code (gen_ctx, xmm_p ? UWOP_SAVE_XMM128 : UWOP_SAVE_NONVOL, info);
++    add_unwind_value (gen_ctx, offset / scale, 2);
++  } else {
++    add_unwind_code (gen_ctx, xmm_p ? UWOP_SAVE_XMM128_FAR : UWOP_SAVE_NONVOL_FAR, info);
++    add_unwind_value (gen_ctx, offset, 4);
++  }
++}
++
++/* FRAME_SIZE is distance from the frame base to the saved bp if FP is used, otherwise to the return
++   address. */
++static void finish_unwind_info (gen_ctx_t gen_ctx, uint64_t frame_size) {
++  struct target_ctx *t = gen_ctx->target_ctx;
++
++  if (keep_fp_p) {
++    gen_assert (frame_size % 16 == 0 && frame_size <= 240);
++    t->unwind_info[3] = (uint8_t) (frame_size / 16 << 4 | FP_HARD_REG);
++    add_unwind_code (gen_ctx, UWOP_SET_FPREG, 0);
++  }
++  gen_assert (frame_size % 8 == 0 && frame_size != 0);
++  if (frame_size / 8 <= UINT16_MAX) {
++    add_unwind_code (gen_ctx, UWOP_ALLOC_LARGE, 0);
++    add_unwind_value (gen_ctx, frame_size / 8, 2);
++  } else {
++    add_unwind_code (gen_ctx, UWOP_ALLOC_LARGE, 1);
++    add_unwind_value (gen_ctx, frame_size, 4);
++  }
++  if (keep_fp_p) add_unwind_code (gen_ctx, UWOP_PUSH_NONVOL, FP_HARD_REG);
++  t->unwind_info[2] = (uint8_t) ((t->unwind_info_len - 4) / 2); /* number of codes */
++}
++
++/* Add UNWIND_INFO and RUNTIME_FUNCTION to the end of the function code. */
++static uint8_t *output_unwind_info (gen_ctx_t gen_ctx, size_t *len) {
++  struct target_ctx *t = gen_ctx->target_ctx;
++  uint8_t function_entry[12];
++  size_t info_disp, code_len = *len;
++
++  if (t->unwind_info_len == 0) return VARR_ADDR (uint8_t, result_code);
++  gen_assert (code_len == VARR_LENGTH (uint8_t, result_code));
++  while (VARR_LENGTH (uint8_t, result_code) % 4 != 0) VARR_PUSH (uint8_t, result_code, 0);
++  info_disp = VARR_LENGTH (uint8_t, result_code);
++  VARR_PUSH_ARR (uint8_t, result_code, t->unwind_info, t->unwind_info_len);
++  while (VARR_LENGTH (uint8_t, result_code) % 4 != 0) VARR_PUSH (uint8_t, result_code, 0);
++  t->function_entry_disp = (uint32_t) VARR_LENGTH (uint8_t, result_code);
++  set_unwind_value (&function_entry[0], 0, 4);         /* start of the function */
++  set_unwind_value (&function_entry[4], code_len, 4);  /* its end */
++  set_unwind_value (&function_entry[8], info_disp, 4); /* its UNWIND_INFO */
++  VARR_PUSH_ARR (uint8_t, result_code, function_entry, sizeof (function_entry));
++  *len = VARR_LENGTH (uint8_t, result_code);
++  return VARR_ADDR (uint8_t, result_code);
++}
++#endif
++
+ static void target_make_prolog_epilog (gen_ctx_t gen_ctx, bitmap_t used_hard_regs,
+                                        size_t stack_slots_num) {
+   MIR_context_t ctx = gen_ctx->ctx;
+@@ -1168,9 +1283,15 @@ static void target_make_prolog_epilog (gen_ctx_t gen_ctx, bitmap_t used_hard_reg
+   MIR_reg_t base_reg;
+   int64_t bp_saved_reg_offset, offset;
+   size_t i, service_area_size, saved_hard_regs_size, stack_slots_size, block_size;
++#ifdef _WIN32
++  int64_t frame_base_offset; /* offset of the unwind frame base from base_reg */
++#endif
+ 
+   assert (curr_func_item->item_type == MIR_func_item);
+   func = curr_func_item->u.func;
++#ifdef _WIN32
++  gen_ctx->target_ctx->unwind_info_len = gen_ctx->target_ctx->function_entry_disp = 0;
++#endif
+   for (i = saved_hard_regs_size = 0; i <= R15_HARD_REG; i++)
+     if (!target_call_used_hard_reg_p ((MIR_reg_t) i, MIR_T_UNDEF)
+         && bitmap_bit_p (used_hard_regs, i))
+@@ -1219,11 +1340,17 @@ static void target_make_prolog_epilog (gen_ctx_t gen_ctx, bitmap_t used_hard_reg
+   stack_slots_size = stack_slots_num * 8;
+   if (!keep_fp_p) stack_slots_size = (stack_slots_size + 15) / 16 * 16;
+   /* stack slots, and saved regs as multiple of 16 bytes: */
++#ifdef _WIN32
++  if (keep_fp_p && stack_slots_num != 0) saved_hard_regs_size = win_saved_regs_area_size;
++#endif
+   block_size = (stack_slots_size + saved_hard_regs_size + 15) / 16 * 16;
+   new_insn = MIR_new_insn (ctx, MIR_SUB, sp_reg_op, sp_reg_op,
+                            MIR_new_int_op (ctx, block_size + service_area_size));
+   gen_add_insn_before (gen_ctx, anchor, new_insn); /* sp -= block size + service_area_size */
+   bp_saved_reg_offset = block_size;
++#ifdef _WIN32
++  if (keep_fp_p && stack_slots_num != 0) bp_saved_reg_offset = win_saved_regs_area_size;
++#endif
+ #ifdef MIR_NO_RED_ZONE_ABI
+   if (keep_fp_p) {
+     new_insn
+@@ -1260,6 +1387,8 @@ static void target_make_prolog_epilog (gen_ctx_t gen_ctx, bitmap_t used_hard_reg
+   offset = keep_fp_p ? -bp_saved_reg_offset : (int64_t) stack_slots_size;
+   base_reg = keep_fp_p ? FP_HARD_REG : SP_HARD_REG;
+ #ifdef _WIN32
++  frame_base_offset = keep_fp_p ? -win_saved_regs_area_size : 0;
++  start_unwind_info (gen_ctx);
+   for (i = XMM0_HARD_REG; i <= XMM15_HARD_REG; i++)
+     if (!target_call_used_hard_reg_p ((MIR_reg_t) i, MIR_T_UNDEF)
+         && bitmap_bit_p (used_hard_regs, i)) {
+@@ -1268,6 +1397,7 @@ static void target_make_prolog_epilog (gen_ctx_t gen_ctx, bitmap_t used_hard_reg
+                                                             MIR_NON_VAR, 1),
+                                        _MIR_new_var_op (ctx, (MIR_reg_t) i));
+       gen_add_insn_before (gen_ctx, anchor, new_insn); /* disp(bp|sp) = saved hard reg */
++      add_unwind_saved_reg (gen_ctx, (MIR_reg_t) i, offset - frame_base_offset);
+       offset += 16;
+     }
+ #endif
+@@ -1279,8 +1409,18 @@ static void target_make_prolog_epilog (gen_ctx_t gen_ctx, bitmap_t used_hard_reg
+                         _MIR_new_var_mem_op (ctx, MIR_T_I64, offset, base_reg, MIR_NON_VAR, 1),
+                         _MIR_new_var_op (ctx, (MIR_reg_t) i));
+       gen_add_insn_before (gen_ctx, anchor, new_insn); /* disp(bp|sp) = saved hard reg */
++#ifdef _WIN32
++      add_unwind_saved_reg (gen_ctx, (MIR_reg_t) i, offset - frame_base_offset);
++#endif
+       offset += 8;
+     }
++#ifdef _WIN32
++  if (func->jret_p) /* no return address: the frame can not be described */
++    gen_ctx->target_ctx->unwind_info_len = 0;
++  else
++    finish_unwind_info (gen_ctx,
++                        keep_fp_p ? win_saved_regs_area_size : block_size + service_area_size);
++#endif
+   /* Epilogue: */
+   for (anchor = DLIST_TAIL (MIR_insn_t, func->insns); anchor != NULL;
+        anchor = DLIST_PREV (MIR_insn_t, anchor))
+@@ -2978,7 +3118,12 @@ static uint8_t *target_translate (gen_ctx_t gen_ctx, size_t *len) {
+ #endif
+     }
+   }
++#ifdef _WIN32
++  translate_finish (gen_ctx, len);
++  return output_unwind_info (gen_ctx, len);
++#else
+   return translate_finish (gen_ctx, len);
++#endif
+ }
+ 
+ static void store_call_ref (gen_ctx_t gen_ctx, MIR_item_t ref_func_item, uint8_t *call_addr) {
+@@ -3022,6 +3167,11 @@ static void target_rebase (gen_ctx_t gen_ctx, uint8_t *base) {
+                         VARR_ADDR (MIR_code_reloc_t, relocs));
+   change_calls (gen_ctx, base);
+   gen_setup_lrefs (gen_ctx, base);
++#ifdef _WIN32
++  if (gen_ctx->target_ctx->function_entry_disp != 0)
++    _MIR_register_unwind_table (gen_ctx->ctx, base,
++                                base + gen_ctx->target_ctx->function_entry_disp);
++#endif
+ }
+ 
+ static void target_change_to_direct_calls (MIR_context_t ctx) {
+diff --git a/mir-tests/win64-unwind.c b/mir-tests/win64-unwind.c
+new file mode 100644
+index 0000000..cbc4f3a
+--- /dev/null
++++ b/mir-tests/win64-unwind.c
+@@ -0,0 +1,173 @@
++/* Unwinding stack through generated code on Win64.  Each generated function is checked for correct
++   execution, for restoring the caller context by the OS unwinder, and for longjmp through it.  */
++#include "../mir.h"
++#include "../mir-gen.h"
++
++#if !defined(_WIN32) || !(defined(_M_X64) || defined(__x86_64__))
++int main (void) { return 0; }
++#else
++#define WIN32_LEAN_AND_MEAN
++#include <windows.h>
++#include <setjmp.h>
++#include <stdio.h>
++#include <string.h>
++
++enum { RETURN, WALK, JUMP };
++static int mode, fails, walked_p, faulted_p;
++static jmp_buf env;
++static CONTEXT caller_ctx;
++static int64_t (*volatile func) (int64_t, double, void *);
++static char code[1 << 16];
++
++/* Change CTX to the context of the caller.  */
++static void unwind_frame (CONTEXT *ctx) {
++  DWORD64 base, frame;
++  void *data;
++  PRUNTIME_FUNCTION entry = RtlLookupFunctionEntry (ctx->Rip, &base, NULL);
++
++  if (entry != NULL) {
++    RtlVirtualUnwind (UNW_FLAG_NHANDLER, base, ctx->Rip, entry, ctx, &data, &frame, NULL);
++  } else { /* a leaf function without a frame */
++    ctx->Rip = *(DWORD64 *) ctx->Rsp;
++    ctx->Rsp += 8;
++  }
++}
++
++static void check_context (const CONTEXT *ctx) {
++  const CONTEXT *c = &caller_ctx;
++
++  if (ctx->Rsp != c->Rsp || ctx->Rbp != c->Rbp || ctx->Rbx != c->Rbx || ctx->Rsi != c->Rsi
++      || ctx->Rdi != c->Rdi || ctx->R12 != c->R12 || ctx->R13 != c->R13 || ctx->R14 != c->R14
++      || ctx->R15 != c->R15 || memcmp (&ctx->Xmm6, &c->Xmm6, 10 * sizeof (c->Xmm6)) != 0) {
++    fprintf (stderr, "  wrong caller context after unwinding\n");
++    fails++;
++  }
++}
++
++static int64_t callback (int64_t v) {
++  if (mode == JUMP) longjmp (env, 1);
++  if (mode == WALK) {
++    CONTEXT ctx;
++    RtlCaptureContext (&ctx);
++    unwind_frame (&ctx); /* to the generated code */
++    unwind_frame (&ctx); /* to call_func */
++    check_context (&ctx);
++    walked_p = 1;
++  }
++  return v;
++}
++
++/* Return from the faulted generated function to its caller.  */
++static LONG CALLBACK fault_handler (EXCEPTION_POINTERS *p) {
++  if (!faulted_p && p->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) {
++    faulted_p = 1;
++    unwind_frame (p->ContextRecord);
++    check_context (p->ContextRecord);
++    p->ContextRecord->Rax = 42;
++    return EXCEPTION_CONTINUE_EXECUTION;
++  }
++  return EXCEPTION_CONTINUE_SEARCH;
++}
++
++#ifdef _MSC_VER
++__declspec(noinline)
++#else
++__attribute__ ((noinline))
++#endif
++static int64_t call_func (void *addr) {
++  int64_t res;
++  RtlCaptureContext (&caller_ctx);
++  res = func (3, 0.5, addr);
++  return res + 1; /* prevent a tail call */
++}
++
++/* Generate function with N int and N fp values living through a callback call (or, if there is no
++   call, through a memory load).  */
++static int64_t gen_program (int n, int call_p, int alloca_p) {
++  char *s = code;
++  int64_t iv = 3, res = 0;
++  double dv = 0.5, dres = 0.0;
++
++  s += sprintf (s, "m: module\np: proto i64, i64:v\nimport cb\nexport f\n");
++  s += sprintf (s, "f: func i64, i64:a, d:x, i64:addr\nlocal i64:r, i64:t, i64:m, d:dr\n");
++  for (int i = 0; i < n; i++) s += sprintf (s, "local i64:i%d, d:d%d\n", i, i);
++  if (alloca_p) s += sprintf (s, "alloca m, 4000\nmov i64:(m), a\nmov i64:3992(m), a\n");
++  for (int i = 0; i < n; i++) {
++    s += i == 0 ? sprintf (s, "mul i0, a, a\n") : sprintf (s, "mul i%d, i%d, a\n", i, i - 1);
++    s += sprintf (s, "add i%d, i%d, %d\n", i, i, i);
++    s += i == 0 ? sprintf (s, "dadd d0, x, x\n") : sprintf (s, "dadd d%d, d%d, x\n", i, i - 1);
++    iv = (int64_t) ((uint64_t) iv * 3 + i);
++    dv += 0.5;
++    res = (int64_t) ((uint64_t) res * 7 + (uint64_t) iv);
++    dres = dres + dv * dv;
++  }
++  s += call_p ? sprintf (s, "call p, cb, r, 5\n") : sprintf (s, "mov r, i64:(addr)\n");
++  s += sprintf (s, "mov t, 0\ndmov dr, 0.0\n");
++  for (int i = 0; i < n; i++)
++    s += sprintf (s, "mul t, t, 7\nadd t, t, i%d\ndmul d%d, d%d, d%d\ndadd dr, dr, d%d\n", i, i, i,
++                  i, i);
++  s += sprintf (s, "add t, t, r\nd2i r, dr\nadd t, t, r\n");
++  if (alloca_p) s += sprintf (s, "add t, t, i64:(m)\nadd t, t, i64:3992(m)\n");
++  s += sprintf (s, "ret t\nendfunc\nendmodule\n");
++  return (int64_t) ((uint64_t) res + 5 + (uint64_t) (int64_t) dres + (alloca_p ? 6 : 0));
++}
++
++static void check (int n, int call_p, int alloca_p, int level) {
++  MIR_context_t ctx = MIR_init ();
++  MIR_module_t m;
++  int64_t v, expected = gen_program (n, call_p, alloca_p), five = 5;
++  int start_fails = fails;
++
++  MIR_scan_string (ctx, code);
++  m = DLIST_TAIL (MIR_module_t, *MIR_get_module_list (ctx));
++  MIR_load_module (ctx, m);
++  MIR_load_external (ctx, "cb", callback);
++  MIR_gen_init (ctx);
++  MIR_gen_set_optimize_level (ctx, level);
++  MIR_link (ctx, MIR_set_gen_interface, NULL);
++  for (MIR_item_t f = DLIST_HEAD (MIR_item_t, m->items); f != NULL; f = DLIST_NEXT (MIR_item_t, f))
++    if (f->item_type == MIR_func_item) func = f->addr;
++  MIR_gen_finish (ctx);
++  walked_p = faulted_p = 0;
++  mode = RETURN;
++  if ((v = call_func (&five) - 1) != expected) {
++    fprintf (stderr, "  result %lld, expected %lld\n", (long long) v, (long long) expected);
++    fails++;
++  }
++  if (!call_p) {
++    if (call_func (NULL) != 43 || !faulted_p) {
++      fprintf (stderr, "  no return from the faulted function\n");
++      fails++;
++    }
++  } else {
++    mode = WALK;
++    if (call_func (&five) - 1 != expected || !walked_p) {
++      fprintf (stderr, "  wrong result after stack walk\n");
++      fails++;
++    }
++    mode = JUMP;
++    if (setjmp (env) == 0) {
++      call_func (&five);
++      fprintf (stderr, "  no longjmp\n");
++      fails++;
++    }
++  }
++  MIR_finish (ctx);
++  if (fails != start_fails)
++    fprintf (stderr, "failed: %d values, call=%d, alloca=%d, -O%d\n", n, call_p, alloca_p, level);
++}
++
++int main (void) {
++  static const int ns[] = {0, 1, 4, 9, 16, 60};
++
++  AddVectoredExceptionHandler (1, fault_handler);
++  for (int level = 0; level <= 3; level++)
++    for (size_t i = 0; i < sizeof (ns) / sizeof (ns[0]); i++)
++      for (int alloca_p = 0; alloca_p <= 1; alloca_p++) {
++        check (ns[i], TRUE, alloca_p, level);
++        check (ns[i], FALSE, alloca_p, level);
++      }
++  fprintf (stderr, "win64 unwind test: %s\n", fails == 0 ? "OK" : "FAIL");
++  return fails != 0;
++}
++#endif
+diff --git a/mir.c b/mir.c
+index 26d1f6d..b10735b 100644
+--- a/mir.c
++++ b/mir.c
+@@ -4409,13 +4409,25 @@ typedef struct code_holder code_holder_t;
+ 
+ DEF_VARR (code_holder_t);
+ 
++#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
++#define MIR_WIN64_UNWIND 1
++typedef PRUNTIME_FUNCTION unwind_table_t;
++DEF_VARR (unwind_table_t);
++#else
++#define MIR_WIN64_UNWIND 0
++#endif
++
+ struct machine_code_ctx {
+   VARR (code_holder_t) * code_holders;
++#if MIR_WIN64_UNWIND
++  VARR (unwind_table_t) * unwind_tables; /* tables registered in the OS */
++#endif
+   size_t page_size;
+   uint8_t *code_reserve_start, *code_reserve_free, *code_reserve_bound;
+ };
+ 
+ #define code_holders ctx->machine_code_ctx->code_holders
++#define unwind_tables ctx->machine_code_ctx->unwind_tables
+ #define page_size ctx->machine_code_ctx->page_size
+ #define code_reserve_start ctx->machine_code_ctx->code_reserve_start
+ #define code_reserve_free ctx->machine_code_ctx->code_reserve_free
+@@ -4568,11 +4580,26 @@ uint8_t *_MIR_get_new_code_addr (MIR_context_t ctx, size_t size) {
+   return ch_ptr == NULL ? NULL : ch_ptr->free;
+ }
+ 
++#if MIR_WIN64_UNWIND
++/* Tell the OS how to unwind a generated function.  FUNCTION_ENTRY is a RUNTIME_FUNCTION whose
++   fields are offsets from BASE.  It should live as long as the generated code. */
++void _MIR_register_unwind_table (MIR_context_t ctx, uint8_t *base, void *function_entry) {
++  unwind_table_t table = (unwind_table_t) function_entry;
++
++  if (!RtlAddFunctionTable (table, 1, (DWORD64) base))
++    MIR_get_error_func (ctx) (MIR_alloc_error, "Can not register unwind info of generated code");
++  VARR_PUSH (unwind_table_t, unwind_tables, table);
++}
++#endif
++
+ static void code_init (MIR_context_t ctx) {
+   if ((ctx->machine_code_ctx = MIR_malloc (ctx->alloc, sizeof (struct machine_code_ctx))) == NULL)
+     MIR_get_error_func (ctx) (MIR_alloc_error, "Not enough memory for ctx");
+   page_size = mem_page_size ();
+   VARR_CREATE (code_holder_t, code_holders, ctx->alloc, 128);
++#if MIR_WIN64_UNWIND
++  VARR_CREATE (unwind_table_t, unwind_tables, ctx->alloc, 128);
++#endif
+   code_reserve_start = code_reserve_free = code_reserve_bound = NULL;
+   if (MIR_CODE_RESERVE_SIZE != 0) {
+     uint8_t *mem = (uint8_t *) MIR_mem_map (ctx->code_alloc, MIR_CODE_RESERVE_SIZE);
+@@ -4584,6 +4611,12 @@ static void code_init (MIR_context_t ctx) {
+ }
+ 
+ static void code_finish (MIR_context_t ctx) {
++#if MIR_WIN64_UNWIND
++  /* The tables are in the code memory: unregister them before unmapping it. */
++  while (VARR_LENGTH (unwind_table_t, unwind_tables) != 0)
++    RtlDeleteFunctionTable (VARR_POP (unwind_table_t, unwind_tables));
++  VARR_DESTROY (unwind_table_t, unwind_tables);
++#endif
+   while (VARR_LENGTH (code_holder_t, code_holders) != 0) {
+     code_holder_t ch = VARR_POP (code_holder_t, code_holders);
+     if (code_reserve_start != NULL && ch.start >= code_reserve_start
+diff --git a/mir.h b/mir.h
+index 2f9de7d..126cb66 100644
+--- a/mir.h
++++ b/mir.h
+@@ -686,6 +686,9 @@ extern MIR_item_t _MIR_builtin_func (MIR_context_t ctx, MIR_module_t module, con
+ extern void _MIR_flush_code_cache (void *start, void *bound);
+ extern uint8_t *_MIR_publish_code (MIR_context_t ctx, const uint8_t *code, size_t code_len);
+ extern uint8_t *_MIR_get_new_code_addr (MIR_context_t ctx, size_t size);
++#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
++extern void _MIR_register_unwind_table (MIR_context_t ctx, uint8_t *base, void *function_entry);
++#endif
+ extern uint8_t *_MIR_publish_code_by_addr (MIR_context_t ctx, void *addr, const uint8_t *code,
+                                            size_t code_len);
+ struct MIR_code_reloc {

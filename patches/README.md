@@ -14,3 +14,15 @@ I think this is fixed in Lua 5.4.3.
 The original patch for 5.4 is applicable to versions prior to 5.4.3.
 The 5.4.3 version has a new approach to the implementation of toclose values, hence a new patch had to be created.
 It seems that the 5.4.3 patch also works for 5.4.4.
+
+## MIR patch
+
+[mir-win64-unwind.patch](mir-win64-unwind.patch) makes `longjmp` through JIT-compiled code work on
+Windows x64. See [the description](mir-win64-unwind.md). It is written against upstream MIR.
+
+To apply it to Ravi's copy of MIR, run this from the top of the Ravi repository. It leaves out
+the upstream test and build files, which Ravi's copy does not have or has changed:
+
+```sh
+git apply --directory=mir --include='mir/mir.[ch]' --include='mir/mir-gen-x86_64.c' patches/mir-win64-unwind.patch
+```
