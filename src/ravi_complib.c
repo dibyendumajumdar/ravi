@@ -32,6 +32,7 @@
 #include "lapi.h"
 #include "lauxlib.h"
 #include "lfunc.h"
+#include "lgc.h"
 #include "lmem.h"
 #include "lstring.h"
 #include "ltable.h"
@@ -71,6 +72,7 @@ static void setup_lua_closure(lua_State* L, LClosure* (*load_in_lua)(lua_State*)
  * --verbose and --dump-ir.
  */
 static int load_and_compile_internal(lua_State* L, const char* s, const char* options) {
+  luaC_checkGC(L); /* before anything is created, as in lua_load() */
   struct CompilerContext ccontext = {.L = L, .jit = G(L)->ravi_state};
   C_MemoryAllocator allocator = {.arena = create_mspace(0, 0),
                                  .create_arena = create_mspace,

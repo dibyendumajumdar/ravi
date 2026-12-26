@@ -34,7 +34,7 @@ the other issue documents.
 | GC-5 #318 | P2 | `os.exit(true, true)` crashes with active `defer` blocks and a pending finalizer | Both | Fixed |
 | GC-6 #319 | P2 | A finalizer can close a file while it is being read | Both | Fixed |
 | GC-7 #320 | P2 | A finalizer that runs near the C stack limit is lost | Both | Fixed |
-| GC-8 #321 | P2 | Loading binary chunks never runs the collector | Both | Open |
+| GC-8 #321 | P2 | Loading binary chunks never runs the collector | Both | Fixed |
 | GC-9 #322 | P3 | The upvalue barrier ages objects in incremental mode | Incremental | Open |
 
 ## Findings
@@ -1122,11 +1122,20 @@ and on Windows x64 (Visual Studio):
 
 ### GC-8 P2 — Loading binary chunks never runs the collector
 
-Location: `src/lapi.c`, `lua_load` (line 1345).
+Location: `src/lapi.c`, `lua_load`; `src/ravi_complib.c`, `load_and_compile_internal`.
 
-Undumping allocates memory but never checks whether a collection is due. A program
-that loads binary chunks without other allocations that trigger the collector
-grows without limit.
+Undumping allocates memory but never checked whether a collection was due. A program
+that loaded binary chunks without other allocations that trigger the collector
+grew without limit.
+
+This affected chunks loaded from a string (`load`, `luaL_loadbufferx`), including ones
+that fail to load. Loads through a reader function or `loadfile` make other allocations
+that run the collector, and text chunks are checked by the parser.
+
+`compiler.load` and `compiler.loadfile` had the same problem. They do not go through
+`lua_load`; the generated code creates the functions and never checks for a collection.
+On Linux, a loop that only loads a small chunk with `compiler.load` grew from 30 KB to
+437 KB in 1000 loads and to 843 KB in 2000, and a full collection released it.
 
 ```lua
 local t = {}
@@ -1144,6 +1153,103 @@ Expected: memory stays bounded; this script on Lua 5.5 goes from 32 KB to
 45 KB. Actual: about 45 KB grows to about 146 MB. A full collection then releases it.
 
 Upstream: `f1bb2773`, "Bug: Loading a binary chunk does not run the GC".
+
+#### Fix
+
+Status: fixed.
+
+`lua_load` now checks at its start whether a collection is due, as upstream does:
+
+```c
+  lua_lock(L);
+  luaC_checkGC(L);
+  if (!chunkname) chunkname = "?";
+```
+
+`load_and_compile_internal`, which both `compiler.load` and `compiler.loadfile` use, does
+the same:
+
+```c
+static int load_and_compile_internal(lua_State* L, const char* s, const char* options) {
+  luaC_checkGC(L); /* before anything is created, as in lua_load() */
+```
+
+Memory that one load allocates is then accounted for at the start of the next.
+
+The check is made before the load and not in `luaU_undump`, because there the new
+objects are only partly built. At the start of `lua_load` nothing has been created yet.
+
+The collection can free objects, move the Lua stack and run finalizers, so the pointers
+that a caller passes in must stay valid. `lua_load` already has this requirement, since
+the parser collects while it reads the text. All callers in Ravi meet it: the buffers and
+chunk names are strings on the stack, or are in C memory.
+
+In `load_and_compile_internal` the check comes before the compiler's memory is allocated
+and before MIR is used. A finalizer that runs there can itself call `compiler.load` or
+trigger the JIT, and does not interrupt a compilation. The source is a string on the
+stack, or for `compiler.loadfile` a C buffer; a collection does not raise errors, so the
+buffer is still freed.
+
+#### Effect on programs
+
+- Loading a chunk, also with `compiler.load`, can run finalizers of other objects. This
+  already happens for text chunks loaded with `load`.
+- A text chunk gets one extra check.
+
+#### Differences from upstream
+
+The change to `lua_load` is the same. The compiler exists only in Ravi.
+
+#### Cost
+
+One comparison for each load, plus the collections that were missing.
+
+#### Alternatives considered
+
+- **Check in `luaU_undump` after each function is loaded.** This would also bound the
+  garbage made during one large load, but nothing created by a load that succeeds is
+  garbage.
+- **Check after the load.** The new closure would have to be protected, and a load that
+  fails would need its own check.
+
+#### Not covered
+
+The machine code that MIR generates for a loaded chunk is not part of the memory that the
+collector counts, and is not freed with the function. This does not change.
+
+#### Tests
+
+`tests/language/gc8_load_binary.lua`, run from `tests/run_tests.sh` with the JIT disabled
+and enabled. In incremental and generational modes, it checks that:
+
+1. Memory stays below 10 times its initial size during 500 loads of a binary chunk from a
+   string, a reader function and a file, and of a truncated chunk, which fails.
+2. The loaded functions return the right values.
+3. A finalizer that runs during `load` can itself load a binary chunk.
+4. If the compiler is available, repeated calls of `compiler.load` and of
+   `compiler.loadfile` run the collector: it frees an unused object within 100 calls.
+   Memory is not measured, because compiling enough chunks would be slow.
+5. A finalizer that runs during `compiler.load` can itself call `compiler.load`.
+
+#### Validation
+
+Tested 2026-12-26 on Linux x64 (Ubuntu 22.04 under WSL2, gcc, built without readline)
+and on Windows x64 (Visual Studio):
+
+- In the example above, memory after the loop goes from about 146 MB to 65 KB on both
+  systems.
+- An unused object was not freed by 200 calls of `compiler.load` on the unmodified
+  sources. With the fix it was freed within 29 calls on both systems.
+- The new test fails on the unmodified sources, and also with only the change to
+  `lua_load`. It passes with both changes, with `ravi.jit(false)` and with
+  `ravi.auto(true,1)` in the MIR JIT Release build on both systems. It takes about 1.7
+  seconds with the JIT disabled and 3 seconds with it enabled, mostly to compile chunks.
+- The no-JIT Debug build with ASAN on Linux does not include the compiler. There the
+  new test fails on the unmodified sources and passes with the fix.
+- With the fix, every entry in `tests/run_tests.sh` passes on the MIR JIT Release build
+  on both systems. On the no-JIT Debug build with ASAN and `ltests` (leak detection
+  off), `gc.lua`, `gengc.lua`, `closure.lua`, `coroutine.lua`, `nextvar.lua`,
+  `events.lua`, `calls.lua` and `files.lua` pass.
 
 ### GC-9 P3 — The upvalue barrier ages objects in incremental mode
 
