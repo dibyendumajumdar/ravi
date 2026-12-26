@@ -1,8 +1,8 @@
 # Design: testing the output of the Ravi compiler
 
-Status: partly implemented. The IR and C are checked by
-`tests/comptests/test_codegen.lua`. Running the script from `run_tests.sh` is still to be
-done; see [Implementation steps](#implementation-steps). Unless stated otherwise, measurements
+Status: implemented. The IR and C are checked by `tests/comptests/test_codegen.lua`, which
+`run_tests.sh` runs. The macOS (ARM64) result from CI is still to be checked; see
+[Implementation steps](#implementation-steps). Unless stated otherwise, measurements
 were made on 2026-12-26 with a prototype that is not in the repository.
 
 ## Problem
@@ -212,7 +212,8 @@ Each step can be reviewed and committed separately.
 2. Add the shared test list and `test_codegen.lua`. Replace the old expected files with
    the IR files and `header.c` (done). The script takes 0.7 seconds on Windows.
 3. Add `codegen_ops.lua` and the C files (done).
-4. Add the script to `run_tests.sh` and check the CI results, including macOS.
+4. Add the script to `run_tests.sh` (done), and check the CI results, including macOS
+   (to do).
 5. Optional: raise the message for compile errors.
 6. Optional: batch the expressions in test 77.
 
