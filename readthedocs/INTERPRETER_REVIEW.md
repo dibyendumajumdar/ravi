@@ -268,6 +268,51 @@ Two other uses have not been shown to fail. `auxsetstr` (`src/lapi.c:978`), used
 array from a script was found. `lua_geti` and `lua_seti` use `luaV_fastgeti` but check for
 arrays first, so they are not affected.
 
+### Bug-7 #330 P1 � Deferred functions run with an inconsistent call stack during coroutine error recovery
+
+Found 2026-12-26 at commit `2f109c52` while updating the Lua 5.3 defer patch for #298.
+
+Status: open.
+
+Location: `src/ldo.c`, `recover`.
+
+When a coroutine that has yielded inside a protected call is resumed and raises an
+error, `recover` completes the interrupted `luaD_pcall`. It calls `luaF_close`, which
+runs the deferred functions, before it sets `L->ci` to the call that is being
+recovered. The deferred functions therefore run while the calls that failed are still
+in the list of active calls, although their part of the stack is being reused.
+`luaD_pcall` restores `L->ci`, `L->allowhook` and `L->nny` before it calls `luaF_close`.
+
+This is the difference between the two paths that Bug-1 (#267) asked to be audited. The
+fix for Bug-1 reloads `oldtop` but does not change the order. GC-5 (#318) is the same kind
+of fault in `close_state`.
+
+```lua
+local co = coroutine.create(function()
+  local ok, err = pcall(function()
+    local function deep(n)
+      local a, b, c, d, e, f, g = 1, 2, 3, 4, 5, 6, 7
+      defer local z = {}; collectgarbage(); print("defer", n, #debug.traceback() > 0) end
+      if n == 0 then coroutine.yield('ready'); error('original') end
+      deep(n - 1)
+      return a
+    end
+    deep(5)
+  end)
+  print(ok, err)
+end)
+print(coroutine.resume(co))
+print(coroutine.resume(co))
+```
+
+Expected: `true ready`, six `defer` lines ending in `true`, then `false` with the
+original error, and `true`.
+
+Actual, on Linux x64: Release prints one `defer` line and ends with a segmentation
+fault, in the interpreter, with the JIT available, and with `ravi.auto(true,1)`. Debug
+fails the assertion in `lua_getinfo` (`src/ldebug.c`, line 350) that the active call is
+a function.
+
 ## GC and upvalue assessment
 
 The implementation is a hybrid, not an unchanged Lua 5.4 collector:
