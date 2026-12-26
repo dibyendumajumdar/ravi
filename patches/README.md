@@ -1,5 +1,9 @@
 These patches are for Lua 5.3 and 5.4.
 
+The [5.3 patch](defer_statement_for_Lua_5_3.patch) is for Lua 5.3.6. It is made from the
+`defer` commit on the `lua53` branch of https://github.com/dibyendumajumdar/lua. Apply it with
+`git apply` to a checkout of the `v5.3.6` tag of https://github.com/lua/lua.
+
 A Lua 5.5.1 port is also available. See
 [Defer for Lua 5.5.1](README_defer_Lua_5_5.md) for application instructions,
 semantics, compatibility and validation details.
