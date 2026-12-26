@@ -1,0 +1,40 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	STOREGLOBAL {false} {Upval(_ENV), 'fact' Ks(0)}
+	MOVi {1 Kint(0)} {local(res, 0)}
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(fact, 1)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(1)} {T(0)}
+	MOV {local(fact, 1)} {T(2)}
+	CALL {T(2), 5 Kint(1)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 120 Kint(2)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	CLOSE {local(res, 0)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(1)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'fact' Ks(0)} {T(2)}
+	EQ {T(2), false} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(2)} {T(0)}
+	CALL {T(0), '60 Ok' Ks(3)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	EQ {local(n, 0), 0 Kint(0)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	MOV {1 Kint(1)} {T(0)}
+	RET {T(0)} {L1}
+L4
+	MOV {Upval(1, Proc%1, fact)} {T(1)}
+	SUB {local(n, 0), 1 Kint(1)} {T(2)}
+	CALL {T(1), T(2)} {T(1..), 1 Kint(1)}
+	MUL {local(n, 0), T(1..)} {T(0)}
+	RET {T(0)} {L1}
+L5
+
+==== 1 chunks compiled

@@ -1,0 +1,233 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '106-table' Ks(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'require' Ks(2)} {T(0)}
+	CALL {T(0), 'test_assertion' Ks(3)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), '_VERSION' Ks(4)} {T(1)}
+	LE {'Lua 5.3' Ks(5), T(1)} {T(0)}
+	MOV {T(0)} {local(has_op53, 0)}
+	LOADGLOBAL {Upval(_ENV), 'plan' Ks(6)} {T(0)}
+	CALL {T(0), 'no_plan' Ks(7)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%2} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on' Ks(9), '-{}' Ks(10)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(11)} {T(0)}
+	NEWTABLE {T(2)}
+	LEN {T(2)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1), '#{}' Ks(12)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(11)} {T(0)}
+	NEWTABLE {T(2)}
+	TPUTik {4 Kint(2)} {T(2), 1 Kint(0)}
+	TPUTik {5 Kint(4)} {T(2), 2 Kint(3)}
+	TPUTik {6 Kint(6)} {T(2), 3 Kint(5)}
+	LEN {T(2)} {T(1)}
+	CALL {T(0), T(1), 3 Kint(5)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(11)} {T(0)}
+	NEWTABLE {T(2)}
+	NOT {T(2)} {T(1)}
+	CALL {T(0), T(1), false, 'not {}' Ks(13)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%3} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on' Ks(9), '{} + 10' Ks(14)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%4} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on' Ks(9), '{} - 2' Ks(15)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%5} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on' Ks(9), '{} * 3.14' Ks(16)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%6} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on' Ks(9), '{} / 7' Ks(17)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%7} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on' Ks(9), '{} % 4' Ks(18)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%8} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on' Ks(9), '{} ^ 3' Ks(19)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%9} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to concatenate' Ks(20), '{} .. \'end\'' Ks(21)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(11)} {T(0)}
+	NEWTABLE {T(2)}
+	NEWTABLE {T(3)}
+	EQ {T(2), T(3)} {T(1)}
+	CALL {T(0), T(1), false, '{} == {}' Ks(22)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t1, 1)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t2, 2)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(11)} {T(0)}
+	EQ {local(t1, 1), local(t1, 1)} {T(1)}
+	CALL {T(0), T(1), true, 't1 == t1' Ks(23)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(11)} {T(0)}
+	EQ {local(t1, 1), local(t2, 2)} {T(1)}
+	CALL {T(0), T(1), false, 't1 == t2' Ks(24)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(11)} {T(0)}
+	EQ {local(t1, 1), local(t2, 2)} {T(2)}
+	NOT {T(2)} {T(1)}
+	CALL {T(0), T(1), true, 't1 ~= t2' Ks(25)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(11)} {T(0)}
+	NEWTABLE {T(2)}
+	EQ {T(2), 1 Kint(0)} {T(1)}
+	CALL {T(0), T(1), false, '{} == 1' Ks(26)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(11)} {T(0)}
+	NEWTABLE {T(3)}
+	EQ {T(3), 1 Kint(0)} {T(2)}
+	NOT {T(2)} {T(1)}
+	CALL {T(0), T(1), true, '{} ~= 1' Ks(27)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%10} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare two table values' Ks(28), 't1 < t2' Ks(29)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%11} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare two table values' Ks(28), 't1 <= t2' Ks(30)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%12} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare two table values' Ks(28), 't1 > t2' Ks(31)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%13} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare two table values' Ks(28), 't1 >= t2' Ks(32)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%14} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare %w+ with %w+' Ks(33), '{} < 0' Ks(34)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%15} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare %w+ with %w+' Ks(33), '{} <= 0' Ks(35)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%16} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare %w+ with %w+' Ks(33), '{} > 0' Ks(36)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%17} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare %w+ with %w+' Ks(33), '{} >= 0' Ks(37)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 3)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(11)} {T(0)}
+	GETik {local(t, 3), 1 Kint(0)} {T(1)}
+	CALL {T(0), T(1), nil, 'index' Ks(38)} {T(0..), 1 Kint(0)}
+	PUTik {42 Kint(7)} {local(t, 3), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(11)} {T(0)}
+	GETik {local(t, 3), 1 Kint(0)} {T(1)}
+	CALL {T(0), T(1), 42 Kint(7), 'index' Ks(38)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%18} {T(1)}
+	CALL {T(0), T(1), '^.*: table index is nil' Ks(39), 'table index is nil' Ks(40)} {T(0..), 1 Kint(0)}
+	BR {L2}
+L1 (exit)
+L2
+	CBR {local(has_op53, 0)} {L3, L4}
+L3
+	LOADGLOBAL {Upval(_ENV), '_dofile' Ks(41)} {T(0)}
+	CALL {T(0), 'inputs/lexico53/table.t' Ks(42)} {T(0..), 1 Kint(0)}
+	BR {L4}
+L4
+	LOADGLOBAL {Upval(_ENV), 'done_testing' Ks(43)} {T(0)}
+	CALL {T(0)} {T(0..), 1 Kint(0)}
+	CLOSE {local(t1, 1)}
+	RET {L1}
+define Proc%2
+L0 (entry)
+	NEWTABLE {T(1)}
+	UNM {T(1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	NEWTABLE {T(1)}
+	ADD {T(1), 10 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	NEWTABLE {T(1)}
+	SUB {T(1), 2 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	NEWTABLE {T(1)}
+	MUL {T(1), 3.14E0 Kflt(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%6
+L0 (entry)
+	NEWTABLE {T(1)}
+	DIV {T(1), 7 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%7
+L0 (entry)
+	NEWTABLE {T(1)}
+	MOD {T(1), 4 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%8
+L0 (entry)
+	NEWTABLE {T(1)}
+	POW {T(1), 3 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%9
+L0 (entry)
+	NEWTABLE {T(1)}
+	CONCAT {T(1), 'end' Ks(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%10
+L0 (entry)
+	MOV {Upval(0, Proc%1, t1)} {T(1)}
+	LT {T(1), Upval(1, Proc%1, t2)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%11
+L0 (entry)
+	MOV {Upval(0, Proc%1, t1)} {T(1)}
+	LE {T(1), Upval(1, Proc%1, t2)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%12
+L0 (entry)
+	MOV {Upval(0, Proc%1, t1)} {T(1)}
+	LT {Upval(1, Proc%1, t2), T(1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%13
+L0 (entry)
+	MOV {Upval(0, Proc%1, t1)} {T(1)}
+	LE {Upval(1, Proc%1, t2), T(1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%14
+L0 (entry)
+	NEWTABLE {T(1)}
+	LT {T(1), 0 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%15
+L0 (entry)
+	NEWTABLE {T(1)}
+	LE {T(1), 0 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%16
+L0 (entry)
+	NEWTABLE {T(1)}
+	LT {0 Kint(0), T(1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%17
+L0 (entry)
+	NEWTABLE {T(1)}
+	LE {0 Kint(0), T(1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%18
+L0 (entry)
+	NEWTABLE {T(0)}
+	MOV {T(0)} {Upval(0, Proc%1, t)}
+	PUT {42 Kint(0)} {Upval(0, Proc%1, t), nil}
+	RET {L1}
+L1 (exit)
+
+==== 1 chunks compiled

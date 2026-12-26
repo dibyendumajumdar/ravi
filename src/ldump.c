@@ -5,7 +5,7 @@
 */
 
 /*
-** Portions Copyright (C) 2015-2020 Dibyendu Majumdar
+** Portions Copyright (C) 2015-2024 Dibyendu Majumdar
 */
 
 
@@ -150,7 +150,6 @@ static void DumpUpvalues (const Proto *f, DumpState *D) {
   }
 }
 
-
 static void DumpDebug (const Proto *f, DumpState *D) {
   int i, n;
   n = (D->strip) ? 0 : f->sizelineinfo;
@@ -158,20 +157,34 @@ static void DumpDebug (const Proto *f, DumpState *D) {
   DumpVector(f->lineinfo, n, D);
   /* n = (D->strip) ? 0 : f->sizelocvars; */
   n = f->sizelocvars;
+  if (D->strip) {
+    for (i = n - 1; i >= 0; i--) {
+      if (f->locvars[i].ravi_type_map != RAVI_TM_ANY)
+        break;
+    }
+    n = i + 1;
+  }
   DumpInt(n, D);
   for (i = 0; i < n; i++) {
     DumpString((D->strip) ? NULL : f->locvars[i].varname, D);
     DumpInt(f->locvars[i].startpc, D);
     DumpInt(f->locvars[i].endpc, D);
-    DumpByte(f->locvars[i].ravi_type, D);
+    DumpInt(f->locvars[i].ravi_type_map, D);
     DumpString(f->locvars[i].usertype, D);
   }
   /* n = (D->strip) ? 0 : f->sizeupvalues; */
   n = f->sizeupvalues;
+  if (D->strip) {
+    for (i = n - 1; i >= 0; i--) {
+      if (f->upvalues[i].ravi_type_map != RAVI_TM_ANY)
+        break;
+    }
+    n = i + 1;
+  }
   DumpInt(n, D);
   for (i = 0; i < n; i++) {
     DumpString((D->strip) ? NULL : f->upvalues[i].name, D);
-    DumpByte(f->upvalues[i].ravi_type, D);
+    DumpInt(f->upvalues[i].ravi_type_map, D);
     DumpString(f->upvalues[i].usertype, D);
   }
 }

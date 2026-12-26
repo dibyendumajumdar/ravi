@@ -1,0 +1,271 @@
+# Ravi bytecode JIT issues
+
+Scope: the JIT compiler for Lua/Ravi bytecode (`src/ravi_jitshared.c`,
+`src/ravi_mirjit.c`), as reached through `ravi.auto`, `ravi.jit` and
+`ravi.compile`. Issues in the interpreter are in `INTERPRETER_REVIEW.md` and
+issues in the new compiler (ravicomp) are in `COMPILER_ISSUES.md`.
+
+"Interpreter" below means the result with `ravi.jit(false)`; "JIT" means the
+result with `ravi.auto(true,1)`. Priorities are as in `COMPILER_ISSUES.md`.
+
+## Summary
+
+| Id    | Pri | Issue | Status |
+|-------|---|---|--------|
+| Bug-1 #325 | P2 | Integral floats are rejected when stored in an `integer` local or `integer[]` element | Open   |
+| Bug-2 #326 | P2 | `ravi.jit(false)` does not disable the JIT compiler | Fixed  |
+| Bug-3 #327 | P1 | Some negative integer constants are wrong in JIT code | Fixed  |
+
+## Findings
+
+### Bug-1 P2 — Bytecode JIT rejects integral floats that the interpreter converts to integer
+
+Status: open; fix proposed below, not implemented.
+
+Added 2026-12-24, found at commit `b5a11ee8` (Linux Release build, MIR backend)
+while testing the fix for Bug-5 (#278) in `COMPILER_ISSUES.md`. The interpreter
+is correct; the JIT-compiled bytecode differs from it.
+
+Location: `src/ravi_jitshared.c`, `emit_op_movei` (line 1489) and
+`emit_IARRAY_SET` (line 812).
+
+A float with an integral value is a valid value for an `integer` local or an
+`integer[]` element and is converted. JIT-compiled code raises an error instead:
+
+```lua
+local function f() return 2.0 end
+local x: integer = 1
+x = f()
+print(x)
+-- ravi.jit(false): 2     ravi.auto(true,1): error "integer expected"
+
+local t = {2.0}
+local a: integer[] = {1}
+a[1] = t[1]
+print(a[1])
+-- ravi.jit(false): 2     ravi.auto(true,1): error "integer expected"
+```
+
+With automatic compilation, whether a program fails can therefore depend on
+whether a function has been compiled yet.
+
+Cause: both emitters generate a test for `ttisinteger` and raise the error
+otherwise. The interpreter's `OP_RAVI_MOVEI` and `OP_RAVI_IARRAY_SET`
+(`src/lvm.c`) use `tointegerns`, which also accepts integral floats.
+
+| Form | Interpreter | JIT |
+|---|---|---|
+| `x = f()`, `x, y = f()`, `x, p = p, q` (`MOVEI`) | converted | error |
+| `a[1] = f()`, `a[1] = t[1]`, `a[1] = d` with `d` a `number` local (`IARRAY_SET`) | converted | error |
+| `x = t[1]`, `x = y`, `local x: integer = f()`, `integer` parameter or upvalue | converted | converted |
+| integer to `number` local, upvalue or `number[]` element | converted | converted |
+| `2.5` to an `integer` local | error | error |
+
+Proposed fix: use `tointegerns` in both emitters, as `emit_op_toint` in the same
+file already does. In `emit_op_movei`:
+
+```c
+if (tointegerns(rb, &i)) { setivalue(ra, i); }
+```
+
+and in `emit_IARRAY_SET`, replace the `ttisinteger(rc)` test with
+`!tointegerns(rc, &i)` and remove the following `i = ivalue(rc);`. Both stores
+already use `i`.
+
+Tests: run the forms above with `ravi.jit(false)` and `ravi.auto(true,1)`,
+checking value and `math.type`, plus errors for fractional, out-of-range and
+non-finite floats, strings and nil.
+`tests/language/bug4_integer_array_conversion.ravi` is run only with
+`ravi.jit(false)` in `tests/run_tests.sh`; it should be run with the JIT too.
+
+### Bug-2 P2 — `ravi.jit(false)` does not disable the JIT compiler
+
+Status: fixed.
+
+Added 2026-12-25, found at commit `a1ace741` (MIR backend, Windows and Linux Release
+builds) while running the interpreter tests on Windows.
+
+Location: `src/ravi_mirjit.c`, `raviV_compile` (line 416).
+
+The three functions are meant to work together as follows:
+
+- `ravi.jit()` turns the JIT on or off as a feature. When it is off, nothing should be
+  compiled.
+- `ravi.auto()` applies only when the JIT is on. It helps to decide which functions are
+  considered for compilation.
+- `ravi.compile()` compiles the given function, or table of functions, and takes
+  precedence over `ravi.auto()`. It does not take precedence over `ravi.jit()`.
+
+Before the fix, `ravi.jit(false)` changed only the value that `ravi.jit()` returns. Functions
+were still compiled, both explicitly and automatically:
+
+```lua
+ravi.jit(false)
+local function f() return 42 end
+print(ravi.compile(f), ravi.iscompiled(f))
+
+ravi.auto(true, 1, 1)
+local function g() return 42 end
+for i = 1, 5 do g() end
+print(ravi.iscompiled(g))
+```
+
+Expected: `false false`, then `false`. Actual: `true true`, then `true`.
+
+| JIT | Auto | Function that meets the auto thresholds | `ravi.compile(f)` |
+|---|---|---|---|
+| on | off | not compiled | compiled |
+| on | on | compiled | compiled |
+| off | off | not compiled | compiled; should not be |
+| off | on | compiled; should not be | compiled; should not be |
+
+Cause: `raviV_setjitenabled` stores the setting in `enabled_`, but only
+`raviV_getjitenabled` reads it. `raviV_compile`, which handles both explicit and
+automatic compilation, does not check it. The LLVM backend did, at the start of its
+own `raviV_compile`. The MIR backend has not had the check since it was added in
+`4e445f46`, and LLVM support was removed in `66511033`.
+
+Effect on tests: automatic compilation is off by default, so a script run with
+`ravi.jit(false)` is interpreted unless it calls `ravi.auto` or `ravi.compile` itself.
+`tests/language/ravi_tests1.ravi` calls both. Its `ravi.jit(false)` entry in
+`tests/run_tests.sh` therefore used the JIT. On Windows this used to end the script after
+test 61, because errors could not be raised through JIT-compiled code. That has been fixed
+by generating unwind information in MIR (`patches/mir-win64-unwind.md`), but the
+script still used the JIT until this fix.
+
+Fix: `raviV_compile` now checks the setting, after the existing check that `G->ravi_state`
+is not `NULL`:
+
+```c
+if (!G->ravi_state->enabled_) /* JIT is turned off */
+  return false;
+```
+
+Explicit and automatic compilation both go through this function, so no other check is
+needed. The check comes before the execution count is updated and does not change
+`jit_status`, so a function that was not compiled while the JIT was off can still be
+compiled after `ravi.jit(true)`.
+
+Functions that are already compiled continue to run their compiled code while the JIT is
+off, and `luaD_precall` (`src/ldo.c`) is not changed:
+
+- Functions created by the new compiler have a `jit_function` but no bytecode, so they
+  cannot be interpreted. `luaD_precall` would have to tell them apart from functions
+  compiled from bytecode.
+- The LLVM backend behaved in the same way.
+
+For such a function `ravi.compile()` and `ravi.iscompiled()` still return `true` while the
+JIT is off, as `raviV_compile` checks for a compiled function first. To run a script
+without the JIT, `ravi.jit(false)` must therefore be called before anything is compiled, as
+`tests/run_tests.sh` does.
+
+The new compiler is not affected by the setting. `compiler.load` generates machine code
+through MIR without calling `raviV_compile`, and has no interpreted form to use instead.
+
+The description of `ravi.jit` in `ravi-reference.rst` now says this.
+
+Tests: `tests/language/jit2_disable.lua`, run with `ravi.jit(false)` and with
+`ravi.auto(true,1)`. It sets the JIT and auto options itself, and checks:
+
+- each row of the table above, with `ravi.compile` and `ravi.iscompiled`;
+- `ravi.compile` with a table of functions while the JIT is off;
+- that the same functions can be compiled after `ravi.jit(true)`, and that a function
+  called while the JIT was off can then be compiled automatically;
+- that a function compiled before `ravi.jit(false)` still runs and gives the right result.
+
+The test fails without the fix. With it, all entries in `tests/run_tests.sh` pass in
+Release builds on Windows and Linux.
+
+### Bug-3 P1 — Some negative integer constants are wrong in JIT code
+
+Status: fixed, without a change to MIR. The c2mir bug behind the Windows case is reported
+upstream as
+[vnmakarov/mir#516](https://github.com/vnmakarov/mir/issues/516).
+
+Added 2026-12-26, found at commit `fa77b4e1` (Windows x64, MSVC Release build, MIR
+backend). On Linux only the smallest integer is affected, see below.
+
+Location: `mir/c2mir/c2mir.c`, `get_int_node_from_repr` (line 1917), reached from the
+constants emitted by `src/ravi_jitshared.c`.
+
+On Windows, integer constants from -4294967295 to -2147483648 get the wrong value, without
+an error:
+
+```lua
+local function id(...) return ... end
+local a, b, c = -2147483648, -2147483649, -4294967295
+print(a, b, c)
+print(id(-2147483647 - 1) == -2147483648)
+```
+
+| | Interpreter | JIT on Windows |
+|---|---|---|
+| `a` | -2147483648 | 2147483648 |
+| `b` | -2147483649 | 2147483647 |
+| `c` | -4294967295 | 1 |
+| comparison | true | false |
+
+Assignments, comparisons and typed arithmetic with such a constant are wrong. For example,
+`i - -2147483648` with `i` an `integer` local holding 5 gives -2147483643 instead of
+2147483653. Positive constants, and negative ones outside this range, gave the right
+results, except for the smallest integer.
+
+Comparisons with the smallest integer are wrong on both Linux and Windows:
+
+```lua
+local i: integer = 5
+print(i < -9223372036854775807-1, i > -9223372036854775807-1)
+-- interpreter: false true     JIT: true false
+```
+
+Cause: the JIT writes the constant into the generated C code as plain decimal, for example
+`setivalue(ra, -2147483648);`. C reads this as the constant `2147483648` with a minus sign
+applied to it. A decimal constant without a `U` suffix must have a signed type, so here it
+should be `long long`. c2mir also tries `unsigned long`, before `long long`. On Windows
+`long` has 32 bits, so the constant becomes a 32-bit unsigned value and negating it wraps
+around. On Linux `long` has 64 bits, so these constants fit in `long`.
+
+The Windows case is a bug in c2mir, also present in upstream MIR 1.1.1 (`ed184d2b`) and reported there
+as [vnmakarov/mir#516](https://github.com/vnmakarov/mir/issues/516). It can be seen without
+Ravi:
+
+```c
+extern int printf (const char *, ...);
+int main (void) {
+  long long a = -2147483648;
+  printf ("%lld %d\n", a, (int) sizeof (2147483648));
+  return 0;
+}
+```
+
+This should print `-2147483648 8`. With `c2m` on Windows it prints `2147483648 4`. Line
+1905 has the same problem for constants with an `L` suffix.
+
+The smallest integer is written as `-9223372036854775808`. The constant without its sign
+does not fit in `long long`, so it becomes unsigned, and so does the comparison. This is not
+a c2mir bug: C has no signed decimal constant of that size. The fix for mir#516 will not
+change it.
+
+Effect on tests: with the JIT on, `strings.lua`, `tpack.lua`, `math.lua` and `sort.lua` in
+`tests/lua53` failed on Windows. All four had this cause, and pass with the fix.
+
+The new compiler emitted constants in the same way (`ravicomp/src/codegen.c`) and had the
+same problem:
+
+```lua
+local compiler = require('compiler')
+compiler.load("print(-2147483648)")()  -- prints 2147483648 on Windows
+```
+
+Fix: every integer constant is now emitted with an `LL` suffix, and the smallest integer as
+`(-9223372036854775807LL - 1)`. The constants then have the type of `lua_Integer` on every
+platform, and no change to MIR is needed. The upstream fix would also correct the Windows
+case, but not comparisons with the smallest integer.
+
+`src/ravi_jitshared.c` and `ravicomp/src/codegen.c` each have a function
+`emit_integer_constant` for this. All code that writes an integer constant uses it.
+
+Tests: `tests/language/jit3_integer_constants.lua`, run with `ravi.jit(false)` and with
+`ravi.auto(true,1)`, and `tests/comptests/inputs/99_integer_constants.lua` for the new
+compiler. They use constants at and around -2147483648, -4294967295 and the smallest integer
+in assignments, comparisons, arithmetic, bitwise operations, tables and arrays.

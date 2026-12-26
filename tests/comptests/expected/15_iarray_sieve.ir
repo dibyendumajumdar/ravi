@@ -1,0 +1,97 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	INIT {Tint(0)}
+	INIT {Tint(1)}
+	INIT {Tint(2)}
+	INIT {Tint(3)}
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(0)} {T(0)}
+	GETsk {T(0), 'intarray' Ks(1)} {T(0)}
+	CALL {T(0), 8190 Kint(0)} {T(0..), 1 Kint(1)}
+	TOIARRAY {T(0[0..])}
+	MOV {T(0[0..])} {local(flags, 0)}
+	MOV {0 Kint(2)} {Tint(5)}
+	MOV {100000 Kint(3)} {Tint(6)}
+	MOV {1 Kint(1)} {Tint(7)}
+	SUBii {Tint(5), Tint(7)} {Tint(5)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(5), Tint(7)} {Tint(5)}
+	BR {L3}
+L3
+	LTii {Tint(6), Tint(5)} {Tbool(8)}
+	CBR {Tbool(8)} {L5, L4}
+L4
+	MOV {Tint(5)} {Tint(4)}
+	MOVi {0 Kint(2)} {Tint(3)}
+	MOV {0 Kint(2)} {Tint(10)}
+	MOV {8190 Kint(0)} {Tint(11)}
+	MOV {1 Kint(1)} {Tint(12)}
+	SUBii {Tint(10), Tint(12)} {Tint(10)}
+	BR {L6}
+L5
+	RET {Tint(3)} {L1}
+L6
+	ADDii {Tint(10), Tint(12)} {Tint(10)}
+	BR {L7}
+L7
+	LTii {Tint(11), Tint(10)} {Tbool(13)}
+	CBR {Tbool(13)} {L9, L8}
+L8
+	MOV {Tint(10)} {Tint(9)}
+	IAPUTiv {1 Kint(1)} {local(flags, 0), Tint(9)}
+	BR {L6}
+L9
+	MOV {0 Kint(2)} {Tint(10)}
+	MOV {8190 Kint(0)} {Tint(11)}
+	MOV {1 Kint(1)} {Tint(12)}
+	SUBii {Tint(10), Tint(12)} {Tint(10)}
+	BR {L10}
+L10
+	ADDii {Tint(10), Tint(12)} {Tint(10)}
+	BR {L11}
+L11
+	LTii {Tint(11), Tint(10)} {Tbool(13)}
+	CBR {Tbool(13)} {L13, L12}
+L12
+	MOV {Tint(10)} {Tint(9)}
+	BR {L14}
+L13
+	BR {L2}
+L14
+	IAGETik {local(flags, 0), Tint(9)} {Tint(15)}
+	EQii {Tint(15), 1 Kint(1)} {Tbool(14)}
+	CBR {Tbool(14)} {L15, L16}
+L15
+	ADDii {Tint(9), Tint(9)} {Tint(15)}
+	ADDii {Tint(15), 3 Kint(4)} {Tint(14)}
+	MOVi {Tint(14)} {Tint(2)}
+	ADDii {Tint(9), Tint(2)} {Tint(20)}
+	MOV {Tint(20)} {Tint(15)}
+	MOV {8190 Kint(0)} {Tint(16)}
+	MOV {Tint(2)} {Tint(17)}
+	LTii {0 Kint(2), Tint(17)} {Tbool(18)}
+	SUBii {Tint(15), Tint(17)} {Tint(15)}
+	BR {L17}
+L16
+	BR {L10}
+L17
+	ADDii {Tint(15), Tint(17)} {Tint(15)}
+	CBR {Tbool(18)} {L18, L19}
+L18
+	LTii {Tint(16), Tint(15)} {Tbool(19)}
+	CBR {Tbool(19)} {L21, L20}
+L19
+	LTii {Tint(15), Tint(16)} {Tbool(19)}
+	CBR {Tbool(19)} {L21, L20}
+L20
+	MOV {Tint(15)} {Tint(14)}
+	IAPUTiv {0 Kint(2)} {local(flags, 0), Tint(14)}
+	BR {L17}
+L21
+	ADDii {Tint(3), 1 Kint(1)} {Tint(14)}
+	MOVi {Tint(14)} {Tint(3)}
+	BR {L16}
+
+==== 1 chunks compiled

@@ -1,9 +1,9 @@
 /* This file is a part of MIR project.
 
-   Copyright (C) 2018-2020 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 */
 
-/* Simple high-quality multiplicative hash passing demerphq-smhsher,
+/* Simple high-quality multiplicative hash passing demerphq-smhasher,
    faster than spooky, city, or xxhash for strings less 100 bytes.
    Hash for the same key can be different on different architectures.
    To get machine-independent hash, use mir_hash_strict which is about
@@ -22,11 +22,17 @@
 #define MIR_HASH_UNALIGNED_ACCESS 0
 #endif
 
+#if (defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)) || defined(_MSC_VER)
+#define MIR_LITTLE_ENDIAN 1
+#else
+#define MIR_LITTLE_ENDIAN 0
+#endif
+
 static inline uint64_t mir_get_key_part (const uint8_t *v, size_t len, int relax_p) {
   size_t i, start = 0;
   uint64_t tail = 0;
 
-  if (relax_p || __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__) {
+  if (relax_p || MIR_LITTLE_ENDIAN) {
 #if MIR_HASH_UNALIGNED_ACCESS
     if (len == sizeof (uint64_t)) return *(uint64_t *) v;
     if (len >= sizeof (uint32_t)) {
@@ -39,7 +45,7 @@ static inline uint64_t mir_get_key_part (const uint8_t *v, size_t len, int relax
   return tail;
 }
 
-static const uint64_t p1 = 0X65862b62bdf5ef4d, p2 = 0X288eea216831e6a7;
+static const uint64_t mir_hash_p1 = 0X65862b62bdf5ef4d, mir_hash_p2 = 0X288eea216831e6a7;
 static inline uint64_t mir_mum (uint64_t v, uint64_t c, int relax_p) {
   if (relax_p) {
 #if defined(__SIZEOF_INT128__)
@@ -52,8 +58,8 @@ static inline uint64_t mir_mum (uint64_t v, uint64_t c, int relax_p) {
 }
 
 static inline uint64_t mir_round (uint64_t state, uint64_t v, int relax_p) {
-  state ^= mir_mum (v, p1, relax_p);
-  return state ^ mir_mum (state, p2, relax_p);
+  state ^= mir_mum (v, mir_hash_p1, relax_p);
+  return state ^ mir_mum (state, mir_hash_p2, relax_p);
 }
 
 static inline uint64_t mir_hash_1 (const void *key, size_t len, uint64_t seed, int relax_p) {
@@ -61,15 +67,15 @@ static inline uint64_t mir_hash_1 (const void *key, size_t len, uint64_t seed, i
   uint64_t r = seed + len;
 
   for (; len >= 16; len -= 16, v += 16) {
-    r ^= mir_mum (mir_get_key_part (v, 8, relax_p), p1, relax_p);
-    r ^= mir_mum (mir_get_key_part (v + 8, 8, relax_p), p2, relax_p);
-    r ^= mir_mum (r, p1, relax_p);
+    r ^= mir_mum (mir_get_key_part (v, 8, relax_p), mir_hash_p1, relax_p);
+    r ^= mir_mum (mir_get_key_part (v + 8, 8, relax_p), mir_hash_p2, relax_p);
+    r ^= mir_mum (r, mir_hash_p1, relax_p);
   }
   if (len >= 8) {
-    r ^= mir_mum (mir_get_key_part (v, 8, relax_p), p1, relax_p);
+    r ^= mir_mum (mir_get_key_part (v, 8, relax_p), mir_hash_p1, relax_p);
     len -= 8, v += 8;
   }
-  if (len != 0) r ^= mir_mum (mir_get_key_part (v, len, relax_p), p2, relax_p);
+  if (len != 0) r ^= mir_mum (mir_get_key_part (v, len, relax_p), mir_hash_p2, relax_p);
   return mir_round (r, r, relax_p);
 }
 

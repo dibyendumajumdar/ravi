@@ -1,0 +1,84 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '211-scope' Ks(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'require' Ks(2)} {T(0)}
+	CALL {T(0), 'test_assertion' Ks(3)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'plan' Ks(4)} {T(0)}
+	CALL {T(0), 10 Kint(1)} {T(0..), 1 Kint(0)}
+	STOREGLOBAL {10 Kint(1)} {Upval(_ENV), 'x' Ks(5)}
+	LOADGLOBAL {Upval(_ENV), 'x' Ks(5)} {T(0)}
+	MOV {T(0)} {local(x, 1)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	MOV {local(x, 1)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(1), 'scope' Ks(7)} {T(0..), 1 Kint(0)}
+	ADD {local(x, 1), 1 Kint(0)} {T(0)}
+	MOV {T(0)} {local(x, 1)}
+	ADD {local(x, 1), 1 Kint(0)} {T(0)}
+	MOV {T(0)} {local(x, 2)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	MOV {local(x, 2)} {T(1)}
+	CALL {T(0), T(1), 12 Kint(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	MOV {local(x, 1)} {T(1)}
+	CALL {T(0), T(1), 11 Kint(3)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'x' Ks(5)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(1)} {T(0..), 1 Kint(0)}
+	STOREGLOBAL {10 Kint(1)} {Upval(_ENV), 'x' Ks(5)}
+	MOV {1 Kint(0)} {local(i, 0)}
+	BR {L2}
+L1 (exit)
+L2
+	LOADGLOBAL {Upval(_ENV), 'x' Ks(5)} {T(1)}
+	LE {local(i, 0), T(1)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	MUL {local(i, 0), 2 Kint(4)} {T(0)}
+	MOV {T(0)} {local(x, 1)}
+	ADD {local(i, 0), 1 Kint(0)} {T(0)}
+	MOV {T(0)} {local(i, 0)}
+	BR {L2}
+L4
+	BR {L5}
+L5
+	LT {20 Kint(5), local(i, 0)} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	INIT {local(x, 1)}
+	MOV {20 Kint(5)} {local(x, 1)}
+	LOADGLOBAL {Upval(_ENV), 'fails' Ks(8)} {T(0)}
+	CALL {T(0), 'scope' Ks(7)} {T(0..), 1 Kint(0)}
+	BR {L8}
+L7
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'x' Ks(5)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(1), 'scope' Ks(7)} {T(0..), 1 Kint(0)}
+	BR {L8}
+L8
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'x' Ks(5)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(1)} {T(0..), 1 Kint(0)}
+	MOVi {1 Kint(0)} {Tint(0)}
+	MOVi {10 Kint(1)} {Tint(1)}
+	BR {L9}
+L9
+	LTii {Tint(0), Tint(1)} {Tbool(2)}
+	CBR {Tbool(2)} {L10, L11}
+L10
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	CALL {T(0), Tint(0), 1 Kint(0), 'scope' Ks(7)} {T(0..), 1 Kint(0)}
+	INIT {local(a, 1)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	MOV {local(a, 1)} {T(1)}
+	CALL {T(0), T(1), nil} {T(0..), 1 Kint(0)}
+	BR {L11}
+L11
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	CALL {T(0), Tint(0), 1 Kint(0)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	CALL {T(0), Tint(1), 10 Kint(1)} {T(0..), 1 Kint(0)}
+	RET {L1}
+
+==== 1 chunks compiled

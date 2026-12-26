@@ -1,0 +1,41 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	STOREGLOBAL {T(0)} {Upval(_ENV), 'a' Ks(0)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(1)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(0)} {T(2)}
+	CALL {T(2)} {T(2), 1 Kint(0)}
+	CALL {T(2), 2 Kint(1)} {T(2), 1 Kint(0)}
+	CALL {T(2), 3 Kint(2)} {T(2), 1 Kint(0)}
+	CALL {T(2), 10 Kint(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 15 Kint(4)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(2)} {T(0)}
+	CALL {T(0), '65 Ok' Ks(3)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	CLOSURE {Proc%3} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	CLOSURE {Proc%4} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	CLOSURE {Proc%5} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	MOV {Upval(0, Proc%3, x)} {T(2)}
+	ADD {T(2), Upval(1, Proc%4, y)} {T(1)}
+	ADD {T(1), local(z, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

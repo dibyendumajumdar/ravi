@@ -1,0 +1,15 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'x' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'y' Ks(1)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'z' Ks(4)} {T(2)}
+	CALL {T(2)} {T(2..), 3 Kint(1)}
+	PUTik {1 Kint(0)} {T(0), 1 Kint(0)}
+	PUTik {T(2[2..])} {T(1), 1 Kint(0)}
+	STOREGLOBAL {T(3[2..])} {Upval(_ENV), 'c' Ks(2)}
+	STOREGLOBAL {T(4[2..])} {Upval(_ENV), 'd' Ks(3)}
+	RET {L1}
+L1 (exit)
+
+==== 1 chunks compiled

@@ -1,0 +1,665 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(check, 0)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	MOVi {3 Kint(1)} {Tint(0)}
+	MOV {Tint(0)} {Tint(4)}
+	MOV {5 Kint(2)} {Tint(5)}
+	MOV {1 Kint(3)} {Tint(6)}
+	SUBii {Tint(4), Tint(6)} {Tint(4)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(4), Tint(6)} {Tint(4)}
+	BR {L3}
+L3
+	LTii {Tint(5), Tint(4)} {Tbool(7)}
+	CBR {Tbool(7)} {L5, L4}
+L4
+	MOV {Tint(4)} {Tint(3)}
+	ADD {local(r, 1), Tint(3)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L2}
+L5
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 12 Kint(4), 'initial value' Ks(0)} {T(0..), 1 Kint(3)}
+	MOV {local(check, 0)} {T(0)}
+	CALL {T(0), Tint(0), 3 Kint(1), 'outer variable is unchanged' Ks(1)} {T(0..), 1 Kint(3)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	MOVi {3 Kint(1)} {Tint(1)}
+	MOV {1 Kint(3)} {Tint(4)}
+	MOV {Tint(1)} {Tint(5)}
+	MOV {1 Kint(3)} {Tint(6)}
+	SUBii {Tint(4), Tint(6)} {Tint(4)}
+	BR {L6}
+L6
+	ADDii {Tint(4), Tint(6)} {Tint(4)}
+	BR {L7}
+L7
+	LTii {Tint(5), Tint(4)} {Tbool(7)}
+	CBR {Tbool(7)} {L9, L8}
+L8
+	MOV {Tint(4)} {Tint(3)}
+	ADD {local(r, 1), Tint(3)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L6}
+L9
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 6 Kint(5), 'limit' Ks(2)} {T(0..), 1 Kint(3)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	MOV {2 Kint(6)} {local(s, 2)}
+	MOV {1 Kint(3)} {Tint(3)}
+	MOV {7 Kint(7)} {Tint(4)}
+	TOINT {local(s, 2)}
+	MOV {local(s, 2)} {Tint(8)}
+	MOV {Tint(8)} {Tint(5)}
+	LTii {0 Kint(0), Tint(5)} {Tbool(6)}
+	SUBii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L10}
+L10
+	ADDii {Tint(3), Tint(5)} {Tint(3)}
+	CBR {Tbool(6)} {L11, L12}
+L11
+	LTii {Tint(4), Tint(3)} {Tbool(7)}
+	CBR {Tbool(7)} {L14, L13}
+L12
+	LTii {Tint(3), Tint(4)} {Tbool(7)}
+	CBR {Tbool(7)} {L14, L13}
+L13
+	MOV {Tint(3)} {local(s, 5)}
+	ADD {local(r, 1), local(s, 5)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L10}
+L14
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 16 Kint(8), 'step' Ks(3)} {T(0..), 1 Kint(3)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	MOV {-2 Kint(9)} {local(s, 2)}
+	MOV {7 Kint(7)} {Tint(3)}
+	MOV {1 Kint(3)} {Tint(4)}
+	TOINT {local(s, 2)}
+	MOV {local(s, 2)} {Tint(8)}
+	MOV {Tint(8)} {Tint(5)}
+	LTii {0 Kint(0), Tint(5)} {Tbool(6)}
+	SUBii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L15}
+L15
+	ADDii {Tint(3), Tint(5)} {Tint(3)}
+	CBR {Tbool(6)} {L16, L17}
+L16
+	LTii {Tint(4), Tint(3)} {Tbool(7)}
+	CBR {Tbool(7)} {L19, L18}
+L17
+	LTii {Tint(3), Tint(4)} {Tbool(7)}
+	CBR {Tbool(7)} {L19, L18}
+L18
+	MOV {Tint(3)} {local(s, 5)}
+	ADD {local(r, 1), local(s, 5)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L15}
+L19
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 16 Kint(8), 'negative step' Ks(4)} {T(0..), 1 Kint(3)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	MOVi {3 Kint(1)} {Tint(2)}
+	MOV {Tint(2)} {Tint(4)}
+	ADDii {Tint(2), 2 Kint(6)} {Tint(8)}
+	MOV {Tint(8)} {Tint(5)}
+	MOV {1 Kint(3)} {Tint(6)}
+	SUBii {Tint(4), Tint(6)} {Tint(4)}
+	BR {L20}
+L20
+	ADDii {Tint(4), Tint(6)} {Tint(4)}
+	BR {L21}
+L21
+	LTii {Tint(5), Tint(4)} {Tbool(7)}
+	CBR {Tbool(7)} {L23, L22}
+L22
+	MOV {Tint(4)} {Tint(3)}
+	ADD {local(r, 1), Tint(3)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L20}
+L23
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 12 Kint(4), 'typed outer variable' Ks(5)} {T(0..), 1 Kint(3)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	MOV {1 Kint(3)} {Tint(4)}
+	MOV {3 Kint(1)} {Tint(5)}
+	MOV {1 Kint(3)} {Tint(6)}
+	SUBii {Tint(4), Tint(6)} {Tint(4)}
+	BR {L24}
+L24
+	ADDii {Tint(4), Tint(6)} {Tint(4)}
+	BR {L25}
+L25
+	LTii {Tint(5), Tint(4)} {Tbool(7)}
+	CBR {Tbool(7)} {L27, L26}
+L26
+	MOV {Tint(4)} {Tint(3)}
+	MOV {Tint(3)} {Tint(9)}
+	MOV {3 Kint(1)} {Tint(10)}
+	MOV {1 Kint(3)} {Tint(11)}
+	SUBii {Tint(9), Tint(11)} {Tint(9)}
+	BR {L28}
+L27
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 14 Kint(10), 'nested loops' Ks(6)} {T(0..), 1 Kint(3)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	STOREGLOBAL {2 Kint(6)} {Upval(_ENV), 'for_scope_global' Ks(7)}
+	LOADGLOBAL {Upval(_ENV), 'for_scope_global' Ks(7)} {T(0)}
+	TOINT {T(0)}
+	MOV {T(0)} {Tint(7)}
+	MOV {Tint(7)} {Tint(3)}
+	MOV {4 Kint(11)} {Tint(4)}
+	MOV {1 Kint(3)} {Tint(5)}
+	SUBii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L32}
+L28
+	ADDii {Tint(9), Tint(11)} {Tint(9)}
+	BR {L29}
+L29
+	LTii {Tint(10), Tint(9)} {Tbool(12)}
+	CBR {Tbool(12)} {L31, L30}
+L30
+	MOV {Tint(9)} {Tint(8)}
+	ADD {local(r, 1), Tint(8)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L28}
+L31
+	BR {L24}
+L32
+	ADDii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L33}
+L33
+	LTii {Tint(4), Tint(3)} {Tbool(6)}
+	CBR {Tbool(6)} {L35, L34}
+L34
+	MOV {Tint(3)} {local(for_scope_global, 5)}
+	ADD {local(r, 1), local(for_scope_global, 5)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L32}
+L35
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 9 Kint(12), 'global' Ks(8)} {T(0..), 1 Kint(3)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'for_scope_global' Ks(7)} {T(1)}
+	CALL {T(0), T(1), 2 Kint(6), 'global is unchanged' Ks(9)} {T(0..), 1 Kint(3)}
+	STOREGLOBAL {nil} {Upval(_ENV), 'for_scope_global' Ks(7)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	MOV {3 Kint(1)} {local(x, 3)}
+	CLOSURE {Proc%3} {T(0)}
+	CALL {T(0)} {T(0), 1 Kint(3)}
+	TOINT {T(0)}
+	MOV {T(0)} {Tint(7)}
+	MOV {Tint(7)} {Tint(3)}
+	CLOSURE {Proc%4} {T(0)}
+	CALL {T(0)} {T(0), 1 Kint(3)}
+	TOINT {T(0)}
+	MOV {T(0)} {Tint(7)}
+	MOV {Tint(7)} {Tint(4)}
+	MOV {1 Kint(3)} {Tint(5)}
+	SUBii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L36}
+L36
+	ADDii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L37}
+L37
+	LTii {Tint(4), Tint(3)} {Tbool(6)}
+	CBR {Tbool(6)} {L39, L38}
+L38
+	MOV {Tint(3)} {local(x, 5)}
+	ADD {local(r, 1), local(x, 5)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L36}
+L39
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 12 Kint(4), 'closures in expressions' Ks(10)} {T(0..), 1 Kint(3)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(x, 3)} {T(1)}
+	CALL {T(0), T(1), 5 Kint(2), 'outer variable set by closure' Ks(11)} {T(0..), 1 Kint(3)}
+	NEWIARRAY {T(0)}
+	IAPUTiv {5 Kint(2)} {T(0), 1 Kint(3)}
+	IAPUTiv {6 Kint(5)} {T(0), 2 Kint(6)}
+	MOV {T(0)} {local(a, 4)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	MOV {1 Kint(3)} {Tint(4)}
+	LENi {local(a, 4)} {Tint(8)}
+	MOV {Tint(8)} {Tint(5)}
+	MOV {1 Kint(3)} {Tint(6)}
+	SUBii {Tint(4), Tint(6)} {Tint(4)}
+	BR {L40}
+L40
+	ADDii {Tint(4), Tint(6)} {Tint(4)}
+	BR {L41}
+L41
+	LTii {Tint(5), Tint(4)} {Tbool(7)}
+	CBR {Tbool(7)} {L43, L42}
+L42
+	MOV {Tint(4)} {Tint(3)}
+	ADD {local(r, 1), Tint(3)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L40}
+L43
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 3 Kint(1), 'array length' Ks(12)} {T(0..), 1 Kint(3)}
+	CLOSE {local(x, 3)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	NEWTABLE {T(0)}
+	TPUTik {5 Kint(2)} {T(0), 1 Kint(3)}
+	TPUTik {6 Kint(5)} {T(0), 2 Kint(6)}
+	MOV {T(0)} {local(x, 2)}
+	LOADGLOBAL {Upval(_ENV), 'ipairs' Ks(13)} {T(0)}
+	MOV {local(x, 2)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 3 Kint(1)}
+	MOV {T(0[0..])} {local((for_f), 11)}
+	MOV {T(1[0..])} {local((for_s), 12)}
+	MOV {T(2[0..])} {local((for_var), 13)}
+	BR {L44}
+L44
+	CBR {true} {L45, L46}
+L45
+	MOV {local((for_f), 11)} {T(0)}
+	MOV {local((for_s), 12)} {T(1)}
+	MOV {local((for_var), 13)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 2 Kint(6)}
+	MOV {T(0[0..])} {local(_, 14)}
+	MOV {T(1[0..])} {local(x, 15)}
+	BR {L47}
+L46
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 11 Kint(13), 'iterator argument' Ks(14)} {T(0..), 1 Kint(3)}
+	MOV {local(check, 0)} {T(0)}
+	LEN {local(x, 2)} {T(1)}
+	CALL {T(0), T(1), 2 Kint(6), 'outer table is unchanged' Ks(15)} {T(0..), 1 Kint(3)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	LOADGLOBAL {Upval(_ENV), 'ipairs' Ks(13)} {T(0)}
+	MOV {local(x, 2)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 3 Kint(1)}
+	MOV {T(0[0..])} {local((for_f), 11)}
+	MOV {T(1[0..])} {local((for_s), 12)}
+	MOV {T(2[0..])} {local((for_var), 13)}
+	BR {L51}
+L47
+	EQ {local(_, 14), nil} {T(0)}
+	CBR {T(0)} {L48, L49}
+L48
+	BR {L46}
+L49
+	MOV {local(_, 14)} {T(0)}
+	MOV {T(0)} {local((for_var), 13)}
+	ADD {local(r, 1), local(x, 15)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L44}
+L50
+L51
+	CBR {true} {L52, L53}
+L52
+	MOV {local((for_f), 11)} {T(0)}
+	MOV {local((for_s), 12)} {T(1)}
+	MOV {local((for_var), 13)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 2 Kint(6)}
+	MOV {T(0[0..])} {local(x, 14)}
+	MOV {T(1[0..])} {local(v, 15)}
+	BR {L54}
+L53
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 17 Kint(14), 'first variable' Ks(16)} {T(0..), 1 Kint(3)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	LOADGLOBAL {Upval(_ENV), 'ipairs' Ks(13)} {T(0)}
+	MOV {T(0)} {local(f, 3)}
+	MOV {local(f, 3)} {T(0)}
+	MOV {local(x, 2)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 3 Kint(1)}
+	MOV {T(0[0..])} {local((for_f), 11)}
+	MOV {T(1[0..])} {local((for_s), 12)}
+	MOV {T(2[0..])} {local((for_var), 13)}
+	BR {L58}
+L54
+	EQ {local(x, 14), nil} {T(0)}
+	CBR {T(0)} {L55, L56}
+L55
+	BR {L53}
+L56
+	MOV {local(x, 14)} {T(0)}
+	MOV {T(0)} {local((for_var), 13)}
+	MUL {local(x, 14), local(v, 15)} {T(1)}
+	ADD {local(r, 1), T(1)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L51}
+L57
+L58
+	CBR {true} {L59, L60}
+L59
+	MOV {local((for_f), 11)} {T(0)}
+	MOV {local((for_s), 12)} {T(1)}
+	MOV {local((for_var), 13)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 2 Kint(6)}
+	MOV {T(0[0..])} {local(f, 14)}
+	MOV {T(1[0..])} {local(x, 15)}
+	BR {L61}
+L60
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 11 Kint(13), 'iterator function' Ks(17)} {T(0..), 1 Kint(3)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	LOADGLOBAL {Upval(_ENV), 'ipairs' Ks(13)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {4 Kint(11)} {T(1), 1 Kint(3)}
+	TPUTik {5 Kint(2)} {T(1), 2 Kint(6)}
+	CALL {T(0), T(1)} {T(0..), 2 Kint(6)}
+	MOV {T(0[0..])} {local(a, 4)}
+	MOV {T(1[0..])} {local(b, 5)}
+	MOV {local(a, 4)} {T(0)}
+	MOV {local(b, 5)} {T(1)}
+	MOV {T(0)} {local((for_f), 11)}
+	MOV {T(1)} {local((for_s), 12)}
+	MOV {0 Kint(0)} {local((for_var), 13)}
+	BR {L65}
+L61
+	EQ {local(f, 14), nil} {T(0)}
+	CBR {T(0)} {L62, L63}
+L62
+	BR {L60}
+L63
+	MOV {local(f, 14)} {T(0)}
+	MOV {T(0)} {local((for_var), 13)}
+	ADD {local(r, 1), local(x, 15)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L58}
+L64
+L65
+	CBR {true} {L66, L67}
+L66
+	MOV {local((for_f), 11)} {T(0)}
+	MOV {local((for_s), 12)} {T(1)}
+	MOV {local((for_var), 13)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 2 Kint(6)}
+	MOV {T(0[0..])} {local(a, 14)}
+	MOV {T(1[0..])} {local(b, 15)}
+	BR {L68}
+L67
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 14 Kint(10), 'explicit iterator values' Ks(18)} {T(0..), 1 Kint(3)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	NEWTABLE {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {1 Kint(3)} {T(1), 1 Kint(3)}
+	TPUTik {2 Kint(6)} {T(1), 2 Kint(6)}
+	TPUTik {T(1)} {T(0), 1 Kint(3)}
+	NEWTABLE {T(1)}
+	TPUTik {3 Kint(1)} {T(1), 1 Kint(3)}
+	TPUTik {4 Kint(11)} {T(1), 2 Kint(6)}
+	TPUTik {T(1)} {T(0), 2 Kint(6)}
+	MOV {T(0)} {local(y, 6)}
+	LOADGLOBAL {Upval(_ENV), 'ipairs' Ks(13)} {T(0)}
+	MOV {local(y, 6)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 3 Kint(1)}
+	MOV {T(0[0..])} {local((for_f), 11)}
+	MOV {T(1[0..])} {local((for_s), 12)}
+	MOV {T(2[0..])} {local((for_var), 13)}
+	BR {L72}
+L68
+	EQ {local(a, 14), nil} {T(0)}
+	CBR {T(0)} {L69, L70}
+L69
+	BR {L67}
+L70
+	MOV {local(a, 14)} {T(0)}
+	MOV {T(0)} {local((for_var), 13)}
+	MUL {local(a, 14), local(b, 15)} {T(1)}
+	ADD {local(r, 1), T(1)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L65}
+L71
+L72
+	CBR {true} {L73, L74}
+L73
+	MOV {local((for_f), 11)} {T(0)}
+	MOV {local((for_s), 12)} {T(1)}
+	MOV {local((for_var), 13)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 2 Kint(6)}
+	MOV {T(0[0..])} {local(_, 14)}
+	MOV {T(1[0..])} {local(y, 15)}
+	BR {L75}
+L74
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(15), 'nested loops, generic' Ks(19)} {T(0..), 1 Kint(3)}
+	CLOSURE {Proc%5} {T(0)}
+	MOV {T(0)} {local(param, 7)}
+	MOV {local(param, 7)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {5 Kint(2)} {T(1), 1 Kint(3)}
+	TPUTik {6 Kint(5)} {T(1), 2 Kint(6)}
+	TPUTik {7 Kint(7)} {T(1), 3 Kint(1)}
+	CALL {T(0), T(1)} {T(0..), 2 Kint(6)}
+	MOV {T(0[0..])} {local(r1, 8)}
+	MOV {T(1[0..])} {local(r2, 9)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r1, 8)} {T(1)}
+	CALL {T(0), T(1), 18 Kint(16), 'parameter' Ks(20)} {T(0..), 1 Kint(3)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r2, 9)} {T(1)}
+	CALL {T(0), T(1), 3 Kint(1), 'parameter is unchanged' Ks(21)} {T(0..), 1 Kint(3)}
+	CLOSURE {Proc%6} {T(0)}
+	MOV {T(0)} {local(upvalue, 10)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(upvalue, 10)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(3)}
+	CALL {T(0), T(1), 56 Kint(17), 'upvalue, and closures in the body' Ks(22)} {T(0..), 1 Kint(3)}
+	MOV {0 Kint(0)} {local(r, 1)}
+	LOADGLOBAL {Upval(_ENV), 'ipairs' Ks(13)} {T(0)}
+	NEWTABLE {T(1)}
+	NEWTABLE {T(2)}
+	TPUTsk {1 Kint(3)} {T(2), 'v' Ks(23)}
+	TPUTik {T(2)} {T(1), 1 Kint(3)}
+	NEWTABLE {T(2)}
+	TPUTsk {2 Kint(6)} {T(2), 'v' Ks(23)}
+	TPUTik {T(2)} {T(1), 2 Kint(6)}
+	CALL {T(0), T(1)} {T(0..), 3 Kint(1)}
+	MOV {T(0[0..])} {local((for_f), 11)}
+	MOV {T(1[0..])} {local((for_s), 12)}
+	MOV {T(2[0..])} {local((for_var), 13)}
+	BR {L86}
+L75
+	EQ {local(_, 14), nil} {T(0)}
+	CBR {T(0)} {L76, L77}
+L76
+	BR {L74}
+L77
+	MOV {local(_, 14)} {T(0)}
+	MOV {T(0)} {local((for_var), 13)}
+	LOADGLOBAL {Upval(_ENV), 'ipairs' Ks(13)} {T(0)}
+	MOV {local(y, 15)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 3 Kint(1)}
+	MOV {T(0[0..])} {local((for_f), 16)}
+	MOV {T(1[0..])} {local((for_s), 17)}
+	MOV {T(2[0..])} {local((for_var), 18)}
+	BR {L79}
+L78
+L79
+	CBR {true} {L80, L81}
+L80
+	MOV {local((for_f), 16)} {T(0)}
+	MOV {local((for_s), 17)} {T(1)}
+	MOV {local((for_var), 18)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 2 Kint(6)}
+	MOV {T(0[0..])} {local(_, 19)}
+	MOV {T(1[0..])} {local(y, 20)}
+	BR {L82}
+L81
+	BR {L72}
+L82
+	EQ {local(_, 19), nil} {T(0)}
+	CBR {T(0)} {L83, L84}
+L83
+	BR {L81}
+L84
+	MOV {local(_, 19)} {T(0)}
+	MOV {T(0)} {local((for_var), 18)}
+	ADD {local(r, 1), local(y, 20)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L79}
+L85
+L86
+	CBR {true} {L87, L88}
+L87
+	MOV {local((for_f), 11)} {T(0)}
+	MOV {local((for_s), 12)} {T(1)}
+	MOV {local((for_var), 13)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 2 Kint(6)}
+	MOV {T(0[0..])} {local(_, 14)}
+	MOV {T(1[0..])} {local(_ENV, 15)}
+	BR {L89}
+L88
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(r, 1)} {T(1)}
+	CALL {T(0), T(1), 3 Kint(1), '_ENV as loop variable' Ks(24)} {T(0..), 1 Kint(3)}
+	CLOSE {local(x, 2)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(25)} {T(0)}
+	CALL {T(0), '90 Ok' Ks(26)} {T(0..), 1 Kint(3)}
+	RET {L1}
+L89
+	EQ {local(_, 14), nil} {T(0)}
+	CBR {T(0)} {L90, L91}
+L90
+	BR {L88}
+L91
+	MOV {local(_, 14)} {T(0)}
+	MOV {T(0)} {local((for_var), 13)}
+	LOADGLOBAL {local(_ENV, 15), 'v' Ks(23)} {T(1)}
+	ADD {local(r, 1), T(1)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L86}
+L92
+define Proc%2
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	EQ {local(got, 0), local(expected, 1)} {T(1)}
+	MOV {local(what, 2)} {T(3)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(2)} {T(4)}
+	MOV {local(expected, 1)} {T(5)}
+	CALL {T(4), T(5)} {T(4..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(2)} {T(5)}
+	MOV {local(got, 0)} {T(6)}
+	CALL {T(5), T(6)} {T(5..), 1 Kint(0)}
+	CONCAT {T(3), ': expected ' Ks(1), T(4..), ' got ' Ks(3), T(5..)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	MOV {Upval(0, Proc%1, x)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	MOV {5 Kint(0)} {Upval(0, Proc%1, x)}
+	MOV {Upval(0, Proc%1, x)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	MOV {0 Kint(0)} {local(r, 1)}
+	LOADGLOBAL {Upval(_ENV), 'ipairs' Ks(0)} {T(0)}
+	MOV {local(p, 0)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 3 Kint(1)}
+	MOV {T(0[0..])} {local((for_f), 2)}
+	MOV {T(1[0..])} {local((for_s), 3)}
+	MOV {T(2[0..])} {local((for_var), 4)}
+	BR {L2}
+L1 (exit)
+L2
+	CBR {true} {L3, L4}
+L3
+	MOV {local((for_f), 2)} {T(0)}
+	MOV {local((for_s), 3)} {T(1)}
+	MOV {local((for_var), 4)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 2 Kint(2)}
+	MOV {T(0[0..])} {local(_, 5)}
+	MOV {T(1[0..])} {local(p, 6)}
+	BR {L5}
+L4
+	MOV {local(r, 1)} {T(0)}
+	LEN {local(p, 0)} {T(1)}
+	RET {T(0), T(1)} {L1}
+L5
+	EQ {local(_, 5), nil} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	BR {L4}
+L7
+	MOV {local(_, 5)} {T(0)}
+	MOV {T(0)} {local((for_var), 4)}
+	ADD {local(r, 1), local(p, 6)} {T(0)}
+	MOV {T(0)} {local(r, 1)}
+	BR {L2}
+L8
+define Proc%6
+L0 (entry)
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(fs, 0)}
+	LOADGLOBAL {Upval(_ENV), 'ipairs' Ks(0)} {T(0)}
+	MOV {Upval(1, Proc%1, x)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 3 Kint(0)}
+	MOV {T(0[0..])} {local((for_f), 1)}
+	MOV {T(1[0..])} {local((for_s), 2)}
+	MOV {T(2[0..])} {local((for_var), 3)}
+	BR {L2}
+L1 (exit)
+L2
+	CBR {true} {L3, L4}
+L3
+	MOV {local((for_f), 1)} {T(0)}
+	MOV {local((for_s), 2)} {T(1)}
+	MOV {local((for_var), 3)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 2 Kint(1)}
+	MOV {T(0[0..])} {local(_, 4)}
+	MOV {T(1[0..])} {local(x, 5)}
+	BR {L5}
+L4
+	CLOSE {local(x, 5)}
+	GETik {local(fs, 0), 1 Kint(2)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(2)}
+	MUL {T(2..), 10 Kint(3)} {T(1)}
+	GETik {local(fs, 0), 2 Kint(1)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(2)}
+	ADD {T(1), T(2..)} {T(0)}
+	RET {T(0)} {L1}
+L5
+	EQ {local(_, 4), nil} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	BR {L4}
+L7
+	MOV {local(_, 4)} {T(0)}
+	MOV {T(0)} {local((for_var), 3)}
+	LEN {local(fs, 0)} {T(1)}
+	ADD {T(1), 1 Kint(2)} {T(0)}
+	CLOSURE {Proc%7} {T(1)}
+	PUT {T(1)} {local(fs, 0), T(0)}
+	CLOSE {local(x, 5)}
+	CLOSE {local(x, 5)}
+	BR {L2}
+L8
+define Proc%7
+L0 (entry)
+	MOV {Upval(0, Proc%6, x)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

@@ -125,7 +125,7 @@ do
   end
 
   a:test()
-
+  _G.temp = nil
 end
 
 
@@ -134,7 +134,7 @@ do local f = function () end end
 
 
 print("functions with errors")
-prog = [[
+local prog = [[
 do
   a = 10;
   function foo(x,y)
@@ -153,22 +153,25 @@ do
     end
   end
 end
+rawset(_G, "a", nil)
+_G.x = nil
 
-foo = nil
-print('long strings')
-x = "01234567890123456789012345678901234567890123456789012345678901234567890123456789"
-assert(string.len(x)==80)
-s = ''
-k = math.min(300, (math.maxinteger // 80) // 2)
-for n = 1, k do s = s..x; j=tostring(n)  end
-assert(string.len(s) == k*80)
-s = string.sub(s, 1, 10000)
-s, i = string.gsub(s, '(%d%d%d%d)', '')
-assert(i==10000 // 4)
-s = nil
-x = nil
+do
+  foo = nil
+  print('long strings')
+  local x = "01234567890123456789012345678901234567890123456789012345678901234567890123456789"
+  assert(string.len(x)==80)
+  local s = ''
+  local k = math.min(300, (math.maxinteger // 80) // 2)
+  for n = 1, k do s = s..x; local j=tostring(n)  end
+  assert(string.len(s) == k*80)
+  s = string.sub(s, 1, 10000)
+  local s, i = string.gsub(s, '(%d%d%d%d)', '')
+  assert(i==10000 // 4)
 
-assert(_G["while"] == 234)
+  assert(_G["while"] == 234)
+  _G["while"] = nil
+end
 
 
 --
@@ -227,8 +230,8 @@ end
 
 
 print("clearing tables")
-lim = 15
-a = {}
+local lim = 15
+local a = {}
 -- fill a with `collectable' indices
 for i=1,lim do a[{}] = i end
 b = {}
@@ -371,8 +374,8 @@ if T then
 
   --warn("@on"); warn("@store")
   collectgarbage()
-  --assert(string.find(_WARN, "error in __gc metamethod"))
-  --assert(string.match(_WARN, "@(.-)@") == "expected"); _WARN = nil
+  --assert(string.find(_WARN, "error in __gc"))
+  --assert(string.match(_WARN, "@(.-)@") == "expected"); _WARN = false
   for i = 8, 10 do assert(s[i]) end
 
   for i = 1, 5 do
@@ -481,7 +484,7 @@ if T then
   u = setmetatable({}, {__gc = function () error "@expected error" end})
   u = nil
   collectgarbage()
-  --assert(string.find(_WARN, "@expected error")); _WARN = nil
+  --assert(string.find(_WARN, "@expected error")); _WARN = false
   --warn("@normal")
 end
 
@@ -536,10 +539,14 @@ do
     local co = coroutine.create(f)
     assert(coroutine.resume(co, co))
   end
-  -- Now, thread and closure are not reacheable any more.
+  -- Now, thread and closure are not reacheable any more;
+  -- two collections are needed to break cycle
+  -- Note that this is consistent with Lua 5.3 (reference counted up-values)
+  -- but in 5.4 the first collection below fires the finaliser
   collectgarbage()
-  -- FIXME
-  --assert(collected)
+  assert(not collected)
+  collectgarbage()
+  assert(collected)
   collectgarbage("restart")
 end
 
@@ -553,11 +560,12 @@ do
     for i=1,1000 do _ENV.a = {} end   -- no collection during the loop
   until gcinfo() > 2 * x
   collectgarbage"restart"
+  _ENV.a = nil
 end
 
 
 if T then   -- tests for weird cases collecting upvalues
-  print 'weird up-values'
+
   local function foo ()
     local a = {x = 20}
     coroutine.yield(function () return a.x end)  -- will run collector
@@ -580,7 +588,6 @@ if T then   -- tests for weird cases collecting upvalues
   assert(t.co == nil and f() == 30)   -- ensure correct access to 'a'
 
   collectgarbage("restart")
-  print '+++'
   -- test barrier in sweep phase (advance cleaning of upvalue to white)
   local u = T.newuserdata(0)   -- create a userdata
   collectgarbage()
@@ -592,7 +599,7 @@ if T then   -- tests for weird cases collecting upvalues
   assert(T.gccolor(u) == "black")   -- userdata is "old" (black)
   assert(T.gccolor(x) == "white")   -- table is "new" (white)
   debug.setuservalue(u, x)          -- trigger barrier
-  --assert(T.gccolor(u) == "gray")   -- userdata changed back to gray
+  assert(T.gccolor(u) == "white")   -- userdata changed to white (per Lua 5.3, gray in 5.4)
   collectgarbage"restart"
 
   print"+"
@@ -658,14 +665,14 @@ if T then
     n = n + 1
     assert(n == o[1])
     if n == 1 then
-      _WARN = nil
+      _WARN = false
     elseif n == 2 then
       assert(find(_WARN, "@expected warning"))
       lastmsg = _WARN    -- get message from previous error (first 'o')
     else
       assert(lastmsg == _WARN)  -- subsequent error messages are equal
     end
-    warn("@store"); _WARN = nil
+    warn("@store"); _WARN = false
     error"@expected warning"
   end}
   for i = 10, 1, -1 do
@@ -676,6 +683,16 @@ end
 
 -- just to make sure
 assert(collectgarbage'isrunning')
+
+do    -- check that the collector is not reentrant in incremental mode
+  local res = true
+  setmetatable({}, {__gc = function ()
+    res = collectgarbage()
+  end})
+  collectgarbage()
+  assert(not res)
+end
+
 
 collectgarbage(oldmode)
 

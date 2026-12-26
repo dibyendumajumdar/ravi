@@ -281,14 +281,17 @@
 ** give a warning about it. To avoid these warnings, change to the
 ** default definition.
 */
+#if 0
 #if defined(__GNUC__) && ((__GNUC__*100 + __GNUC_MINOR__) >= 302) && \
     defined(__ELF__)		/* { */
 #define LUAI_FUNC	__attribute__((visibility("internal"))) extern
 #else				/* }{ */
 #define LUAI_FUNC	extern
 #endif				/* } */
+#endif
+#define LUAI_FUNC	LUA_API /* AOT code needs to access symbols */
 
-#define LUAI_DDEC	LUAI_FUNC
+#define LUAI_DDEC	extern
 #define LUAI_DDEF	/* empty */
 
 /* }================================================================== */
@@ -849,11 +852,6 @@
 /* Following cause the first hash lookup to be inlined,
    and if value is 2 then the second hash lookup is also inlined. */
 #define RAVI_USE_INLINE_SHORTSTR_TGET 1
-#define RAVI_USE_LLVM_BRANCH_WEIGHTS 1
-/* If following is defined as true then LLVM instructions emitted for arithmetic ops 
-   priority floating point ops, else default is to prioritise integer ops */
-#define RAVI_USE_LLVM_ARITH_FLOATPRIORITY 1
-/* Enables the 'defer' statement - RAVI extension */
 #define RAVI_DEFER_STATEMENT
 
 #endif

@@ -1,0 +1,131 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '001-if' Ks(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '1..6' Ks(2)} {T(0..), 1 Kint(0)}
+	BR {L2}
+L1 (exit)
+L2
+	CBR {true} {L3, L4}
+L3
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 1' Ks(3)} {T(0..), 1 Kint(0)}
+	BR {L5}
+L4
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 1' Ks(4)} {T(0..), 1 Kint(0)}
+	BR {L5}
+L5
+	BR {L6}
+L6
+	NOT {true} {T(0)}
+	CBR {T(0)} {L7, L8}
+L7
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 2' Ks(5)} {T(0..), 1 Kint(0)}
+	BR {L9}
+L8
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 2' Ks(6)} {T(0..), 1 Kint(0)}
+	BR {L9}
+L9
+	STOREGLOBAL {12 Kint(1)} {Upval(_ENV), 'a' Ks(7)}
+	STOREGLOBAL {34 Kint(2)} {Upval(_ENV), 'b' Ks(8)}
+	BR {L10}
+L10
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(7)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'b' Ks(8)} {T(2)}
+	LT {T(1), T(2)} {T(0)}
+	CBR {T(0)} {L11, L12}
+L11
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 3' Ks(9)} {T(0..), 1 Kint(0)}
+	BR {L13}
+L12
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 3' Ks(10)} {T(0..), 1 Kint(0)}
+	BR {L13}
+L13
+	STOREGLOBAL {0 Kint(3)} {Upval(_ENV), 'a' Ks(7)}
+	STOREGLOBAL {4 Kint(4)} {Upval(_ENV), 'b' Ks(8)}
+	BR {L14}
+L14
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(7)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'b' Ks(8)} {T(2)}
+	LT {T(1), T(2)} {T(0)}
+	CBR {T(0)} {L16, L15}
+L15
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(7)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'b' Ks(8)} {T(2)}
+	EQ {T(1), T(2)} {T(0)}
+	CBR {T(0)} {L17, L18}
+L16
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 4' Ks(11)} {T(0..), 1 Kint(0)}
+	BR {L19}
+L17
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 4' Ks(12)} {T(0..), 1 Kint(0)}
+	BR {L19}
+L18
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 4' Ks(12)} {T(0..), 1 Kint(0)}
+	BR {L19}
+L19
+	STOREGLOBAL {5 Kint(5)} {Upval(_ENV), 'a' Ks(7)}
+	STOREGLOBAL {5 Kint(5)} {Upval(_ENV), 'b' Ks(8)}
+	BR {L20}
+L20
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(7)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'b' Ks(8)} {T(2)}
+	LT {T(1), T(2)} {T(0)}
+	CBR {T(0)} {L22, L21}
+L21
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(7)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'b' Ks(8)} {T(2)}
+	EQ {T(1), T(2)} {T(0)}
+	CBR {T(0)} {L23, L24}
+L22
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 5' Ks(13)} {T(0..), 1 Kint(0)}
+	BR {L25}
+L23
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 5' Ks(14)} {T(0..), 1 Kint(0)}
+	BR {L25}
+L24
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 5' Ks(13)} {T(0..), 1 Kint(0)}
+	BR {L25}
+L25
+	STOREGLOBAL {10 Kint(6)} {Upval(_ENV), 'a' Ks(7)}
+	STOREGLOBAL {6 Kint(7)} {Upval(_ENV), 'b' Ks(8)}
+	BR {L26}
+L26
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(7)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'b' Ks(8)} {T(2)}
+	LT {T(1), T(2)} {T(0)}
+	CBR {T(0)} {L28, L27}
+L27
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(7)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'b' Ks(8)} {T(2)}
+	EQ {T(1), T(2)} {T(0)}
+	CBR {T(0)} {L29, L30}
+L28
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 6' Ks(15)} {T(0..), 1 Kint(0)}
+	BR {L31}
+L29
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 6' Ks(15)} {T(0..), 1 Kint(0)}
+	BR {L31}
+L30
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 6' Ks(16)} {T(0..), 1 Kint(0)}
+	BR {L31}
+L31
+	RET {L1}
+
+==== 1 chunks compiled

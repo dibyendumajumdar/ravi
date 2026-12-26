@@ -1,0 +1,70 @@
+-- Bug-5: typed array constructors store their elements in batches of 50. The second and
+-- later batches must read the values of that batch.
+-- Each array is compared with an ordinary table made by the same constructor.
+
+local setup = [[
+local x, i, f = 3, 4, 2.0
+local function none() end
+local function three() return 6, 7.0, 8 end
+local function many() return table.unpack(values) end
+]]
+
+-- Leaves numbers in the registers that the constructor's function uses
+local leftover = 'local function fill() local ' .. string.rep('v,', 119) .. 'v = ' ..
+    string.rep('99,', 119) .. '99 end fill()\n'
+
+local env = { table = table, values = {} }
+for i = 1, 60 do env.values[i] = i end
+
+local function build(code)
+    return assert(load(code, 'constructor', 't', env))
+end
+
+local function check(array_type, subtype, elements, what)
+    what = array_type .. ' ' .. what
+    local expected = build(setup .. 'return {' .. elements .. '}')()
+    for _, prefix in ipairs { setup, setup .. leftover } do
+        local got = build(prefix .. 'local a: ' .. array_type .. ' = {' .. elements .. '} return a')()
+        assert(#got == #expected, what .. ': wrong length ' .. #got)
+        for i = 1, #expected do
+            assert(got[i] == expected[i] and math.type(got[i]) == subtype,
+                   what .. ': element ' .. i .. ' is ' .. tostring(got[i]))
+        end
+    end
+end
+
+local function fails(array_type, elements, message)
+    local f = build('local a: ' .. array_type .. ' = {' .. elements .. '} return a')
+    local ok, err = pcall(f)
+    assert(not ok and string.find(err, message, 1, true), tostring(err))
+end
+
+local variables = { 'x', 'i', 'f' }
+for _, n in ipairs { 0, 1, 50, 51, 100, 101 } do
+    local constants, mixed = {}, {}
+    for i = 1, n do
+        constants[i] = tostring(i)
+        mixed[i] = i % 2 == 0 and tostring(i) .. '.0' or variables[i % 3 + 1]
+    end
+    local list = table.concat(constants, ', ')
+    local prefix = n > 0 and list .. ', ' or ''
+    for array_type, subtype in pairs { ['integer[]'] = 'integer', ['number[]'] = 'float' } do
+        check(array_type, subtype, list, n .. ' constants')
+        check(array_type, subtype, table.concat(mixed, ', '), n .. ' mixed elements')
+        check(array_type, subtype, prefix .. 'none()', n .. ' elements and no values')
+        check(array_type, subtype, prefix .. 'three()', n .. ' elements and 3 values')
+        check(array_type, subtype, prefix .. 'many()', n .. ' elements and 60 values')
+    end
+end
+
+-- an element that cannot be converted is an error in any batch
+for _, position in ipairs { 1, 50, 51, 100, 101 } do
+    local elements = {}
+    for i = 1, 101 do elements[i] = i == position and '"abc"' or tostring(i) end
+    fails('integer[]', table.concat(elements, ', '), 'value cannot be converted to integer')
+    fails('number[]', table.concat(elements, ', '), 'value cannot be converted to number')
+    elements[position] = '1.5'
+    fails('integer[]', table.concat(elements, ', '), 'value cannot be converted to integer')
+end
+
+print 'Ok'

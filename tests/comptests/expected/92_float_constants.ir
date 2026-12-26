@@ -1,0 +1,354 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(check, 0)}
+	CLOSURE {Proc%3} {T(0)}
+	MOV {T(0)} {local(isnan, 1)}
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(0)} {T(0)}
+	GETsk {T(0), 'numarray' Ks(1)} {T(0)}
+	CALL {T(0), 8 Kint(0), 0E0 Kflt(0)} {T(0..), 1 Kint(1)}
+	TOFARRAY {T(0[0..])}
+	MOV {T(0[0..])} {local(a, 2)}
+	FAPUTfv {1.23456789E8 Kflt(1)} {local(a, 2), 1 Kint(1)}
+	FAPUTfv {1.234567890123E-1 Kflt(2)} {local(a, 2), 2 Kint(2)}
+	FAPUTfv {-1.23456789125E8 Kflt(3)} {local(a, 2), 3 Kint(3)}
+	FAPUTfv {1.7976931348623157E308 Kflt(4)} {local(a, 2), 4 Kint(4)}
+	FAPUTfv {2.2250738585072014E-308 Kflt(5)} {local(a, 2), 5 Kint(5)}
+	FAPUTfv {9.007199254740991E15 Kflt(6)} {local(a, 2), 6 Kint(6)}
+	FAPUTfv {1.234567E6 Kflt(7)} {local(a, 2), 7 Kint(7)}
+	FAPUTfv {1E-1 Kflt(8)} {local(a, 2), 8 Kint(0)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 1 Kint(1)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '123456789.0' Ks(2), 'store 1' Ks(3)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 2 Kint(2)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '0.1234567890123' Ks(4), 'store 2' Ks(5)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 3 Kint(3)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '-123456789.125' Ks(6), 'store 3' Ks(7)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 4 Kint(4)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '1.7976931348623157e308' Ks(8), 'store 4' Ks(9)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 5 Kint(5)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '2.2250738585072014e-308' Ks(10), 'store 5' Ks(11)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 6 Kint(6)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '9007199254740991.0' Ks(12), 'store 6' Ks(13)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 7 Kint(7)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '1234567.0' Ks(14), 'store 7' Ks(15)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 8 Kint(0)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '0.1' Ks(16), 'store 8' Ks(17)} {T(0..), 1 Kint(1)}
+	NEWFARRAY {T(0)}
+	FAPUTfv {1.234567890123E-1 Kflt(2)} {T(0), 1 Kint(1)}
+	FAPUTfv {3.14159265358979E0 Kflt(9)} {T(0), 2 Kint(2)}
+	FAPUTfv {1.234567895E8 Kflt(10)} {T(0), 3 Kint(3)}
+	MOV {T(0)} {local(a, 2)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 1 Kint(1)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '0.1234567890123' Ks(4), 'constructor 1' Ks(18)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 2 Kint(2)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '3.14159265358979' Ks(19), 'constructor 2' Ks(20)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 3 Kint(3)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '123456789.5' Ks(21), 'constructor 3' Ks(22)} {T(0..), 1 Kint(1)}
+	NEWFARRAY {T(0)}
+	MOV {T(0)} {local(a, 2)}
+	FAPUTfv {3.14159265358979E0 Kflt(9)} {local(a, 2), 1 Kint(1)}
+	FAPUTfv {1E300 Kflt(11)} {local(a, 2), 2 Kint(2)}
+	FAPUTfv {1.23456789E-300 Kflt(12)} {local(a, 2), 3 Kint(3)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 1 Kint(1)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '3.14159265358979' Ks(19), 'append 1' Ks(23)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 2 Kint(2)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '1e300' Ks(24), 'append 2' Ks(25)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 3 Kint(3)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '1.23456789e-300' Ks(26), 'append 3' Ks(27)} {T(0..), 1 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(0)} {T(0)}
+	GETsk {T(0), 'numarray' Ks(1)} {T(0)}
+	CALL {T(0), 3 Kint(3), 0E0 Kflt(0)} {T(0..), 1 Kint(1)}
+	TOFARRAY {T(0[0..])}
+	MOV {T(0[0..])} {local(a, 2)}
+	MOVi {2 Kint(2)} {Tint(0)}
+	FAPUTfv {3.333333333333333E-1 Kflt(13)} {local(a, 2), 1 Kint(1)}
+	FAPUTfv {9.876543215E8 Kflt(14)} {local(a, 2), Tint(0)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 1 Kint(1)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '0.33333333333333333' Ks(28), 'constant expression' Ks(29)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 2 Kint(2)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '987654321.5' Ks(30), 'variable key' Ks(31)} {T(0..), 1 Kint(1)}
+	CLOSURE {Proc%4} {T(0)}
+	MOV {T(0)} {local(param, 3)}
+	MOV {local(param, 3)} {T(0)}
+	MOV {local(a, 2)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 3 Kint(3)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '0.1234567890123' Ks(4), 'parameter' Ks(32)} {T(0..), 1 Kint(1)}
+	CLOSURE {Proc%5} {T(0)}
+	MOV {T(0)} {local(upval, 4)}
+	MOV {local(upval, 4)} {T(0)}
+	CALL {T(0)} {T(0..), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 3 Kint(3)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '123456789.0' Ks(2), 'upvalue' Ks(33)} {T(0..), 1 Kint(1)}
+	CLOSE {local(a, 2)}
+	NEWFARRAY {T(0)}
+	FAPUTfv {0E0 Kflt(0)} {T(0), 1 Kint(1)}
+	MOV {T(0)} {local(a, 2)}
+	FAPUT {123456789 Kint(8)} {local(a, 2), 1 Kint(1)}
+	MOV {local(check, 0)} {T(0)}
+	FAGETik {local(a, 2), 1 Kint(1)} {Tflt(0)}
+	CALL {T(0), Tflt(0), '123456789.0' Ks(2), 'integer constant' Ks(34)} {T(0..), 1 Kint(1)}
+	CLOSURE {Proc%6} {T(0)}
+	MOV {T(0)} {local(negzero, 2)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(35)} {T(0)}
+	MOV {local(negzero, 2)} {T(3)}
+	CALL {T(3)} {T(3..), 1 Kint(1)}
+	DIV {1E0 Kflt(15), T(3..)} {T(2)}
+	LT {T(2), 0 Kint(9)} {T(1)}
+	CALL {T(0), T(1), 'negative zero' Ks(36)} {T(0..), 1 Kint(1)}
+	NEWFARRAY {T(0)}
+	FAPUTfv {Infinity Kflt(16)} {T(0), 1 Kint(1)}
+	FAPUTfv {-Infinity Kflt(17)} {T(0), 2 Kint(2)}
+	FAPUTfv {NaN Kflt(18)} {T(0), 3 Kint(3)}
+	MOV {T(0)} {local(a, 2)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(35)} {T(0)}
+	FAGETik {local(a, 2), 1 Kint(1)} {Tflt(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(37)} {T(4)}
+	GETsk {T(4), 'huge' Ks(38)} {T(4)}
+	EQ {Tflt(0), T(4)} {T(3)}
+	MOV {T(3)} {T(2)}
+	CBR {T(2)} {L4, L5}
+L1 (exit)
+L2
+	MOV {local(isnan, 1)} {T(2)}
+	FAGETik {local(a, 2), 3 Kint(3)} {Tflt(0)}
+	CALL {T(2), Tflt(0)} {T(2), 1 Kint(1)}
+	MOV {T(2)} {T(1)}
+	BR {L3}
+L3
+	CALL {T(0), T(1), 'constructor inf and nan' Ks(39)} {T(0..), 1 Kint(1)}
+	FAPUTfv {-Infinity Kflt(17)} {local(a, 2), 1 Kint(1)}
+	FAPUTfv {Infinity Kflt(16)} {local(a, 2), 2 Kint(2)}
+	FAPUTfv {1E0 Kflt(15)} {local(a, 2), 3 Kint(3)}
+	FAPUTfv {NaN Kflt(18)} {local(a, 2), 3 Kint(3)}
+	FAPUTfv {Infinity Kflt(16)} {local(a, 2), 4 Kint(4)}
+	FAPUTfv {NaN Kflt(18)} {local(a, 2), 5 Kint(5)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(35)} {T(0)}
+	FAGETik {local(a, 2), 1 Kint(1)} {Tflt(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(37)} {T(5)}
+	GETsk {T(5), 'huge' Ks(38)} {T(5)}
+	UNM {T(5)} {T(4)}
+	EQ {Tflt(0), T(4)} {T(3)}
+	MOV {T(3)} {T(2)}
+	CBR {T(2)} {L8, L9}
+L4
+	FAGETik {local(a, 2), 2 Kint(2)} {Tflt(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(37)} {T(5)}
+	GETsk {T(5), 'huge' Ks(38)} {T(5)}
+	UNM {T(5)} {T(4)}
+	EQ {Tflt(0), T(4)} {T(3)}
+	MOV {T(3)} {T(2)}
+	BR {L5}
+L5
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L2, L3}
+L6
+	MOV {local(isnan, 1)} {T(2)}
+	FAGETik {local(a, 2), 3 Kint(3)} {Tflt(0)}
+	CALL {T(2), Tflt(0)} {T(2), 1 Kint(1)}
+	MOV {T(2)} {T(1)}
+	BR {L7}
+L7
+	CALL {T(0), T(1), 'store inf and nan' Ks(40)} {T(0..), 1 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(35)} {T(0)}
+	FAGETik {local(a, 2), 4 Kint(4)} {Tflt(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(37)} {T(3)}
+	GETsk {T(3), 'huge' Ks(38)} {T(3)}
+	EQ {Tflt(0), T(3)} {T(2)}
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L10, L11}
+L8
+	FAGETik {local(a, 2), 2 Kint(2)} {Tflt(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(37)} {T(4)}
+	GETsk {T(4), 'huge' Ks(38)} {T(4)}
+	EQ {Tflt(0), T(4)} {T(3)}
+	MOV {T(3)} {T(2)}
+	BR {L9}
+L9
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L6, L7}
+L10
+	MOV {local(isnan, 1)} {T(2)}
+	FAGETik {local(a, 2), 5 Kint(5)} {Tflt(0)}
+	CALL {T(2), Tflt(0)} {T(2), 1 Kint(1)}
+	MOV {T(2)} {T(1)}
+	BR {L11}
+L11
+	CALL {T(0), T(1), 'append inf and nan' Ks(41)} {T(0..), 1 Kint(1)}
+	CLOSURE {Proc%7} {T(0)}
+	MOV {T(0)} {local(inf, 2)}
+	CLOSURE {Proc%8} {T(0)}
+	MOV {T(0)} {local(nan, 3)}
+	CLOSURE {Proc%9} {T(0)}
+	MOV {T(0)} {local(pow, 4)}
+	CLOSURE {Proc%10} {T(0)}
+	MOV {T(0)} {local(mul, 5)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(35)} {T(0)}
+	MOV {local(inf, 2)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(37)} {T(3)}
+	GETsk {T(3), 'huge' Ks(38)} {T(3)}
+	EQ {T(2..), T(3)} {T(1)}
+	CALL {T(0), T(1), 'return 1/0' Ks(42)} {T(0..), 1 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(35)} {T(0)}
+	MOV {local(isnan, 1)} {T(1)}
+	MOV {local(nan, 3)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(10)}
+	CALL {T(1), T(2..)} {T(1), 1 Kint(1)}
+	CALL {T(0), T(1), 'return 0/0' Ks(43)} {T(0..), 1 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(35)} {T(0)}
+	MOV {local(pow, 4)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(37)} {T(3)}
+	GETsk {T(3), 'huge' Ks(38)} {T(3)}
+	EQ {T(2..), T(3)} {T(1)}
+	CALL {T(0), T(1), 'return 2^1024' Ks(44)} {T(0..), 1 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(35)} {T(0)}
+	MOV {local(mul, 5)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(37)} {T(3)}
+	GETsk {T(3), 'huge' Ks(38)} {T(3)}
+	EQ {T(2..), T(3)} {T(1)}
+	CALL {T(0), T(1), 'return 1e308 * 10' Ks(45)} {T(0..), 1 Kint(1)}
+	MOV {-Infinity Kflt(17)} {local(x, 6)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(35)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(37)} {T(3)}
+	GETsk {T(3), 'huge' Ks(38)} {T(3)}
+	UNM {T(3)} {T(2)}
+	EQ {local(x, 6), T(2)} {T(1)}
+	CALL {T(0), T(1), 'local -(1/0)' Ks(46)} {T(0..), 1 Kint(1)}
+	MOVf {Infinity Kflt(16)} {Tflt(0)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(35)} {T(0)}
+	ADDfi {Tflt(0), 1 Kint(1)} {Tflt(1)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(37)} {T(2)}
+	GETsk {T(2), 'huge' Ks(38)} {T(2)}
+	EQ {Tflt(1), T(2)} {T(1)}
+	CALL {T(0), T(1), 'typed local' Ks(47)} {T(0..), 1 Kint(1)}
+	NEWTABLE {T(0)}
+	TPUTik {Infinity Kflt(16)} {T(0), 1 Kint(1)}
+	TPUTik {-Infinity Kflt(17)} {T(0), 2 Kint(2)}
+	TPUTik {NaN Kflt(18)} {T(0), 3 Kint(3)}
+	MOV {T(0)} {local(t, 7)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(35)} {T(0)}
+	GETik {local(t, 7), 1 Kint(1)} {T(4)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(37)} {T(5)}
+	GETsk {T(5), 'huge' Ks(38)} {T(5)}
+	EQ {T(4), T(5)} {T(3)}
+	MOV {T(3)} {T(2)}
+	CBR {T(2)} {L14, L15}
+L12
+	MOV {local(isnan, 1)} {T(2)}
+	GETik {local(t, 7), 3 Kint(3)} {T(3)}
+	CALL {T(2), T(3)} {T(2), 1 Kint(1)}
+	MOV {T(2)} {T(1)}
+	BR {L13}
+L13
+	CALL {T(0), T(1), 'table constructor' Ks(48)} {T(0..), 1 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(35)} {T(0)}
+	LT {5 Kint(5), Infinity Kflt(16)} {Tbool(0)}
+	CALL {T(0), Tbool(0), 'comparison' Ks(49)} {T(0..), 1 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(50)} {T(0)}
+	CALL {T(0), '92 Ok' Ks(51)} {T(0..), 1 Kint(1)}
+	RET {L1}
+L14
+	GETik {local(t, 7), 2 Kint(2)} {T(4)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(37)} {T(6)}
+	GETsk {T(6), 'huge' Ks(38)} {T(6)}
+	UNM {T(6)} {T(5)}
+	EQ {T(4), T(5)} {T(3)}
+	MOV {T(3)} {T(2)}
+	BR {L15}
+L15
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L12, L13}
+define Proc%2
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'tonumber' Ks(0)} {T(0)}
+	MOV {local(expected, 1)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(value, 3)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(1)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(2)} {T(3)}
+	GETsk {T(3), 'type' Ks(3)} {T(3)}
+	MOV {local(got, 0)} {T(4)}
+	CALL {T(3), T(4)} {T(3..), 1 Kint(0)}
+	EQ {T(3..), 'float' Ks(4)} {T(2)}
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L2, L3}
+L1 (exit)
+L2
+	EQ {local(got, 0), local(value, 3)} {T(2)}
+	MOV {T(2)} {T(1)}
+	BR {L3}
+L3
+	MOV {local(what, 2)} {T(3)}
+	MOV {local(expected, 1)} {T(4)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(7)} {T(5)}
+	GETsk {T(5), 'format' Ks(8)} {T(5)}
+	MOV {local(got, 0)} {T(6)}
+	CALL {T(5), '%.17g' Ks(9), T(6)} {T(5..), 1 Kint(0)}
+	CONCAT {T(3), ': expected ' Ks(5), T(4), ' got ' Ks(6), T(5..)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+define Proc%3
+L0 (entry)
+	EQ {local(x, 0), local(x, 0)} {T(1)}
+	NOT {T(1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	TOFARRAY {local(p, 0)}
+	FAPUTfv {1.234567890123E-1 Kflt(0)} {local(p, 0), 3 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	FAPUTfv {1.23456789E8 Kflt(0)} {Upval(0, Proc%1, a), 3 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%6
+L0 (entry)
+	NEWFARRAY {T(0)}
+	FAPUTfv {-0E0 Kflt(0)} {T(0), 1 Kint(0)}
+	MOV {T(0)} {local(a, 0)}
+	FAGETik {local(a, 0), 1 Kint(0)} {Tflt(0)}
+	RET {Tflt(0)} {L1}
+L1 (exit)
+define Proc%7
+L0 (entry)
+	RET {Infinity Kflt(0)} {L1}
+L1 (exit)
+define Proc%8
+L0 (entry)
+	RET {NaN Kflt(0)} {L1}
+L1 (exit)
+define Proc%9
+L0 (entry)
+	RET {Infinity Kflt(0)} {L1}
+L1 (exit)
+define Proc%10
+L0 (entry)
+	RET {Infinity Kflt(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

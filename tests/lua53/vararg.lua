@@ -25,6 +25,9 @@ assert(f() == 0)
 assert(f({1,2,3}, 1, 2, 3) == 3)
 assert(f({"alo", nil, 45, f, nil}, "alo", nil, 45, f, nil) == 5)
 
+assert(vararg().n == 0)
+assert(vararg(nil, nil).n == 2)
+
 assert(c12(1,2)==55)
 a,b = assert(call(c12, {1,2}))
 assert(a == 55 and b == 2)
@@ -137,6 +140,12 @@ end
 -- assertion fail here
 f()
 
-
+-- missing arguments in tail call
+do
+  local function f(a,b,c) return c, b end
+  local function g() return f(1,2) end
+  local a, b = g()
+  assert(a == nil and b == 2)
+end
 print('OK')
 

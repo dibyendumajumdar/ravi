@@ -1,0 +1,17 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	MOVi {42 Kint(0)} {Tint(0)}
+	INIT {Tint(1)}
+	C__NEW {'TestStruct' Ks(0), 1 Kint(1)} {T(0)}
+	MOV {T(0)} {local(u, 0)}
+	C__UNSAFE {Tint(0), Tint(1), local(u, 0)} { C code }
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(2)} {T(0)}
+	EQii {Tint(1), 42 Kint(0)} {Tbool(2)}
+	CALL {T(0), Tbool(2)} {T(0..), 1 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(3)} {T(0)}
+	CALL {T(0), 'Ok' Ks(4)} {T(0..), 1 Kint(1)}
+	RET {L1}
+L1 (exit)
+
+==== 1 chunks compiled

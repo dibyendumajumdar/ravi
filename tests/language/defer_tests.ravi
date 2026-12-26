@@ -482,4 +482,76 @@ do
     print 'Test 12 OK'
 end
 
+-- Bug-1: error recovery after yielding must restore stack pointers after defer.
+do
+    local original_error = {}
+    local closed = 0
+    local co = coroutine.create(function ()
+        local ok, err = pcall(function ()
+            defer
+                local args = {}
+                for i = 1, 10000 do args[i] = i end
+                local function consume(...) return select('#', ...) end
+                assert(consume(table.unpack(args)) == 10000)
+                closed = closed + 1
+            end
+            coroutine.yield('ready')
+            error(original_error)
+        end)
+        assert(not ok and err == original_error)
+        assert(closed == 1)
+        coroutine.yield('recovered')
+        return 'done'
+    end)
+    local ok, result = coroutine.resume(co)
+    assert(ok and result == 'ready' and closed == 0)
+    ok, result = coroutine.resume(co)
+    assert(ok and result == 'recovered' and closed == 1)
+    ok, result = coroutine.resume(co)
+    assert(ok and result == 'done' and closed == 1)
+    assert(coroutine.status(co) == 'dead')
+    print 'Bug-1 regression OK'
+end
+
+-- Bug-7 #330: deferred functions called by error recovery after yielding must
+-- run with a consistent call stack.
+do
+    local debug = require 'debug'
+    local count
+    local function deep(n, raise)
+        local a, b, c, d, e, f, g = 1, 2, 3, 4, 5, 6, 7
+        defer
+            local z = {}
+            collectgarbage()
+            assert(#debug.traceback() > 0)
+            count = count + 1
+            if raise then error('deferred') end
+        end
+        if n == 0 then
+            coroutine.yield('ready')
+            error('original')
+        end
+        deep(n - 1, raise)
+        return a
+    end
+    for _, raise in ipairs {false, true} do
+        count = 0
+        local co = coroutine.create(function ()
+            local ok, err = pcall(deep, 5, raise)
+            assert(not ok and string.find(err, 'original'))
+            assert(count == 6)
+            coroutine.yield('recovered')
+            return 'done'
+        end)
+        local ok, result = coroutine.resume(co)
+        assert(ok and result == 'ready' and count == 0)
+        ok, result = coroutine.resume(co)
+        assert(ok and result == 'recovered' and count == 6)
+        ok, result = coroutine.resume(co)
+        assert(ok and result == 'done')
+        assert(coroutine.status(co) == 'dead')
+    end
+    print 'Bug-7 regression OK'
+end
+
 print 'OK'

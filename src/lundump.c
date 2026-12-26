@@ -5,7 +5,7 @@
 */
 
 /*
-** Portions Copyright (C) 2015-2020 Dibyendu Majumdar
+** Portions Copyright (C) 2015-2024 Dibyendu Majumdar
 */
 
 #define lundump_c
@@ -21,6 +21,7 @@
 #include "ldebug.h"
 #include "ldo.h"
 #include "lfunc.h"
+#include "lgc.h"
 #include "lmem.h"
 #include "lobject.h"
 #include "lstring.h"
@@ -37,6 +38,7 @@ typedef struct {
   lua_State *L;
   ZIO *Z;
   const char *name;
+  lu_byte version;
 } LoadState;
 
 
@@ -89,7 +91,9 @@ static lua_Integer LoadInteger (LoadState *S) {
 }
 
 
-static TString *LoadString (LoadState *S) {
+static TString *LoadString (LoadState *S, Proto *p) {
+  lua_State *L = S->L;
+  TString *ts;
   size_t size = LoadByte(S);
   if (size == 0xFF)
     LoadVar(S, size);
@@ -98,13 +102,17 @@ static TString *LoadString (LoadState *S) {
   else if (--size <= LUAI_MAXSHORTLEN) {  /* short string? */
     char buff[LUAI_MAXSHORTLEN];
     LoadVector(S, buff, size);
-    return luaS_newlstr(S->L, buff, size);
+    ts = luaS_newlstr(L, buff, size);
   }
   else {  /* long string */
-    TString *ts = luaS_createlngstrobj(S->L, size);
+    ts = luaS_createlngstrobj(L, size);
+    setsvalue2s(L, L->top, ts);  /* anchor it ('LoadVector' can call the GC) */
+    luaD_inctop(L);
     LoadVector(S, getstr(ts), size);  /* load directly in final place */
-    return ts;
+    L->top--;  /* remove anchor */
   }
+  luaC_objbarrier(L, p, ts);
+  return ts;
 }
 
 
@@ -144,7 +152,7 @@ static void LoadConstants (LoadState *S, Proto *f) {
       break;
     case LUA_TSHRSTR:
     case LUA_TLNGSTR:
-      setsvalue2n(S->L, o, LoadString(S));
+      setsvalue2n(S->L, o, LoadString(S, f));
       break;
     default:
       lua_assert(0);
@@ -162,6 +170,7 @@ static void LoadProtos (LoadState *S, Proto *f) {
     f->p[i] = NULL;
   for (i = 0; i < n; i++) {
     f->p[i] = luaF_newproto(S->L);
+    luaC_objbarrier(S->L, f, f->p[i]);
     LoadFunction(S, f->p[i], f->source);
   }
 }
@@ -174,6 +183,7 @@ static void LoadUpvalues (LoadState *S, Proto *f) {
   f->sizeupvalues = n;
   for (i = 0; i < n; i++) {
     f->upvalues[i].name = NULL;
+    f->upvalues[i].ravi_type_map = RAVI_TM_ANY;
     f->upvalues[i].usertype = NULL;
   }
   for (i = 0; i < n; i++) {
@@ -183,6 +193,22 @@ static void LoadUpvalues (LoadState *S, Proto *f) {
   }
 }
 
+static ravi_type_map ravi_map_old_type_to_new(lu_byte type) {
+  switch (type) {
+    case 0: return RAVI_TM_ANY;
+    case 1: return RAVI_TM_INTEGER;
+    case 2: return RAVI_TM_FLOAT;
+    case 3: return RAVI_TM_INTEGER_ARRAY;
+    case 4: return RAVI_TM_FLOAT_ARRAY;
+    case 5: return RAVI_TM_FUNCTION_OR_NIL;
+    case 6: return RAVI_TM_TABLE;
+    case 7: return RAVI_TM_STRING_OR_NIL;
+    case 8: return RAVI_TM_NIL;
+    case 9: return RAVI_TM_BOOLEAN_OR_NIL;
+    case 10: return RAVI_TM_USERDATA_OR_NIL;
+    default: return RAVI_TM_ANY;
+  }
+}
 
 static void LoadDebug (LoadState *S, Proto *f) {
   int i, n;
@@ -198,23 +224,23 @@ static void LoadDebug (LoadState *S, Proto *f) {
     f->locvars[i].usertype = NULL;
   }
   for (i = 0; i < n; i++) {
-    f->locvars[i].varname = LoadString(S);
+    f->locvars[i].varname = LoadString(S, f);
     f->locvars[i].startpc = LoadInt(S);
     f->locvars[i].endpc = LoadInt(S);
-    f->locvars[i].ravi_type = LoadByte(S);
-    f->locvars[i].usertype = LoadString(S);
+    f->locvars[i].ravi_type_map = S->version == 0 ? ravi_map_old_type_to_new(LoadByte(S)) : LoadInt(S);
+    f->locvars[i].usertype = LoadString(S, f);
   }
   n = LoadInt(S);
   for (i = 0; i < n; i++) {
-    f->upvalues[i].name = LoadString(S);
-    f->upvalues[i].ravi_type = LoadByte(S);
-    f->upvalues[i].usertype = LoadString(S);
+    f->upvalues[i].name = LoadString(S, f);
+    f->upvalues[i].ravi_type_map = S->version == 0 ? ravi_map_old_type_to_new(LoadByte(S)) : LoadInt(S);
+    f->upvalues[i].usertype = LoadString(S, f);
   }
 }
 
 
 static void LoadFunction (LoadState *S, Proto *f, TString *psource) {
-  f->source = LoadString(S);
+  f->source = LoadString(S, f);
   if (f->source == NULL)  /* no source in dump? */
     f->source = psource;  /* reuse parent's source */
   f->linedefined = LoadInt(S);
@@ -251,7 +277,8 @@ static void checkHeader (LoadState *S) {
   checkliteral(S, LUA_SIGNATURE + 1, "not a");  /* 1st char already checked */
   if (LoadByte(S) != LUAC_VERSION)
     error(S, "version mismatch in");
-  if (LoadByte(S) != LUAC_FORMAT)
+  S->version = LoadByte(S);
+  if (S->version > LUAC_FORMAT)
     error(S, "format mismatch in");
   checkliteral(S, LUAC_DATA, "corrupted");
   checksize(S, int);
@@ -285,6 +312,7 @@ LClosure *luaU_undump(lua_State *L, ZIO *Z, const char *name) {
   setclLvalue(L, L->top, cl);
   luaD_inctop(L);
   cl->p = luaF_newproto(L);
+  luaC_objbarrier(L, cl, cl->p);
   LoadFunction(&S, cl->p, NULL);
   lua_assert(cl->nupvalues == cl->p->sizeupvalues);
   luai_verifycode(L, buff, cl->p);

@@ -1,5 +1,5 @@
 /******************************************************************************
- * Copyright (C) 2015-2020 Dibyendu Majumdar
+ * Copyright (C) 2015-2024 Dibyendu Majumdar
  *
  * Permission is hereby granted, free of charge, to any person obtaining
  * a copy of this software and associated documentation files (the
@@ -20,11 +20,12 @@
  * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
  * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  ******************************************************************************/
-#include <ravi_jitshared.h>
-#include <ravi_membuf.h>
+#include "ravi_jitshared.h"
+#include "ravi_membuf.h"
 
 #include <stddef.h>
 #include <assert.h>
+#include <limits.h>
 
 #define GOTO_ON_ERROR 1
 
@@ -300,22 +301,62 @@ static const char Lua_header[] =
     "	  io->value_ = iu->user_; settt_(io, iu->ttuv_); \\\n"
     "	  checkliveness(L,io); }\n"
     "typedef enum {\n"
-    "	RAVI_TANY = 0,\n"
-    "	RAVI_TNUMINT = 1,\n"
-    "	RAVI_TNUMFLT,\n"
-    "	RAVI_TARRAYINT,\n"
-    "	RAVI_TARRAYFLT,\n"
-    "	RAVI_TFUNCTION,\n"
-    "	RAVI_TTABLE,\n"
-    "	RAVI_TSTRING,\n"
-    "	RAVI_TNIL,\n"
-    "	RAVI_TBOOLEAN,\n"
-    "	RAVI_TUSERDATA\n"
+    "RAVI_TI_NIL,\n"
+    "RAVI_TI_FALSE,\n"
+    "RAVI_TI_TRUE,\n"
+    "RAVI_TI_INTEGER,\n"
+    "RAVI_TI_FLOAT,\n"
+    "RAVI_TI_INTEGER_ARRAY,\n"
+    "RAVI_TI_FLOAT_ARRAY,\n"
+    "RAVI_TI_TABLE,\n"
+    "RAVI_TI_STRING,\n"
+    "RAVI_TI_FUNCTION,\n"
+    "RAVI_TI_USERDATA,\n"
+    "RAVI_TI_OTHER\n"
+    "} ravi_type_index;\n"
+    "typedef uint32_t ravi_type_map;\n"
+    "#define RAVI_TM_NIL (((ravi_type_map)1)<<RAVI_TI_NIL)\n"
+    "#define RAVI_TM_FALSE (((ravi_type_map)1)<<RAVI_TI_FALSE)\n"
+    "#define RAVI_TM_TRUE (((ravi_type_map)1)<<RAVI_TI_TRUE)\n"
+    "#define RAVI_TM_INTEGER (((ravi_type_map)1)<<RAVI_TI_INTEGER)\n"
+    "#define RAVI_TM_FLOAT (((ravi_type_map)1)<<RAVI_TI_FLOAT)\n"
+    "#define RAVI_TM_INTEGER_ARRAY (((ravi_type_map)1)<<RAVI_TI_INTEGER_ARRAY)\n"
+    "#define RAVI_TM_FLOAT_ARRAY (((ravi_type_map)1)<<RAVI_TI_FLOAT_ARRAY)\n"
+    "#define RAVI_TM_TABLE (((ravi_type_map)1)<<RAVI_TI_TABLE)\n"
+    "#define RAVI_TM_STRING (((ravi_type_map)1)<<RAVI_TI_STRING)\n"
+    "#define RAVI_TM_FUNCTION (((ravi_type_map)1)<<RAVI_TI_FUNCTION)\n"
+    "#define RAVI_TM_USERDATA (((ravi_type_map)1)<<RAVI_TI_USERDATA)\n"
+    "#define RAVI_TM_OTHER (((ravi_type_map)1)<<RAVI_TI_OTHER)\n"
+    "#define RAVI_TM_FALSISH (RAVI_TM_NIL | RAVI_TM_FALSE)\n"
+    "#define RAVI_TM_TRUISH (~RAVI_TM_FALSISH)\n"
+    "#define RAVI_TM_BOOLEAN (RAVI_TM_FALSE | RAVI_TM_TRUE)\n"
+    "#define RAVI_TM_NUMBER (RAVI_TM_INTEGER | RAVI_TM_FLOAT)\n"
+    "#define RAVI_TM_INDEXABLE (RAVI_TM_INTEGER_ARRAY | RAVI_TM_FLOAT_ARRAY | RAVI_TM_TABLE)\n"
+    "#define RAVI_TM_STRING_OR_NIL (RAVI_TM_STRING | RAVI_TM_NIL)\n"
+    "#define RAVI_TM_FUNCTION_OR_NIL (RAVI_TM_FUNCTION | RAVI_TM_NIL)\n"
+    "#define RAVI_TM_BOOLEAN_OR_NIL (RAVI_TM_BOOLEAN | RAVI_TM_NIL)\n"
+    "#define RAVI_TM_USERDATA_OR_NIL (RAVI_TM_USERDATA | RAVI_TM_NIL)\n"
+    "#define RAVI_TM_ANY (~0)\n"
+    "typedef enum {\n"
+    "RAVI_TNIL = RAVI_TM_NIL,           /* NIL */\n"
+    "RAVI_TNUMINT = RAVI_TM_INTEGER,    /* integer number */\n"
+    "RAVI_TNUMFLT = RAVI_TM_FLOAT,        /* floating point number */\n"
+    "RAVI_TNUMBER = RAVI_TM_NUMBER,\n"
+    "RAVI_TARRAYINT = RAVI_TM_INTEGER_ARRAY,      /* array of ints */\n"
+    "RAVI_TARRAYFLT = RAVI_TM_FLOAT_ARRAY,      /* array of doubles */\n"
+    "RAVI_TTABLE = RAVI_TM_TABLE,         /* Lua table */\n"
+    "RAVI_TSTRING = RAVI_TM_STRING_OR_NIL,        /* string */\n"
+    "RAVI_TFUNCTION = RAVI_TM_FUNCTION_OR_NIL,      /* Lua or C Function */\n"
+    "RAVI_TBOOLEAN = RAVI_TM_BOOLEAN_OR_NIL,       /* boolean */\n"
+    "RAVI_TTRUE = RAVI_TM_TRUE,\n"
+    "RAVI_TFALSE = RAVI_TM_FALSE,\n"
+    "RAVI_TUSERDATA = RAVI_TM_USERDATA_OR_NIL,      /* userdata or lightuserdata */\n"
+    "RAVI_TANY = RAVI_TM_ANY,      /* Lua dynamic type */\n"
     "} ravitype_t;\n"
     "typedef struct Upvaldesc {\n"
     "	TString *name;\n"
     "	TString *usertype;\n"
-    "	lu_byte ravi_type;\n"
+    "	ravi_type_map ravi_type;\n"
     "	lu_byte instack;\n"
     "	lu_byte idx;\n"
     "} Upvaldesc;\n"
@@ -324,7 +365,7 @@ static const char Lua_header[] =
     "	TString *usertype;\n"
     "	int startpc;\n"
     "	int endpc;\n"
-    "	lu_byte ravi_type;\n"
+    "	ravi_type_map ravi_type;\n"
     "} LocVar;\n"
     "typedef enum {\n"
     "	RAVI_JIT_NOT_COMPILED = 0,\n"
@@ -558,8 +599,10 @@ static const char Lua_header[] =
     "  (ttisfloat(o) ? (*(n) = fltvalue(o), 1) : luaV_tonumber_(o,n))\n"
     "#define tointeger(o,i) \\\n"
     "  (ttisinteger(o) ? (*(i) = ivalue(o), 1) : luaV_tointeger(o,i,LUA_FLOORN2I))\n"
+    "#define tointegerns(o, i) (ttisinteger(o) ? (*(i) = ivalue(o), 1) : luaV_tointegerns(o, i, LUA_FLOORN2I))\n"
     "extern int luaV_tonumber_(const TValue *obj, lua_Number *n);\n"
     "extern int luaV_tointeger(const TValue *obj, lua_Integer *p, int mode);\n"
+    "extern int luaV_tointegerns(const TValue *obj, lua_Integer *p, int mode);\n"
 #ifdef RAVI_DEFER_STATEMENT
     "extern int luaF_close (lua_State *L, StkId level, int status);\n"
 #else
@@ -589,8 +632,8 @@ static const char Lua_header[] =
     "extern void raviV_op_setupvalai(lua_State *L, LClosure *cl, TValue *ra, int b);\n"
     "extern void raviV_op_setupvalaf(lua_State *L, LClosure *cl, TValue *ra, int b);\n"
     "extern void raviV_op_setupvalt(lua_State *L, LClosure *cl, TValue *ra, int b);\n"
-    "extern void raise_error(lua_State *L, int errorcode);\n"
-    "extern void raise_error_with_info(lua_State *L, int errorcode, const char *info);\n"
+    "extern void raviV_raise_error(lua_State *L, int errorcode);\n"
+    "extern void raviV_raise_error_with_info(lua_State *L, int errorcode, const char *info);\n"
     "extern void luaD_call (lua_State *L, StkId func, int nResults);\n"
     "extern void raviH_set_int(lua_State *L, RaviArray *t, lua_Unsigned key, lua_Integer value);\n"
     "extern void raviH_set_float(lua_State *L, RaviArray *t, lua_Unsigned key, lua_Number value);\n"
@@ -606,6 +649,7 @@ static const char Lua_header[] =
     "extern lua_Integer luaV_shiftl(lua_Integer x, lua_Integer y);\n"
     "extern void ravi_dump_value(lua_State *L, const struct lua_TValue *v);\n"
     "extern void raviV_op_bnot(lua_State *L, TValue *ra, TValue *rb);\n"
+    "extern void luaV_concat (lua_State *L, int total);\n"
     "#define R(i) (base + i)\n"
     "#define K(i) (k + i)\n"
     "#define tonumberns(o,n) \\\n"
@@ -688,6 +732,18 @@ static void emit_reg_or_k(struct function *fn, const char *name, int regnum) {
   }
 }
 
+// Writes an integer constant to the generated code. The LL suffix gives the constant
+// the type of lua_Integer on all platforms. The smallest integer has to be an expression
+// because C has no negative constants, and its absolute value does not fit in a long long.
+static void emit_integer_constant(struct function *fn, lua_Integer i) {
+  if (i == LLONG_MIN) {
+    membuff_add_fstring(&fn->body, "(%lldLL - 1)", (long long)(i + 1));
+  }
+  else {
+    membuff_add_fstring(&fn->body, "%lldLL", (long long)i);
+  }
+}
+
 // Updates the savedpc pointer in the call frame
 // The savedpc is unimportant for the JIT but it is relied upon
 // by the debug interface. So we need to set this in order for the
@@ -720,7 +776,7 @@ static void emit_IARRAY_GET(struct function *fn, int A, int B, int C, bool omitA
     membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_array_out_of_bounds);
     membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-    membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_array_out_of_bounds);
+    membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_array_out_of_bounds);
 #endif
     membuff_add_string(&fn->body, "}\n");
   }
@@ -744,7 +800,7 @@ static void emit_FARRAY_GET(struct function *fn, int A, int B, int C, bool omitA
     membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_array_out_of_bounds);
     membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-    membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_array_out_of_bounds);
+    membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_array_out_of_bounds);
 #endif
     membuff_add_string(&fn->body, "}\n");
   }
@@ -780,7 +836,7 @@ static void emit_IARRAY_SET(struct function *fn, int A, int B, int C, bool known
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_integer_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_integer_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_integer_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
   membuff_add_string(&fn->body, "i = ivalue(rc);\n");
@@ -821,7 +877,7 @@ static void emit_FARRAY_SET(struct function *fn, int A, int B, int C, bool known
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_number_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_number_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_number_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
   membuff_add_string(&fn->body, "n = (ttisinteger(rc) ? (double)ivalue(rc) : fltvalue(rc));\n");
@@ -939,17 +995,25 @@ static void emit_comparison(struct function *fn, int A, int B, int C, int j, int
       if (ISK(B) && ISK(C)) {
         TValue *Konst1 = &fn->p->k[INDEXK(B)];
         TValue *Konst2 = &fn->p->k[INDEXK(C)];
-        membuff_add_fstring(&fn->body, "result = (%lld %s %lld);\n", Konst1->value_.i, oper, Konst2->value_.i);
+        membuff_add_string(&fn->body, "result = (");
+        emit_integer_constant(fn, Konst1->value_.i);
+        membuff_add_fstring(&fn->body, " %s ", oper);
+        emit_integer_constant(fn, Konst2->value_.i);
+        membuff_add_string(&fn->body, ");\n");
       }
       else if (ISK(B)) {
         TValue *Konst1 = &fn->p->k[INDEXK(B)];
         emit_reg_or_k(fn, "rc", C);
-        membuff_add_fstring(&fn->body, "result = (%lld %s ivalue(rc));\n", Konst1->value_.i, oper);
+        membuff_add_string(&fn->body, "result = (");
+        emit_integer_constant(fn, Konst1->value_.i);
+        membuff_add_fstring(&fn->body, " %s ivalue(rc));\n", oper);
       }
       else if (ISK(C)) {
         TValue *Konst2 = &fn->p->k[INDEXK(C)];
         emit_reg_or_k(fn, "rb", B);
-        membuff_add_fstring(&fn->body, "result = (ivalue(rb) %s %lld);\n", oper, Konst2->value_.i);
+        membuff_add_fstring(&fn->body, "result = (ivalue(rb) %s ", oper);
+        emit_integer_constant(fn, Konst2->value_.i);
+        membuff_add_string(&fn->body, ");\n");
       }
       else {
         emit_reg_or_k(fn, "rb", B);
@@ -1044,7 +1108,9 @@ static void emit_op_loadk(struct function *fn, int A, int Bx, int pc) {
   TValue *Konst = &fn->p->k[Bx];
   switch (Konst->tt_) {
     case LUA_TNUMINT:
-      membuff_add_fstring(&fn->body, "setivalue(ra, %lld);\n", Konst->value_.i);
+      membuff_add_string(&fn->body, "setivalue(ra, ");
+      emit_integer_constant(fn, Konst->value_.i);
+      membuff_add_string(&fn->body, ");\n");
       break;
     case LUA_TNUMFLT:
       membuff_add_fstring(&fn->body, "setfltvalue(ra, %.17g);\n", Konst->value_.n);
@@ -1165,7 +1231,7 @@ static void emit_op_testset(struct function *fn, int A, int B, int C, int j, int
 
 static void emit_endf(struct function *fn) {
   membuff_add_string(&fn->body, "Lraise_error:\n");
-  membuff_add_string(&fn->body, "raise_error(L, error_code); /* does not return */\n");
+  membuff_add_string(&fn->body, "raviV_raise_error(L, error_code); /* does not return */\n");
   membuff_add_string(&fn->body, "return 0;\n");
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1178,8 +1244,8 @@ static void initfn(struct function *fn, struct lua_State *L, struct Proto *p, co
   fn->options = options;
   snprintf(fn->fname, sizeof fn->fname, "%s", fname);
   fn->jmps = calloc(p->sizecode, sizeof fn->jmps[0]);
-  if (p->sizelocvars)
-    fn->locals = calloc(p->sizelocvars, sizeof fn->locals[0]);
+  if (p->maxstacksize)
+    fn->locals = calloc(p->maxstacksize, sizeof fn->locals[0]);
   else
     fn->locals = NULL;
   membuff_init(&fn->prologue, strlen(Lua_header) + 4096);
@@ -1400,12 +1466,16 @@ static void emit_ii_op(struct function *fn, int A, int B, int C, int pc, const c
   if (ISK(B)) {
     TValue *Konst1 = &fn->p->k[INDEXK(B)];
     emit_reg_or_k(fn, "rc", C);
-    membuff_add_fstring(&fn->body, "setivalue(ra, %lld %s ivalue(rc));\n", Konst1->value_.i, op);
+    membuff_add_string(&fn->body, "setivalue(ra, ");
+    emit_integer_constant(fn, Konst1->value_.i);
+    membuff_add_fstring(&fn->body, " %s ivalue(rc));\n", op);
   }
   else if (ISK(C)) {
     TValue *Konst1 = &fn->p->k[INDEXK(C)];
     emit_reg_or_k(fn, "rb", B);
-    membuff_add_fstring(&fn->body, "setivalue(ra, ivalue(rb) %s %lld);\n", op, Konst1->value_.i);
+    membuff_add_fstring(&fn->body, "setivalue(ra, ivalue(rb) %s ", op);
+    emit_integer_constant(fn, Konst1->value_.i);
+    membuff_add_string(&fn->body, ");\n");
   }
   else {
     emit_reg_or_k(fn, "rb", B);
@@ -1454,7 +1524,7 @@ static void emit_op_movei(struct function *fn, int A, int B, int pc) {
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_integer_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_integer_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_integer_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1472,7 +1542,7 @@ static void emit_op_movef(struct function *fn, int A, int B, int pc) {
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_number_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_number_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_number_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1487,7 +1557,7 @@ static void emit_op_MOVEIARRAY(struct function *fn, int A, int B, int pc) {
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_integer_array_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_integer_array_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_integer_array_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1502,7 +1572,7 @@ static void emit_op_MOVEFARRAY(struct function *fn, int A, int B, int pc) {
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_number_array_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_number_array_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_number_array_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1517,7 +1587,7 @@ static void emit_op_movetab(struct function *fn, int A, int B, int pc) {
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_table_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_table_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_table_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1526,13 +1596,13 @@ static void emit_op_toint(struct function *fn, int A, int pc) {
   (void)pc;
   emit_reg(fn, "ra", A);
   membuff_add_string(&fn->body, "i = 0;\n");
-  membuff_add_string(&fn->body, "if (ttisinteger(ra)) {i = ivalue(ra); setivalue(ra, i); }\n");
+  membuff_add_string(&fn->body, "if (tointegerns(ra, &i)) { setivalue(ra, i); }\n");
   membuff_add_string(&fn->body, "else {\n");
 #if GOTO_ON_ERROR
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_integer_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_integer_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_integer_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1549,7 +1619,7 @@ static void emit_op_toflt(struct function *fn, int A, int pc) {
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_number_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_number_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_number_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1562,7 +1632,7 @@ static void emit_op_toai(struct function *fn, int A, int pc) {
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_integer_array_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_integer_array_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_integer_array_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1575,7 +1645,7 @@ static void emit_op_toaf(struct function *fn, int A, int pc) {
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_number_array_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_number_array_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_number_array_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1588,7 +1658,7 @@ static void emit_op_totab(struct function *fn, int A, int pc) {
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_table_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_table_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_table_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1596,12 +1666,12 @@ static void emit_op_totab(struct function *fn, int A, int pc) {
 static void emit_op_toclosure(struct function *fn, int A, int pc) {
   (void)pc;
   emit_reg(fn, "ra", A);
-  membuff_add_string(&fn->body, "if (!ttisclosure(ra)) {\n");
+  membuff_add_string(&fn->body, "if (!ttisnil(ra) && !ttisclosure(ra)) {\n");
 #if GOTO_ON_ERROR
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_closure_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_closure_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_closure_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1609,12 +1679,12 @@ static void emit_op_toclosure(struct function *fn, int A, int pc) {
 static void emit_op_tostring(struct function *fn, int A, int pc) {
   (void)pc;
   emit_reg(fn, "ra", A);
-  membuff_add_string(&fn->body, "if (!ttisstring(ra)) {\n");
+  membuff_add_string(&fn->body, "if (!ttisnil(ra) && !ttisstring(ra)) {\n");
 #if GOTO_ON_ERROR
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_string_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_string_expected);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_string_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
 }
@@ -1629,7 +1699,7 @@ static void emit_op_totype(struct function *fn, int A, int Bx, int pc) {
   membuff_add_fstring(&fn->body, "   error_code = %d;\n", Error_type_mismatch);
   membuff_add_string(&fn->body, "   goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, "   raise_error_with_info(L, %d, getstr(tsvalue(rb)));\n", Error_type_mismatch);
+  membuff_add_fstring(&fn->body, "   raviV_raise_error_with_info(L, %d, getstr(tsvalue(rb)));\n", Error_type_mismatch);
 #endif
   membuff_add_string(&fn->body, "  }\n");
   membuff_add_string(&fn->body, "}\n");
@@ -1732,7 +1802,7 @@ static void emit_op_forprep(struct function *fn, int A, int pc, int pc1) {
   membuff_add_fstring(&fn->body, "  error_code = %d;\n", Error_for_limit_must_be_number);
   membuff_add_string(&fn->body, "  goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_for_limit_must_be_number);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_for_limit_must_be_number);
 #endif
   membuff_add_string(&fn->body, " }\n");
   membuff_add_fstring(&fn->body, " if (!ttisnumber(rc)) {\n", A);
@@ -1740,7 +1810,7 @@ static void emit_op_forprep(struct function *fn, int A, int pc, int pc1) {
   membuff_add_fstring(&fn->body, "  error_code = %d;\n", Error_for_step_must_be_number);
   membuff_add_string(&fn->body, "  goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_for_step_must_be_number);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_for_step_must_be_number);
 #endif
   membuff_add_string(&fn->body, " }\n");
   membuff_add_fstring(&fn->body, " if (!ttisnumber(ra)) {\n", A);
@@ -1748,7 +1818,7 @@ static void emit_op_forprep(struct function *fn, int A, int pc, int pc1) {
   membuff_add_fstring(&fn->body, "  error_code = %d;\n", Error_for_initial_value_must_be_number);
   membuff_add_string(&fn->body, "  goto Lraise_error;\n");
 #else
-  membuff_add_fstring(&fn->body, " raise_error(L, %d);\n", Error_for_initial_value_must_be_number);
+  membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_for_initial_value_must_be_number);
 #endif
   membuff_add_string(&fn->body, " }\n");
   membuff_add_fstring(&fn->body, " tonumberns(rb, nlimit_%d);\n", A);
@@ -2334,4 +2404,33 @@ bool raviJ_codegen(struct lua_State *L, struct Proto *p, struct ravi_compile_opt
   membuff_add_string(buf, fn.body.buf);
   cleanup(&fn);
   return true;
+}
+
+static const char *errortext[] = {"integer expected",
+                                  "number expected",
+                                  "integer[] expected",
+                                  "number[] expected",
+                                  "table expected",
+                                  "upvalue of integer type, cannot be set to non integer value",
+                                  "upvalue of number type, cannot be set to non number value",
+                                  "upvalue of integer[] type, cannot be set to non integer[] value",
+                                  "upvalue of number[] type, cannot be set to non number[] value",
+                                  "upvalue of table type, cannot be set to non table value",
+                                  "for llimit must be a number",
+                                  "for step must be a number",
+                                  "for initial value must be a number",
+                                  "array index is out of bounds",
+                                  "string expected",
+                                  "closure expected",
+                                  "type mismatch: wrong userdata type",
+                                  NULL};
+
+void raviV_raise_error(lua_State *L, int errorcode) {
+  assert(errorcode >= 0 && errorcode <= Error_type_mismatch);
+  luaG_runerror(L, errortext[errorcode]);
+}
+
+void raviV_raise_error_with_info(lua_State *L, int errorcode, const char *info) {
+  assert(errorcode == Error_type_mismatch);
+  luaG_runerror(L, "type mismatch: expected %s", info);
 }

@@ -1,0 +1,1916 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(check, 0)}
+	MOV {0 Kint(0)} {Tint(1)}
+	MOV {255 Kint(1)} {Tint(2)}
+	MOV {1 Kint(2)} {Tint(3)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L3}
+L3
+	LTii {Tint(2), Tint(1)} {Tbool(4)}
+	CBR {Tbool(4)} {L5, L4}
+L4
+	MOV {Tint(1)} {Tint(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(0)}
+	GETsk {T(0), 'format' Ks(1)} {T(0)}
+	CALL {T(0), 'return \"\\%d\", \"x\\%dy\", \"\\%d\\%d\"' Ks(2), Tint(0), Tint(0), Tint(0), Tint(0)} {T(0..), 1 Kint(2)}
+	MOV {T(0[0..])} {local(src, 3)}
+	LOADGLOBAL {Upval(_ENV), 'compiler' Ks(3)} {T(0)}
+	GETsk {T(0), 'load' Ks(4)} {T(0)}
+	MOV {local(src, 3)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
+	MOV {T(0[0..])} {local(f, 4)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(5)} {T(0)}
+	MOV {local(f, 4)} {T(1)}
+	CONCAT {'failed to compile byte ' Ks(6), Tint(0)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(2)}
+	MOV {local(f, 4)} {T(0)}
+	CALL {T(0)} {T(0..), 3 Kint(3)}
+	MOV {T(0[0..])} {local(s1, 5)}
+	MOV {T(1[0..])} {local(s2, 6)}
+	MOV {T(2[0..])} {local(s3, 7)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(s1, 5)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), Tint(0)} {T(2), 1 Kint(2)}
+	CONCAT {'byte ' Ks(8), Tint(0)} {T(3)}
+	CALL {T(0), T(1), T(2), T(3)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(s2, 6)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(3)}
+	GETsk {T(3), 'char' Ks(7)} {T(3)}
+	CALL {T(3), Tint(0)} {T(3..), 1 Kint(2)}
+	CONCAT {'x' Ks(9), T(3..), 'y' Ks(10)} {T(2)}
+	CONCAT {'byte ' Ks(8), Tint(0), ' embedded' Ks(11)} {T(3)}
+	CALL {T(0), T(1), T(2), T(3)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(s3, 7)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), Tint(0), Tint(0)} {T(2), 1 Kint(2)}
+	CONCAT {'byte ' Ks(8), Tint(0), ' repeated' Ks(12)} {T(3)}
+	CALL {T(0), T(1), T(2), T(3)} {T(0..), 1 Kint(2)}
+	BR {L2}
+L5
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 92 Kint(4)} {T(2..), 1 Kint(2)}
+	CONCAT {'a' Ks(14), T(2..), 'b' Ks(15)} {T(1)}
+	CALL {T(0), 'a\\b' Ks(13), T(1), 'backslash b' Ks(16)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 92 Kint(4)} {T(2..), 1 Kint(2)}
+	CONCAT {'a' Ks(14), T(2..), 'nb' Ks(18)} {T(1)}
+	CALL {T(0), 'a\\nb' Ks(17), T(1), 'backslash n' Ks(19)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LEN {'a\\nb' Ks(17)} {T(1)}
+	CALL {T(0), T(1), 4 Kint(5), 'backslash n length' Ks(20)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 92 Kint(4)} {T(2..), 1 Kint(2)}
+	CONCAT {'a' Ks(14), T(2..)} {T(1)}
+	CALL {T(0), 'a\\' Ks(21), T(1), 'trailing backslash' Ks(22)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(1)}
+	GETsk {T(1), 'char' Ks(7)} {T(1)}
+	CALL {T(1), 92 Kint(4)} {T(1), 1 Kint(2)}
+	CALL {T(0), '\\' Ks(23), T(1), 'backslash only' Ks(24)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 34 Kint(6)} {T(2..), 1 Kint(2)}
+	CONCAT {'q' Ks(26), T(2..), 'x' Ks(9)} {T(1)}
+	CALL {T(0), 'q\"x' Ks(25), T(1), 'double quote' Ks(27)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(1)}
+	GETsk {T(1), 'char' Ks(7)} {T(1)}
+	CALL {T(1), 34 Kint(6)} {T(1), 1 Kint(2)}
+	CALL {T(0), '\"' Ks(28), T(1), 'double quote only' Ks(29)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 39 Kint(7)} {T(2..), 1 Kint(2)}
+	CONCAT {'it' Ks(31), T(2..), 's' Ks(32)} {T(1)}
+	CALL {T(0), 'it\'s' Ks(30), T(1), 'single quote' Ks(33)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(1)}
+	GETsk {T(1), 'char' Ks(7)} {T(1)}
+	CALL {T(1), 39 Kint(7)} {T(1), 1 Kint(2)}
+	CALL {T(0), '\'' Ks(34), T(1), 'single quote only' Ks(35)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(1)}
+	GETsk {T(1), 'char' Ks(7)} {T(1)}
+	CALL {T(1), 92 Kint(4), 34 Kint(6), 92 Kint(4)} {T(1), 1 Kint(2)}
+	CALL {T(0), '\\\"\\' Ks(36), T(1), 'mixed' Ks(37)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 10 Kint(8)} {T(2..), 1 Kint(2)}
+	CONCAT {'a' Ks(14), T(2..), 'b' Ks(15)} {T(1)}
+	CALL {T(0), 'a\nb' Ks(38), T(1), 'newline' Ks(39)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LEN {'a\nb' Ks(38)} {T(1)}
+	CALL {T(0), T(1), 3 Kint(3), 'newline length' Ks(40)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(1)}
+	GETsk {T(1), 'char' Ks(7)} {T(1)}
+	CALL {T(1), 13 Kint(9), 10 Kint(8)} {T(1), 1 Kint(2)}
+	CALL {T(0), '\r\n' Ks(41), T(1), 'crlf' Ks(42)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 92 Kint(4), 10 Kint(8)} {T(2..), 1 Kint(2)}
+	CONCAT {'a' Ks(14), T(2..), 'b' Ks(15)} {T(1)}
+	CALL {T(0), 'a\\\nb' Ks(43), T(1), 'backslash newline' Ks(44)} {T(0..), 1 Kint(2)}
+	MOV {'first line\n\"second\" line \\ with \'quotes\'\nthird' Ks(45)} {local(long, 1)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(long, 1)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(3)}
+	GETsk {T(3), 'char' Ks(7)} {T(3)}
+	CALL {T(3), 10 Kint(8)} {T(3..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(4)}
+	GETsk {T(4), 'char' Ks(7)} {T(4)}
+	CALL {T(4), 34 Kint(6)} {T(4..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(5)}
+	GETsk {T(5), 'char' Ks(7)} {T(5)}
+	CALL {T(5), 34 Kint(6)} {T(5..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(6)}
+	GETsk {T(6), 'char' Ks(7)} {T(6)}
+	CALL {T(6), 92 Kint(4)} {T(6..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(7)}
+	GETsk {T(7), 'char' Ks(7)} {T(7)}
+	CALL {T(7), 39 Kint(7)} {T(7..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(8)}
+	GETsk {T(8), 'char' Ks(7)} {T(8)}
+	CALL {T(8), 39 Kint(7)} {T(8..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(9)}
+	GETsk {T(9), 'char' Ks(7)} {T(9)}
+	CALL {T(9), 10 Kint(8)} {T(9..), 1 Kint(2)}
+	CONCAT {'first line' Ks(46), T(3..), T(4..), 'second' Ks(47), T(5..), ' line ' Ks(48), T(6..), ' with ' Ks(49), T(7..), 'quotes' Ks(50), T(8..), T(9..), 'third' Ks(51)} {T(2)}
+	CALL {T(0), T(1), T(2), 'long string' Ks(52)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	CONCAT {'*' Ks(54), '/ x /' Ks(55), '*' Ks(54)} {T(1)}
+	CALL {T(0), '*/ x /*' Ks(53), T(1), 'comment markers' Ks(56)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	CONCAT {'/' Ks(58), '/ x' Ks(59)} {T(1)}
+	CALL {T(0), '// x' Ks(57), T(1), 'line comment marker' Ks(60)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(1)}
+	GETsk {T(1), 'char' Ks(7)} {T(1)}
+	CALL {T(1), 200 Kint(10), 255 Kint(1)} {T(1), 1 Kint(2)}
+	CALL {T(0), '\310\377' Ks(61), T(1), 'high bytes' Ks(62)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(1)}
+	GETsk {T(1), 'char' Ks(7)} {T(1)}
+	CALL {T(1), 255 Kint(1)} {T(1), 1 Kint(2)}
+	CALL {T(0), '\377' Ks(63), T(1), 'byte 255' Ks(64)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 195 Kint(11), 169 Kint(12)} {T(2..), 1 Kint(2)}
+	CONCAT {'caf' Ks(66), T(2..)} {T(1)}
+	CALL {T(0), 'caf\303\251' Ks(65), T(1), 'utf8' Ks(67)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	CONCAT {'\000' Ks(68), '1' Ks(69)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 0 Kint(0), 49 Kint(13)} {T(2), 1 Kint(2)}
+	CALL {T(0), T(1), T(2), 'nul then digit' Ks(70)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(1)}
+	GETsk {T(1), 'char' Ks(7)} {T(1)}
+	CALL {T(1), 1 Kint(2), 49 Kint(13)} {T(1), 1 Kint(2)}
+	CALL {T(0), '\0011' Ks(71), T(1), 'byte 1 then digit' Ks(72)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	CONCAT {'\001' Ks(73), '7' Ks(74)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 1 Kint(2), 55 Kint(14)} {T(2), 1 Kint(2)}
+	CALL {T(0), T(1), T(2), 'byte 1 then 7' Ks(75)} {T(0..), 1 Kint(2)}
+	MOV {'x\000y\000' Ks(76)} {local(z, 2)}
+	MOV {local(check, 0)} {T(0)}
+	LEN {local(z, 2)} {T(1)}
+	CALL {T(0), T(1), 4 Kint(5), 'nul length' Ks(77)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(z, 2)} {T(1)}
+	GETsk {local(z, 2), 'byte' Ks(78)} {T(2)}
+	CALL {T(2), T(1), 2 Kint(15)} {T(2), 1 Kint(2)}
+	CALL {T(0), T(2), 0 Kint(0), 'nul byte' Ks(79)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(z, 2)} {T(1)}
+	GETsk {local(z, 2), 'sub' Ks(80)} {T(2)}
+	CALL {T(2), T(1), 3 Kint(3), 3 Kint(3)} {T(2), 1 Kint(2)}
+	CALL {T(0), T(2), 'y' Ks(10), 'after nul' Ks(81)} {T(0..), 1 Kint(2)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 3)}
+	PUTsk {1 Kint(2)} {local(t, 3), 'k\"ey' Ks(82)}
+	PUTsk {2 Kint(15)} {local(t, 3), 'a\nb' Ks(38)}
+	PUTsk {3 Kint(3)} {local(t, 3), 'back\\slash' Ks(83)}
+	PUTsk {4 Kint(5)} {local(t, 3), '\377' Ks(63)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 34 Kint(6)} {T(2..), 1 Kint(2)}
+	CONCAT {'k' Ks(84), T(2..), 'ey' Ks(85)} {T(1)}
+	GET {local(t, 3), T(1)} {T(1)}
+	CALL {T(0), T(1), 1 Kint(2), 'key with quote' Ks(86)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 10 Kint(8)} {T(2..), 1 Kint(2)}
+	CONCAT {'a' Ks(14), T(2..), 'b' Ks(15)} {T(1)}
+	GET {local(t, 3), T(1)} {T(1)}
+	CALL {T(0), T(1), 2 Kint(15), 'key with newline' Ks(87)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 92 Kint(4)} {T(2..), 1 Kint(2)}
+	CONCAT {'back' Ks(88), T(2..), 'slash' Ks(89)} {T(1)}
+	GET {local(t, 3), T(1)} {T(1)}
+	CALL {T(0), T(1), 3 Kint(3), 'key with backslash' Ks(90)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(1)}
+	GETsk {T(1), 'char' Ks(7)} {T(1)}
+	CALL {T(1), 255 Kint(1)} {T(1..), 1 Kint(2)}
+	GET {local(t, 3), T(1..)} {T(1)}
+	CALL {T(0), T(1), 4 Kint(5), 'key with byte 255' Ks(91)} {T(0..), 1 Kint(2)}
+	NEWTABLE {T(0)}
+	TPUTsk {'v' Ks(92)} {T(0), 'it\'s' Ks(30)}
+	MOV {T(0)} {local(u, 4)}
+	MOV {local(check, 0)} {T(0)}
+	GETsk {local(u, 4), 'it\'s' Ks(30)} {T(1)}
+	CALL {T(0), T(1), 'v' Ks(92), 'constructor key with quote' Ks(93)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	CONCAT {'a\"' Ks(94), '\\b' Ks(95), '\n' Ks(96)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(3)}
+	GETsk {T(3), 'char' Ks(7)} {T(3)}
+	CALL {T(3), 34 Kint(6), 92 Kint(4)} {T(3..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(4)}
+	GETsk {T(4), 'char' Ks(7)} {T(4)}
+	CALL {T(4), 10 Kint(8)} {T(4..), 1 Kint(2)}
+	CONCAT {'a' Ks(14), T(3..), 'b' Ks(15), T(4..)} {T(2)}
+	CALL {T(0), T(1), T(2), 'concat' Ks(97)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(1)}
+	GETsk {T(1), 'format' Ks(1)} {T(1)}
+	CALL {T(1), '%s|\"%s\"' Ks(98), 'x\ty' Ks(99), '\\' Ks(23)} {T(1), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(3)}
+	GETsk {T(3), 'char' Ks(7)} {T(3)}
+	CALL {T(3), 9 Kint(16)} {T(3..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(4)}
+	GETsk {T(4), 'char' Ks(7)} {T(4)}
+	CALL {T(4), 34 Kint(6), 92 Kint(4), 34 Kint(6)} {T(4..), 1 Kint(2)}
+	CONCAT {'x' Ks(9), T(3..), 'y|' Ks(100), T(4..)} {T(2)}
+	CALL {T(0), T(1), T(2), 'format' Ks(1)} {T(0..), 1 Kint(2)}
+	MOV {'return \"it\'s\", \"q\\\"x\", \"a\\nb\", \"back\\\\slash\", \"\\255\"' Ks(101)} {local(src, 3)}
+	LOADGLOBAL {Upval(_ENV), 'compiler' Ks(3)} {T(0)}
+	GETsk {T(0), 'load' Ks(4)} {T(0)}
+	MOV {local(src, 3)} {T(1)}
+	CALL {T(0), T(1), '--dump-ir' Ks(102)} {T(0..), 1 Kint(2)}
+	MOV {T(0[0..])} {local(f, 4)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(5)} {T(0)}
+	MOV {local(f, 4)} {T(1)}
+	CALL {T(0), T(1), '--dump-ir failed to compile' Ks(103)} {T(0..), 1 Kint(2)}
+	MOV {local(f, 4)} {T(0)}
+	CALL {T(0)} {T(0..), 5 Kint(17)}
+	MOV {T(0[0..])} {local(a, 5)}
+	MOV {T(1[0..])} {local(b, 6)}
+	MOV {T(2[0..])} {local(c, 7)}
+	MOV {T(3[0..])} {local(d, 8)}
+	MOV {T(4[0..])} {local(e, 9)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(a, 5)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(3)}
+	GETsk {T(3), 'char' Ks(7)} {T(3)}
+	CALL {T(3), 39 Kint(7)} {T(3..), 1 Kint(2)}
+	CONCAT {'it' Ks(31), T(3..), 's' Ks(32)} {T(2)}
+	CALL {T(0), T(1), T(2), 'dump-ir quote' Ks(104)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(b, 6)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(3)}
+	GETsk {T(3), 'char' Ks(7)} {T(3)}
+	CALL {T(3), 34 Kint(6)} {T(3..), 1 Kint(2)}
+	CONCAT {'q' Ks(26), T(3..), 'x' Ks(9)} {T(2)}
+	CALL {T(0), T(1), T(2), 'dump-ir double quote' Ks(105)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(c, 7)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(3)}
+	GETsk {T(3), 'char' Ks(7)} {T(3)}
+	CALL {T(3), 10 Kint(8)} {T(3..), 1 Kint(2)}
+	CONCAT {'a' Ks(14), T(3..), 'b' Ks(15)} {T(2)}
+	CALL {T(0), T(1), T(2), 'dump-ir newline' Ks(106)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(d, 8)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(3)}
+	GETsk {T(3), 'char' Ks(7)} {T(3)}
+	CALL {T(3), 92 Kint(4)} {T(3..), 1 Kint(2)}
+	CONCAT {'back' Ks(88), T(3..), 'slash' Ks(89)} {T(2)}
+	CALL {T(0), T(1), T(2), 'dump-ir backslash' Ks(107)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(e, 9)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(0)} {T(2)}
+	GETsk {T(2), 'char' Ks(7)} {T(2)}
+	CALL {T(2), 255 Kint(1)} {T(2), 1 Kint(2)}
+	CALL {T(0), T(1), T(2), 'dump-ir byte 255' Ks(108)} {T(0..), 1 Kint(2)}
+	MOV {'local n: integer = 0\nC__unsafe(n) [[\n    const char *s = \"x\\\"y\\\\\";\n    n = s[0] * 1000000 + s[1] * 10000 + s[2] * 100 + s[3];\n]]\nreturn n\n' Ks(109)} {local(src, 3)}
+	LOADGLOBAL {Upval(_ENV), 'compiler' Ks(3)} {T(0)}
+	GETsk {T(0), 'load' Ks(4)} {T(0)}
+	MOV {local(src, 3)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
+	MOV {T(0[0..])} {local(f, 4)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(5)} {T(0)}
+	MOV {local(f, 4)} {T(1)}
+	CALL {T(0), T(1), 'embedded C with a string literal failed to compile' Ks(110)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(f, 4)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(2)}
+	CALL {T(0), T(1), 120352192 Kint(18), 'embedded C string literal' Ks(111)} {T(0..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(112)} {T(0)}
+	CALL {T(0), '83 Ok' Ks(113)} {T(0..), 1 Kint(2)}
+	RET {L1}
+define Proc%2
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	EQ {local(got, 0), local(expected, 1)} {T(1)}
+	MOV {local(what, 2)} {T(3)}
+	CBR {T(3)} {L3, L2}
+L1 (exit)
+L2
+	MOV {'' Ks(1)} {T(3)}
+	BR {L3}
+L3
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(3)} {T(4)}
+	GETsk {T(4), 'format' Ks(4)} {T(4)}
+	MOV {local(expected, 1)} {T(5)}
+	CALL {T(4), '%q' Ks(5), T(5)} {T(4..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(3)} {T(5)}
+	GETsk {T(5), 'format' Ks(4)} {T(5)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(7)} {T(6)}
+	MOV {local(got, 0)} {T(7)}
+	CALL {T(6), T(7)} {T(6..), -1 Kint(1)}
+	CALL {T(5), '%q' Ks(5), T(6..)} {T(5..), 1 Kint(0)}
+	CONCAT {T(3), ': expected ' Ks(2), T(4..), ' got ' Ks(6), T(5..)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+
+==== chunk 2
+define Proc%1
+L0 (entry)
+	RET {'\000' Ks(0), 'x\000y' Ks(1), '\000\000' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 3
+define Proc%1
+L0 (entry)
+	RET {'\001' Ks(0), 'x\001y' Ks(1), '\001\001' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 4
+define Proc%1
+L0 (entry)
+	RET {'\002' Ks(0), 'x\002y' Ks(1), '\002\002' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 5
+define Proc%1
+L0 (entry)
+	RET {'\003' Ks(0), 'x\003y' Ks(1), '\003\003' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 6
+define Proc%1
+L0 (entry)
+	RET {'\004' Ks(0), 'x\004y' Ks(1), '\004\004' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 7
+define Proc%1
+L0 (entry)
+	RET {'\005' Ks(0), 'x\005y' Ks(1), '\005\005' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 8
+define Proc%1
+L0 (entry)
+	RET {'\006' Ks(0), 'x\006y' Ks(1), '\006\006' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 9
+define Proc%1
+L0 (entry)
+	RET {'\007' Ks(0), 'x\007y' Ks(1), '\007\007' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 10
+define Proc%1
+L0 (entry)
+	RET {'\010' Ks(0), 'x\010y' Ks(1), '\010\010' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 11
+define Proc%1
+L0 (entry)
+	RET {'\t' Ks(0), 'x\ty' Ks(1), '\t\t' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 12
+define Proc%1
+L0 (entry)
+	RET {'\n' Ks(0), 'x\ny' Ks(1), '\n\n' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 13
+define Proc%1
+L0 (entry)
+	RET {'\013' Ks(0), 'x\013y' Ks(1), '\013\013' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 14
+define Proc%1
+L0 (entry)
+	RET {'\f' Ks(0), 'x\fy' Ks(1), '\f\f' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 15
+define Proc%1
+L0 (entry)
+	RET {'\r' Ks(0), 'x\ry' Ks(1), '\r\r' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 16
+define Proc%1
+L0 (entry)
+	RET {'\016' Ks(0), 'x\016y' Ks(1), '\016\016' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 17
+define Proc%1
+L0 (entry)
+	RET {'\017' Ks(0), 'x\017y' Ks(1), '\017\017' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 18
+define Proc%1
+L0 (entry)
+	RET {'\020' Ks(0), 'x\020y' Ks(1), '\020\020' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 19
+define Proc%1
+L0 (entry)
+	RET {'\021' Ks(0), 'x\021y' Ks(1), '\021\021' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 20
+define Proc%1
+L0 (entry)
+	RET {'\022' Ks(0), 'x\022y' Ks(1), '\022\022' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 21
+define Proc%1
+L0 (entry)
+	RET {'\023' Ks(0), 'x\023y' Ks(1), '\023\023' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 22
+define Proc%1
+L0 (entry)
+	RET {'\024' Ks(0), 'x\024y' Ks(1), '\024\024' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 23
+define Proc%1
+L0 (entry)
+	RET {'\025' Ks(0), 'x\025y' Ks(1), '\025\025' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 24
+define Proc%1
+L0 (entry)
+	RET {'\026' Ks(0), 'x\026y' Ks(1), '\026\026' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 25
+define Proc%1
+L0 (entry)
+	RET {'\027' Ks(0), 'x\027y' Ks(1), '\027\027' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 26
+define Proc%1
+L0 (entry)
+	RET {'\030' Ks(0), 'x\030y' Ks(1), '\030\030' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 27
+define Proc%1
+L0 (entry)
+	RET {'\031' Ks(0), 'x\031y' Ks(1), '\031\031' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 28
+define Proc%1
+L0 (entry)
+	RET {'\032' Ks(0), 'x\032y' Ks(1), '\032\032' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 29
+define Proc%1
+L0 (entry)
+	RET {'\033' Ks(0), 'x\033y' Ks(1), '\033\033' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 30
+define Proc%1
+L0 (entry)
+	RET {'\034' Ks(0), 'x\034y' Ks(1), '\034\034' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 31
+define Proc%1
+L0 (entry)
+	RET {'\035' Ks(0), 'x\035y' Ks(1), '\035\035' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 32
+define Proc%1
+L0 (entry)
+	RET {'\036' Ks(0), 'x\036y' Ks(1), '\036\036' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 33
+define Proc%1
+L0 (entry)
+	RET {'\037' Ks(0), 'x\037y' Ks(1), '\037\037' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 34
+define Proc%1
+L0 (entry)
+	RET {' ' Ks(0), 'x y' Ks(1), '  ' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 35
+define Proc%1
+L0 (entry)
+	RET {'!' Ks(0), 'x!y' Ks(1), '!!' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 36
+define Proc%1
+L0 (entry)
+	RET {'\"' Ks(0), 'x\"y' Ks(1), '\"\"' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 37
+define Proc%1
+L0 (entry)
+	RET {'#' Ks(0), 'x#y' Ks(1), '##' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 38
+define Proc%1
+L0 (entry)
+	RET {'$' Ks(0), 'x$y' Ks(1), '$$' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 39
+define Proc%1
+L0 (entry)
+	RET {'%' Ks(0), 'x%y' Ks(1), '%%' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 40
+define Proc%1
+L0 (entry)
+	RET {'&' Ks(0), 'x&y' Ks(1), '&&' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 41
+define Proc%1
+L0 (entry)
+	RET {'\'' Ks(0), 'x\'y' Ks(1), '\'\'' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 42
+define Proc%1
+L0 (entry)
+	RET {'(' Ks(0), 'x(y' Ks(1), '((' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 43
+define Proc%1
+L0 (entry)
+	RET {')' Ks(0), 'x)y' Ks(1), '))' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 44
+define Proc%1
+L0 (entry)
+	RET {'*' Ks(0), 'x*y' Ks(1), '**' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 45
+define Proc%1
+L0 (entry)
+	RET {'+' Ks(0), 'x+y' Ks(1), '++' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 46
+define Proc%1
+L0 (entry)
+	RET {',' Ks(0), 'x,y' Ks(1), ',,' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 47
+define Proc%1
+L0 (entry)
+	RET {'-' Ks(0), 'x-y' Ks(1), '--' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 48
+define Proc%1
+L0 (entry)
+	RET {'.' Ks(0), 'x.y' Ks(1), '..' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 49
+define Proc%1
+L0 (entry)
+	RET {'/' Ks(0), 'x/y' Ks(1), '//' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 50
+define Proc%1
+L0 (entry)
+	RET {'0' Ks(0), 'x0y' Ks(1), '00' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 51
+define Proc%1
+L0 (entry)
+	RET {'1' Ks(0), 'x1y' Ks(1), '11' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 52
+define Proc%1
+L0 (entry)
+	RET {'2' Ks(0), 'x2y' Ks(1), '22' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 53
+define Proc%1
+L0 (entry)
+	RET {'3' Ks(0), 'x3y' Ks(1), '33' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 54
+define Proc%1
+L0 (entry)
+	RET {'4' Ks(0), 'x4y' Ks(1), '44' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 55
+define Proc%1
+L0 (entry)
+	RET {'5' Ks(0), 'x5y' Ks(1), '55' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 56
+define Proc%1
+L0 (entry)
+	RET {'6' Ks(0), 'x6y' Ks(1), '66' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 57
+define Proc%1
+L0 (entry)
+	RET {'7' Ks(0), 'x7y' Ks(1), '77' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 58
+define Proc%1
+L0 (entry)
+	RET {'8' Ks(0), 'x8y' Ks(1), '88' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 59
+define Proc%1
+L0 (entry)
+	RET {'9' Ks(0), 'x9y' Ks(1), '99' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 60
+define Proc%1
+L0 (entry)
+	RET {':' Ks(0), 'x:y' Ks(1), '::' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 61
+define Proc%1
+L0 (entry)
+	RET {';' Ks(0), 'x;y' Ks(1), ';;' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 62
+define Proc%1
+L0 (entry)
+	RET {'<' Ks(0), 'x<y' Ks(1), '<<' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 63
+define Proc%1
+L0 (entry)
+	RET {'=' Ks(0), 'x=y' Ks(1), '==' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 64
+define Proc%1
+L0 (entry)
+	RET {'>' Ks(0), 'x>y' Ks(1), '>>' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 65
+define Proc%1
+L0 (entry)
+	RET {'?' Ks(0), 'x?y' Ks(1), '??' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 66
+define Proc%1
+L0 (entry)
+	RET {'@' Ks(0), 'x@y' Ks(1), '@@' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 67
+define Proc%1
+L0 (entry)
+	RET {'A' Ks(0), 'xAy' Ks(1), 'AA' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 68
+define Proc%1
+L0 (entry)
+	RET {'B' Ks(0), 'xBy' Ks(1), 'BB' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 69
+define Proc%1
+L0 (entry)
+	RET {'C' Ks(0), 'xCy' Ks(1), 'CC' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 70
+define Proc%1
+L0 (entry)
+	RET {'D' Ks(0), 'xDy' Ks(1), 'DD' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 71
+define Proc%1
+L0 (entry)
+	RET {'E' Ks(0), 'xEy' Ks(1), 'EE' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 72
+define Proc%1
+L0 (entry)
+	RET {'F' Ks(0), 'xFy' Ks(1), 'FF' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 73
+define Proc%1
+L0 (entry)
+	RET {'G' Ks(0), 'xGy' Ks(1), 'GG' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 74
+define Proc%1
+L0 (entry)
+	RET {'H' Ks(0), 'xHy' Ks(1), 'HH' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 75
+define Proc%1
+L0 (entry)
+	RET {'I' Ks(0), 'xIy' Ks(1), 'II' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 76
+define Proc%1
+L0 (entry)
+	RET {'J' Ks(0), 'xJy' Ks(1), 'JJ' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 77
+define Proc%1
+L0 (entry)
+	RET {'K' Ks(0), 'xKy' Ks(1), 'KK' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 78
+define Proc%1
+L0 (entry)
+	RET {'L' Ks(0), 'xLy' Ks(1), 'LL' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 79
+define Proc%1
+L0 (entry)
+	RET {'M' Ks(0), 'xMy' Ks(1), 'MM' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 80
+define Proc%1
+L0 (entry)
+	RET {'N' Ks(0), 'xNy' Ks(1), 'NN' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 81
+define Proc%1
+L0 (entry)
+	RET {'O' Ks(0), 'xOy' Ks(1), 'OO' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 82
+define Proc%1
+L0 (entry)
+	RET {'P' Ks(0), 'xPy' Ks(1), 'PP' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 83
+define Proc%1
+L0 (entry)
+	RET {'Q' Ks(0), 'xQy' Ks(1), 'QQ' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 84
+define Proc%1
+L0 (entry)
+	RET {'R' Ks(0), 'xRy' Ks(1), 'RR' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 85
+define Proc%1
+L0 (entry)
+	RET {'S' Ks(0), 'xSy' Ks(1), 'SS' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 86
+define Proc%1
+L0 (entry)
+	RET {'T' Ks(0), 'xTy' Ks(1), 'TT' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 87
+define Proc%1
+L0 (entry)
+	RET {'U' Ks(0), 'xUy' Ks(1), 'UU' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 88
+define Proc%1
+L0 (entry)
+	RET {'V' Ks(0), 'xVy' Ks(1), 'VV' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 89
+define Proc%1
+L0 (entry)
+	RET {'W' Ks(0), 'xWy' Ks(1), 'WW' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 90
+define Proc%1
+L0 (entry)
+	RET {'X' Ks(0), 'xXy' Ks(1), 'XX' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 91
+define Proc%1
+L0 (entry)
+	RET {'Y' Ks(0), 'xYy' Ks(1), 'YY' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 92
+define Proc%1
+L0 (entry)
+	RET {'Z' Ks(0), 'xZy' Ks(1), 'ZZ' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 93
+define Proc%1
+L0 (entry)
+	RET {'[' Ks(0), 'x[y' Ks(1), '[[' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 94
+define Proc%1
+L0 (entry)
+	RET {'\\' Ks(0), 'x\\y' Ks(1), '\\\\' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 95
+define Proc%1
+L0 (entry)
+	RET {']' Ks(0), 'x]y' Ks(1), ']]' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 96
+define Proc%1
+L0 (entry)
+	RET {'^' Ks(0), 'x^y' Ks(1), '^^' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 97
+define Proc%1
+L0 (entry)
+	RET {'_' Ks(0), 'x_y' Ks(1), '__' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 98
+define Proc%1
+L0 (entry)
+	RET {'`' Ks(0), 'x`y' Ks(1), '``' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 99
+define Proc%1
+L0 (entry)
+	RET {'a' Ks(0), 'xay' Ks(1), 'aa' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 100
+define Proc%1
+L0 (entry)
+	RET {'b' Ks(0), 'xby' Ks(1), 'bb' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 101
+define Proc%1
+L0 (entry)
+	RET {'c' Ks(0), 'xcy' Ks(1), 'cc' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 102
+define Proc%1
+L0 (entry)
+	RET {'d' Ks(0), 'xdy' Ks(1), 'dd' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 103
+define Proc%1
+L0 (entry)
+	RET {'e' Ks(0), 'xey' Ks(1), 'ee' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 104
+define Proc%1
+L0 (entry)
+	RET {'f' Ks(0), 'xfy' Ks(1), 'ff' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 105
+define Proc%1
+L0 (entry)
+	RET {'g' Ks(0), 'xgy' Ks(1), 'gg' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 106
+define Proc%1
+L0 (entry)
+	RET {'h' Ks(0), 'xhy' Ks(1), 'hh' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 107
+define Proc%1
+L0 (entry)
+	RET {'i' Ks(0), 'xiy' Ks(1), 'ii' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 108
+define Proc%1
+L0 (entry)
+	RET {'j' Ks(0), 'xjy' Ks(1), 'jj' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 109
+define Proc%1
+L0 (entry)
+	RET {'k' Ks(0), 'xky' Ks(1), 'kk' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 110
+define Proc%1
+L0 (entry)
+	RET {'l' Ks(0), 'xly' Ks(1), 'll' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 111
+define Proc%1
+L0 (entry)
+	RET {'m' Ks(0), 'xmy' Ks(1), 'mm' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 112
+define Proc%1
+L0 (entry)
+	RET {'n' Ks(0), 'xny' Ks(1), 'nn' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 113
+define Proc%1
+L0 (entry)
+	RET {'o' Ks(0), 'xoy' Ks(1), 'oo' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 114
+define Proc%1
+L0 (entry)
+	RET {'p' Ks(0), 'xpy' Ks(1), 'pp' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 115
+define Proc%1
+L0 (entry)
+	RET {'q' Ks(0), 'xqy' Ks(1), 'qq' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 116
+define Proc%1
+L0 (entry)
+	RET {'r' Ks(0), 'xry' Ks(1), 'rr' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 117
+define Proc%1
+L0 (entry)
+	RET {'s' Ks(0), 'xsy' Ks(1), 'ss' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 118
+define Proc%1
+L0 (entry)
+	RET {'t' Ks(0), 'xty' Ks(1), 'tt' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 119
+define Proc%1
+L0 (entry)
+	RET {'u' Ks(0), 'xuy' Ks(1), 'uu' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 120
+define Proc%1
+L0 (entry)
+	RET {'v' Ks(0), 'xvy' Ks(1), 'vv' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 121
+define Proc%1
+L0 (entry)
+	RET {'w' Ks(0), 'xwy' Ks(1), 'ww' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 122
+define Proc%1
+L0 (entry)
+	RET {'x' Ks(0), 'xxy' Ks(1), 'xx' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 123
+define Proc%1
+L0 (entry)
+	RET {'y' Ks(0), 'xyy' Ks(1), 'yy' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 124
+define Proc%1
+L0 (entry)
+	RET {'z' Ks(0), 'xzy' Ks(1), 'zz' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 125
+define Proc%1
+L0 (entry)
+	RET {'{' Ks(0), 'x{y' Ks(1), '{{' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 126
+define Proc%1
+L0 (entry)
+	RET {'|' Ks(0), 'x|y' Ks(1), '||' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 127
+define Proc%1
+L0 (entry)
+	RET {'}' Ks(0), 'x}y' Ks(1), '}}' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 128
+define Proc%1
+L0 (entry)
+	RET {'~' Ks(0), 'x~y' Ks(1), '~~' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 129
+define Proc%1
+L0 (entry)
+	RET {'\177' Ks(0), 'x\177y' Ks(1), '\177\177' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 130
+define Proc%1
+L0 (entry)
+	RET {'\200' Ks(0), 'x\200y' Ks(1), '\200\200' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 131
+define Proc%1
+L0 (entry)
+	RET {'\201' Ks(0), 'x\201y' Ks(1), '\201\201' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 132
+define Proc%1
+L0 (entry)
+	RET {'\202' Ks(0), 'x\202y' Ks(1), '\202\202' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 133
+define Proc%1
+L0 (entry)
+	RET {'\203' Ks(0), 'x\203y' Ks(1), '\203\203' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 134
+define Proc%1
+L0 (entry)
+	RET {'\204' Ks(0), 'x\204y' Ks(1), '\204\204' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 135
+define Proc%1
+L0 (entry)
+	RET {'\205' Ks(0), 'x\205y' Ks(1), '\205\205' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 136
+define Proc%1
+L0 (entry)
+	RET {'\206' Ks(0), 'x\206y' Ks(1), '\206\206' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 137
+define Proc%1
+L0 (entry)
+	RET {'\207' Ks(0), 'x\207y' Ks(1), '\207\207' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 138
+define Proc%1
+L0 (entry)
+	RET {'\210' Ks(0), 'x\210y' Ks(1), '\210\210' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 139
+define Proc%1
+L0 (entry)
+	RET {'\211' Ks(0), 'x\211y' Ks(1), '\211\211' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 140
+define Proc%1
+L0 (entry)
+	RET {'\212' Ks(0), 'x\212y' Ks(1), '\212\212' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 141
+define Proc%1
+L0 (entry)
+	RET {'\213' Ks(0), 'x\213y' Ks(1), '\213\213' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 142
+define Proc%1
+L0 (entry)
+	RET {'\214' Ks(0), 'x\214y' Ks(1), '\214\214' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 143
+define Proc%1
+L0 (entry)
+	RET {'\215' Ks(0), 'x\215y' Ks(1), '\215\215' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 144
+define Proc%1
+L0 (entry)
+	RET {'\216' Ks(0), 'x\216y' Ks(1), '\216\216' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 145
+define Proc%1
+L0 (entry)
+	RET {'\217' Ks(0), 'x\217y' Ks(1), '\217\217' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 146
+define Proc%1
+L0 (entry)
+	RET {'\220' Ks(0), 'x\220y' Ks(1), '\220\220' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 147
+define Proc%1
+L0 (entry)
+	RET {'\221' Ks(0), 'x\221y' Ks(1), '\221\221' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 148
+define Proc%1
+L0 (entry)
+	RET {'\222' Ks(0), 'x\222y' Ks(1), '\222\222' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 149
+define Proc%1
+L0 (entry)
+	RET {'\223' Ks(0), 'x\223y' Ks(1), '\223\223' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 150
+define Proc%1
+L0 (entry)
+	RET {'\224' Ks(0), 'x\224y' Ks(1), '\224\224' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 151
+define Proc%1
+L0 (entry)
+	RET {'\225' Ks(0), 'x\225y' Ks(1), '\225\225' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 152
+define Proc%1
+L0 (entry)
+	RET {'\226' Ks(0), 'x\226y' Ks(1), '\226\226' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 153
+define Proc%1
+L0 (entry)
+	RET {'\227' Ks(0), 'x\227y' Ks(1), '\227\227' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 154
+define Proc%1
+L0 (entry)
+	RET {'\230' Ks(0), 'x\230y' Ks(1), '\230\230' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 155
+define Proc%1
+L0 (entry)
+	RET {'\231' Ks(0), 'x\231y' Ks(1), '\231\231' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 156
+define Proc%1
+L0 (entry)
+	RET {'\232' Ks(0), 'x\232y' Ks(1), '\232\232' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 157
+define Proc%1
+L0 (entry)
+	RET {'\233' Ks(0), 'x\233y' Ks(1), '\233\233' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 158
+define Proc%1
+L0 (entry)
+	RET {'\234' Ks(0), 'x\234y' Ks(1), '\234\234' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 159
+define Proc%1
+L0 (entry)
+	RET {'\235' Ks(0), 'x\235y' Ks(1), '\235\235' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 160
+define Proc%1
+L0 (entry)
+	RET {'\236' Ks(0), 'x\236y' Ks(1), '\236\236' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 161
+define Proc%1
+L0 (entry)
+	RET {'\237' Ks(0), 'x\237y' Ks(1), '\237\237' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 162
+define Proc%1
+L0 (entry)
+	RET {'\240' Ks(0), 'x\240y' Ks(1), '\240\240' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 163
+define Proc%1
+L0 (entry)
+	RET {'\241' Ks(0), 'x\241y' Ks(1), '\241\241' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 164
+define Proc%1
+L0 (entry)
+	RET {'\242' Ks(0), 'x\242y' Ks(1), '\242\242' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 165
+define Proc%1
+L0 (entry)
+	RET {'\243' Ks(0), 'x\243y' Ks(1), '\243\243' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 166
+define Proc%1
+L0 (entry)
+	RET {'\244' Ks(0), 'x\244y' Ks(1), '\244\244' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 167
+define Proc%1
+L0 (entry)
+	RET {'\245' Ks(0), 'x\245y' Ks(1), '\245\245' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 168
+define Proc%1
+L0 (entry)
+	RET {'\246' Ks(0), 'x\246y' Ks(1), '\246\246' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 169
+define Proc%1
+L0 (entry)
+	RET {'\247' Ks(0), 'x\247y' Ks(1), '\247\247' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 170
+define Proc%1
+L0 (entry)
+	RET {'\250' Ks(0), 'x\250y' Ks(1), '\250\250' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 171
+define Proc%1
+L0 (entry)
+	RET {'\251' Ks(0), 'x\251y' Ks(1), '\251\251' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 172
+define Proc%1
+L0 (entry)
+	RET {'\252' Ks(0), 'x\252y' Ks(1), '\252\252' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 173
+define Proc%1
+L0 (entry)
+	RET {'\253' Ks(0), 'x\253y' Ks(1), '\253\253' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 174
+define Proc%1
+L0 (entry)
+	RET {'\254' Ks(0), 'x\254y' Ks(1), '\254\254' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 175
+define Proc%1
+L0 (entry)
+	RET {'\255' Ks(0), 'x\255y' Ks(1), '\255\255' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 176
+define Proc%1
+L0 (entry)
+	RET {'\256' Ks(0), 'x\256y' Ks(1), '\256\256' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 177
+define Proc%1
+L0 (entry)
+	RET {'\257' Ks(0), 'x\257y' Ks(1), '\257\257' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 178
+define Proc%1
+L0 (entry)
+	RET {'\260' Ks(0), 'x\260y' Ks(1), '\260\260' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 179
+define Proc%1
+L0 (entry)
+	RET {'\261' Ks(0), 'x\261y' Ks(1), '\261\261' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 180
+define Proc%1
+L0 (entry)
+	RET {'\262' Ks(0), 'x\262y' Ks(1), '\262\262' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 181
+define Proc%1
+L0 (entry)
+	RET {'\263' Ks(0), 'x\263y' Ks(1), '\263\263' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 182
+define Proc%1
+L0 (entry)
+	RET {'\264' Ks(0), 'x\264y' Ks(1), '\264\264' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 183
+define Proc%1
+L0 (entry)
+	RET {'\265' Ks(0), 'x\265y' Ks(1), '\265\265' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 184
+define Proc%1
+L0 (entry)
+	RET {'\266' Ks(0), 'x\266y' Ks(1), '\266\266' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 185
+define Proc%1
+L0 (entry)
+	RET {'\267' Ks(0), 'x\267y' Ks(1), '\267\267' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 186
+define Proc%1
+L0 (entry)
+	RET {'\270' Ks(0), 'x\270y' Ks(1), '\270\270' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 187
+define Proc%1
+L0 (entry)
+	RET {'\271' Ks(0), 'x\271y' Ks(1), '\271\271' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 188
+define Proc%1
+L0 (entry)
+	RET {'\272' Ks(0), 'x\272y' Ks(1), '\272\272' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 189
+define Proc%1
+L0 (entry)
+	RET {'\273' Ks(0), 'x\273y' Ks(1), '\273\273' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 190
+define Proc%1
+L0 (entry)
+	RET {'\274' Ks(0), 'x\274y' Ks(1), '\274\274' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 191
+define Proc%1
+L0 (entry)
+	RET {'\275' Ks(0), 'x\275y' Ks(1), '\275\275' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 192
+define Proc%1
+L0 (entry)
+	RET {'\276' Ks(0), 'x\276y' Ks(1), '\276\276' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 193
+define Proc%1
+L0 (entry)
+	RET {'\277' Ks(0), 'x\277y' Ks(1), '\277\277' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 194
+define Proc%1
+L0 (entry)
+	RET {'\300' Ks(0), 'x\300y' Ks(1), '\300\300' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 195
+define Proc%1
+L0 (entry)
+	RET {'\301' Ks(0), 'x\301y' Ks(1), '\301\301' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 196
+define Proc%1
+L0 (entry)
+	RET {'\302' Ks(0), 'x\302y' Ks(1), '\302\302' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 197
+define Proc%1
+L0 (entry)
+	RET {'\303' Ks(0), 'x\303y' Ks(1), '\303\303' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 198
+define Proc%1
+L0 (entry)
+	RET {'\304' Ks(0), 'x\304y' Ks(1), '\304\304' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 199
+define Proc%1
+L0 (entry)
+	RET {'\305' Ks(0), 'x\305y' Ks(1), '\305\305' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 200
+define Proc%1
+L0 (entry)
+	RET {'\306' Ks(0), 'x\306y' Ks(1), '\306\306' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 201
+define Proc%1
+L0 (entry)
+	RET {'\307' Ks(0), 'x\307y' Ks(1), '\307\307' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 202
+define Proc%1
+L0 (entry)
+	RET {'\310' Ks(0), 'x\310y' Ks(1), '\310\310' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 203
+define Proc%1
+L0 (entry)
+	RET {'\311' Ks(0), 'x\311y' Ks(1), '\311\311' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 204
+define Proc%1
+L0 (entry)
+	RET {'\312' Ks(0), 'x\312y' Ks(1), '\312\312' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 205
+define Proc%1
+L0 (entry)
+	RET {'\313' Ks(0), 'x\313y' Ks(1), '\313\313' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 206
+define Proc%1
+L0 (entry)
+	RET {'\314' Ks(0), 'x\314y' Ks(1), '\314\314' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 207
+define Proc%1
+L0 (entry)
+	RET {'\315' Ks(0), 'x\315y' Ks(1), '\315\315' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 208
+define Proc%1
+L0 (entry)
+	RET {'\316' Ks(0), 'x\316y' Ks(1), '\316\316' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 209
+define Proc%1
+L0 (entry)
+	RET {'\317' Ks(0), 'x\317y' Ks(1), '\317\317' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 210
+define Proc%1
+L0 (entry)
+	RET {'\320' Ks(0), 'x\320y' Ks(1), '\320\320' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 211
+define Proc%1
+L0 (entry)
+	RET {'\321' Ks(0), 'x\321y' Ks(1), '\321\321' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 212
+define Proc%1
+L0 (entry)
+	RET {'\322' Ks(0), 'x\322y' Ks(1), '\322\322' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 213
+define Proc%1
+L0 (entry)
+	RET {'\323' Ks(0), 'x\323y' Ks(1), '\323\323' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 214
+define Proc%1
+L0 (entry)
+	RET {'\324' Ks(0), 'x\324y' Ks(1), '\324\324' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 215
+define Proc%1
+L0 (entry)
+	RET {'\325' Ks(0), 'x\325y' Ks(1), '\325\325' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 216
+define Proc%1
+L0 (entry)
+	RET {'\326' Ks(0), 'x\326y' Ks(1), '\326\326' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 217
+define Proc%1
+L0 (entry)
+	RET {'\327' Ks(0), 'x\327y' Ks(1), '\327\327' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 218
+define Proc%1
+L0 (entry)
+	RET {'\330' Ks(0), 'x\330y' Ks(1), '\330\330' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 219
+define Proc%1
+L0 (entry)
+	RET {'\331' Ks(0), 'x\331y' Ks(1), '\331\331' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 220
+define Proc%1
+L0 (entry)
+	RET {'\332' Ks(0), 'x\332y' Ks(1), '\332\332' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 221
+define Proc%1
+L0 (entry)
+	RET {'\333' Ks(0), 'x\333y' Ks(1), '\333\333' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 222
+define Proc%1
+L0 (entry)
+	RET {'\334' Ks(0), 'x\334y' Ks(1), '\334\334' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 223
+define Proc%1
+L0 (entry)
+	RET {'\335' Ks(0), 'x\335y' Ks(1), '\335\335' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 224
+define Proc%1
+L0 (entry)
+	RET {'\336' Ks(0), 'x\336y' Ks(1), '\336\336' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 225
+define Proc%1
+L0 (entry)
+	RET {'\337' Ks(0), 'x\337y' Ks(1), '\337\337' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 226
+define Proc%1
+L0 (entry)
+	RET {'\340' Ks(0), 'x\340y' Ks(1), '\340\340' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 227
+define Proc%1
+L0 (entry)
+	RET {'\341' Ks(0), 'x\341y' Ks(1), '\341\341' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 228
+define Proc%1
+L0 (entry)
+	RET {'\342' Ks(0), 'x\342y' Ks(1), '\342\342' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 229
+define Proc%1
+L0 (entry)
+	RET {'\343' Ks(0), 'x\343y' Ks(1), '\343\343' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 230
+define Proc%1
+L0 (entry)
+	RET {'\344' Ks(0), 'x\344y' Ks(1), '\344\344' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 231
+define Proc%1
+L0 (entry)
+	RET {'\345' Ks(0), 'x\345y' Ks(1), '\345\345' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 232
+define Proc%1
+L0 (entry)
+	RET {'\346' Ks(0), 'x\346y' Ks(1), '\346\346' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 233
+define Proc%1
+L0 (entry)
+	RET {'\347' Ks(0), 'x\347y' Ks(1), '\347\347' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 234
+define Proc%1
+L0 (entry)
+	RET {'\350' Ks(0), 'x\350y' Ks(1), '\350\350' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 235
+define Proc%1
+L0 (entry)
+	RET {'\351' Ks(0), 'x\351y' Ks(1), '\351\351' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 236
+define Proc%1
+L0 (entry)
+	RET {'\352' Ks(0), 'x\352y' Ks(1), '\352\352' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 237
+define Proc%1
+L0 (entry)
+	RET {'\353' Ks(0), 'x\353y' Ks(1), '\353\353' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 238
+define Proc%1
+L0 (entry)
+	RET {'\354' Ks(0), 'x\354y' Ks(1), '\354\354' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 239
+define Proc%1
+L0 (entry)
+	RET {'\355' Ks(0), 'x\355y' Ks(1), '\355\355' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 240
+define Proc%1
+L0 (entry)
+	RET {'\356' Ks(0), 'x\356y' Ks(1), '\356\356' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 241
+define Proc%1
+L0 (entry)
+	RET {'\357' Ks(0), 'x\357y' Ks(1), '\357\357' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 242
+define Proc%1
+L0 (entry)
+	RET {'\360' Ks(0), 'x\360y' Ks(1), '\360\360' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 243
+define Proc%1
+L0 (entry)
+	RET {'\361' Ks(0), 'x\361y' Ks(1), '\361\361' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 244
+define Proc%1
+L0 (entry)
+	RET {'\362' Ks(0), 'x\362y' Ks(1), '\362\362' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 245
+define Proc%1
+L0 (entry)
+	RET {'\363' Ks(0), 'x\363y' Ks(1), '\363\363' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 246
+define Proc%1
+L0 (entry)
+	RET {'\364' Ks(0), 'x\364y' Ks(1), '\364\364' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 247
+define Proc%1
+L0 (entry)
+	RET {'\365' Ks(0), 'x\365y' Ks(1), '\365\365' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 248
+define Proc%1
+L0 (entry)
+	RET {'\366' Ks(0), 'x\366y' Ks(1), '\366\366' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 249
+define Proc%1
+L0 (entry)
+	RET {'\367' Ks(0), 'x\367y' Ks(1), '\367\367' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 250
+define Proc%1
+L0 (entry)
+	RET {'\370' Ks(0), 'x\370y' Ks(1), '\370\370' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 251
+define Proc%1
+L0 (entry)
+	RET {'\371' Ks(0), 'x\371y' Ks(1), '\371\371' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 252
+define Proc%1
+L0 (entry)
+	RET {'\372' Ks(0), 'x\372y' Ks(1), '\372\372' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 253
+define Proc%1
+L0 (entry)
+	RET {'\373' Ks(0), 'x\373y' Ks(1), '\373\373' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 254
+define Proc%1
+L0 (entry)
+	RET {'\374' Ks(0), 'x\374y' Ks(1), '\374\374' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 255
+define Proc%1
+L0 (entry)
+	RET {'\375' Ks(0), 'x\375y' Ks(1), '\375\375' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 256
+define Proc%1
+L0 (entry)
+	RET {'\376' Ks(0), 'x\376y' Ks(1), '\376\376' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 257
+define Proc%1
+L0 (entry)
+	RET {'\377' Ks(0), 'x\377y' Ks(1), '\377\377' Ks(2)} {L1}
+L1 (exit)
+
+==== chunk 258
+define Proc%1
+L0 (entry)
+	RET {'it\'s' Ks(0), 'q\"x' Ks(1), 'a\nb' Ks(2), 'back\\slash' Ks(3), '\377' Ks(4)} {L1}
+L1 (exit)
+
+==== chunk 259
+define Proc%1
+L0 (entry)
+	MOVi {0 Kint(0)} {Tint(0)}
+	C__UNSAFE {Tint(0)} { C code }
+	RET {Tint(0)} {L1}
+L1 (exit)
+
+==== 259 chunks compiled

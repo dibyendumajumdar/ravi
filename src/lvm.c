@@ -5,7 +5,7 @@
 */
 
 /*
-** Portions Copyright (C) 2015-2020 Dibyendu Majumdar
+** Portions Copyright (C) 2015-2024 Dibyendu Majumdar
 */
 
 
@@ -282,7 +282,9 @@ void luaV_finishset (lua_State *L, const TValue *t, TValue *key,
     }
     t = tm;  /* else repeat assignment over 'tm' */
     if (luaV_fastget(L, t, key, slot, luaH_get)) {
-      luaV_finishfastset(L, t, slot, val);
+      Table *h = hvalue(t);  /* 't' may be the value at 'slot' */
+      setobj2t(L, cast(TValue *, slot), val);
+      luaC_barrierback(L, obj2gco(h), val);
       return;  /* done */
     }
     /* else 'return luaV_finishset(L, t, key, val, slot)' (loop) */
@@ -403,7 +405,7 @@ void luaV_finishset (lua_State *L, const TValue *t, TValue *key,
     }                                                                       \
     else {                                                                  \
       lua_Number d = 0.0;                                                   \
-      if (luaV_tonumber_(val, &d)) {                                        \
+      if (tonumberns(val, d)) {                                             \
         raviH_set_float_inline(L, h, ivalue(key), d);                       \
       }                                                                     \
       else                                                                  \
@@ -418,7 +420,7 @@ void luaV_finishset (lua_State *L, const TValue *t, TValue *key,
     }                                                                       \
     else {                                                                  \
       lua_Integer i = 0;                                                    \
-      if (luaV_tointeger_(val, &i)) {                                       \
+      if (tointegerns(val, &i)) {                                           \
         raviH_set_int_inline(L, h, ivalue(key), i);                         \
       }                                                                     \
       else                                                                  \
@@ -459,7 +461,7 @@ void luaV_finishset (lua_State *L, const TValue *t, TValue *key,
     }                                                                       \
     else {                                                                  \
       lua_Number d = 0.0;                                                   \
-      if (luaV_tonumber_(val, &d)) {                                        \
+      if (tonumberns(val, d)) {                                             \
         raviH_set_float_inline(L, h, ivalue(key), d);                       \
       }                                                                     \
       else                                                                  \
@@ -473,7 +475,7 @@ void luaV_finishset (lua_State *L, const TValue *t, TValue *key,
     }                                                                       \
     else {                                                                  \
       lua_Integer i = 0;                                                    \
-      if (luaV_tointeger_(val, &i)) {                                       \
+      if (tointegerns(val, &i)) {                                           \
         raviH_set_int_inline(L, h, ivalue(key), i);                         \
       }                                                                     \
       else                                                                  \
@@ -1204,6 +1206,24 @@ void luaV_finishOp (lua_State *L) {
   if (!luaV_fastset(L,t,k,slot,luaH_get,v)) \
     Protect(luaV_finishset(L,t,k,v,slot)); }
 
+int raviV_checktype(lua_State *L, TValue *input, ravi_type_map type, TString *usertype) {
+  if (type == RAVI_TM_ANY) return 1;
+  if (type & RAVI_TM_NIL && ttisnil(input)) return 1;
+  if (type & RAVI_TM_FALSE && ttisboolean(input) && l_isfalse(input)) return 1;
+  if (type & RAVI_TM_TRUE && ttisboolean(input) && !l_isfalse(input)) return 1;
+  if (type & RAVI_TM_INTEGER && ttisinteger(input)) return 1;
+  if (type & RAVI_TM_FLOAT && ttisfloat(input)) return 1;
+  if (type & RAVI_TM_INTEGER_ARRAY && ttisiarray(input)) return 1;
+  if (type & RAVI_TM_FLOAT_ARRAY && ttisfarray(input)) return 1;
+  if (type & RAVI_TM_TABLE && ttisLtable(input)) return 1;
+  if (type & RAVI_TM_STRING && ttisstring(input)) return 1;
+  if (type & RAVI_TM_FUNCTION && ttisclosure(input)) return 1;
+  if (type & RAVI_TM_USERDATA) {
+    if (raviV_check_usertype(L, usertype, input)) return 1;
+  }
+  return 0;
+
+}
 
 int raviV_check_usertype(lua_State *L, TString *name, const TValue *o)
 {
@@ -1386,6 +1406,8 @@ int luaV_execute (lua_State *L) {
     StkId ra;
 
     vmfetch;
+    lua_assert(base >= ci->func + 1);
+    lua_assert(base <= L->top && L->top < L->stack + L->stacksize);
     vmdispatch(op) {
       vmcase(OP_MOVE) {
         setobjs2s(L, ra, RB(i));
@@ -1970,7 +1992,7 @@ int luaV_execute (lua_State *L) {
           RaviArray *h = arrvalue(ra);
           int i = last - n + 1;
           for (; i <= (int)last; i++) {
-            TValue *val = ra + i;
+            TValue *val = ra + (i - (last - n)); /* position in this batch */
             unsigned int u = (unsigned int)(i);
             if ((h->flags & RAVI_ARRAY_ISFLOAT) == 0) {
               if (ttisinteger(val)) {
@@ -1978,7 +2000,7 @@ int luaV_execute (lua_State *L) {
               }
               else {
                 lua_Integer i = 0;
-                if (luaV_tointeger_(val, &i)) {
+                if (tointegerns(val, &i)) {
                   raviH_set_int_inline(L, h, u, i);
                 }
                 else
@@ -1994,7 +2016,7 @@ int luaV_execute (lua_State *L) {
               }
               else {
                 lua_Number d = 0.0;
-                if (luaV_tonumber_(val, &d)) {
+                if (tonumberns(val, d)) {
                   raviH_set_float_inline(L, h, u, d);
                 }
                 else
@@ -2186,7 +2208,7 @@ int luaV_execute (lua_State *L) {
       vmcase(OP_RAVI_NEW_IARRAY) {
         RaviArray *t;
         savepc(L);  /* in case of allocation errors */
-        t = raviH_new(L, RAVI_TARRAYINT, 0);
+        t = raviH_new(L, RAVI_TM_INTEGER_ARRAY, 0);
         setiarrayvalue(L, ra, t);
         checkGC(L, ra + 1);
         vmbreak;
@@ -2194,7 +2216,7 @@ int luaV_execute (lua_State *L) {
       vmcase(OP_RAVI_NEW_FARRAY) {
         RaviArray *t;
         savepc(L);  /* in case of allocation errors */
-        t = raviH_new(L, RAVI_TARRAYFLT, 0);
+        t = raviH_new(L, RAVI_TM_FLOAT_ARRAY, 0);
         setfarrayvalue(L, ra, t);
         checkGC(L, ra + 1);
         vmbreak;
@@ -2291,12 +2313,9 @@ int luaV_execute (lua_State *L) {
         TValue *rc = RKC(i);
         lua_Integer idx = ivalue(rb);
         if (ttisinteger(rc)) { raviH_set_int_inline(L, t, idx, ivalue(rc)); }
-        else if (ttisfloat(rc)) {
-          raviH_set_int_inline(L, t, idx, (lua_Integer)fltvalue(rc));
-        }
         else {
           lua_Integer j;
-          if (tointeger(rc, &j)) { raviH_set_int_inline(L, t, idx, j); }
+          if (tointegerns(rc, &j)) { raviH_set_int_inline(L, t, idx, j); }
           else
             luaG_runerror(L, "integer expected");
         }
@@ -2321,7 +2340,7 @@ int luaV_execute (lua_State *L) {
         }
         else {
           lua_Number j;
-          if (tonumber(rc, &j)) { raviH_set_float_inline(L, t, idx, j); }
+          if (tonumberns(rc, j)) { raviH_set_float_inline(L, t, idx, j); }
           else
             luaG_runerror(L, "number expected");
         }
@@ -2337,7 +2356,7 @@ int luaV_execute (lua_State *L) {
       }
       vmcase(OP_RAVI_SETUPVALI) {
         lua_Integer ia;
-        if (tointeger(ra, &ia)) {
+        if (tointegerns(ra, &ia)) {
           UpVal *uv = cl->upvals[GETARG_B(i)];
           setivalue(uv->v, ia);
           luaC_upvalbarrier(L, uv, ra);
@@ -2349,7 +2368,7 @@ int luaV_execute (lua_State *L) {
       }
       vmcase(OP_RAVI_SETUPVALF) {
         lua_Number na;
-        if (tonumber(ra, &na)) {
+        if (tonumberns(ra, na)) {
           UpVal *uv = cl->upvals[GETARG_B(i)];
           setfltvalue(uv->v, na);
           luaC_upvalbarrier(L, uv, ra);
@@ -2495,7 +2514,7 @@ int luaV_execute (lua_State *L) {
       vmcase(OP_RAVI_MOVEI) {
         TValue *rb = RB(i);
         lua_Integer j;
-        if (RAVI_LIKELY(tointeger(rb, &j))) { setivalue(ra, j); }
+        if (RAVI_LIKELY(tointegerns(rb, &j))) { setivalue(ra, j); }
         else
           luaG_runerror(L, "MOVEI: integer expected");
         vmbreak;
@@ -2503,7 +2522,7 @@ int luaV_execute (lua_State *L) {
       vmcase(OP_RAVI_MOVEF) {
         TValue *rb = RB(i);
         lua_Number j;
-        if (RAVI_LIKELY(tonumber(rb, &j))) { setfltvalue(ra, j); }
+        if (RAVI_LIKELY(tonumberns(rb, j))) { setfltvalue(ra, j); }
         else
           luaG_runerror(L, "MOVEF: number expected");
         vmbreak;
@@ -2537,14 +2556,14 @@ int luaV_execute (lua_State *L) {
       }
       vmcase(OP_RAVI_TOINT) {
         lua_Integer j;
-        if (RAVI_LIKELY(tointeger(ra, &j))) { setivalue(ra, j); }
+        if (RAVI_LIKELY(tointegerns(ra, &j))) { setivalue(ra, j); }
         else
           luaG_runerror(L, "TOINT: integer expected");
         vmbreak;
       }
       vmcase(OP_RAVI_TOFLT) {
         lua_Number j;
-        if (RAVI_LIKELY(tonumber(ra, &j))) { setfltvalue(ra, j); }
+        if (RAVI_LIKELY(tonumberns(ra, j))) { setfltvalue(ra, j); }
         else
           luaG_runerror(L, "TOFLT: number expected");
         vmbreak;
@@ -2766,13 +2785,13 @@ void raviV_debug_trace(lua_State *L, int opCode, int pc) {
 }
 
 void raviV_op_newarrayint(lua_State *L, CallInfo *ci, TValue *ra) {
-  RaviArray *t = raviH_new(L, RAVI_TARRAYINT, 0);
+  RaviArray *t = raviH_new(L, RAVI_TM_INTEGER_ARRAY, 0);
   setiarrayvalue(L, ra, t);
   checkGC_(L, ra + 1);
 }
 
 void raviV_op_newarrayfloat(lua_State *L, CallInfo *ci, TValue *ra) {
-  RaviArray *t = raviH_new(L, RAVI_TARRAYFLT, 0);
+  RaviArray *t = raviH_new(L, RAVI_TM_FLOAT_ARRAY, 0);
   setfarrayvalue(L, ra, t);
   checkGC_(L, ra + 1);
 }
@@ -2804,7 +2823,7 @@ void raviV_op_setlist(lua_State *L, CallInfo *ci, TValue *ra, int b, int c) {
     RaviArray *h = arrvalue(ra);
     int i = last - n + 1;
     for (; i <= (int)last; i++) {
-      TValue *val = ra + i;
+      TValue *val = ra + (i - (last - n)); /* position in this batch */
       unsigned int u = (unsigned int)(i);
       if ((h->flags & RAVI_ARRAY_ISFLOAT) == 0) {
         if (ttisinteger(val)) {
@@ -2812,7 +2831,7 @@ void raviV_op_setlist(lua_State *L, CallInfo *ci, TValue *ra, int b, int c) {
         }
         else {
           lua_Integer i = 0;
-          if (luaV_tointeger_(val, &i)) {
+          if (tointegerns(val, &i)) {
             raviH_set_int_inline(L, h, u, i);
           }
           else
@@ -2828,7 +2847,7 @@ void raviV_op_setlist(lua_State *L, CallInfo *ci, TValue *ra, int b, int c) {
         }
         else {
           lua_Number d = 0.0;
-          if (luaV_tonumber_(val, &d)) {
+          if (tonumberns(val, d)) {
             raviH_set_float_inline(L, h, u, d);
           }
           else
@@ -2838,6 +2857,65 @@ void raviV_op_setlist(lua_State *L, CallInfo *ci, TValue *ra, int b, int c) {
     }
   }
   L->top = ci->top; /* correct top (in case of previous open call) */
+}
+
+/* a specialized version used by the new compiler */
+/* ra - table */
+/* start_val - the first value on stack that should be copied */
+/* start - starting index for data to be copied to */
+/* Copies data from first_val to L->top to table from start position */
+void raviV_op_settable_totop(lua_State *L, CallInfo *ci, TValue *ra, TValue *first_val, int start) {
+  unsigned int last;
+  int n = cast_int(L->top - first_val);
+  last = start + n - 1;
+  if (ttisLtable(ra)) {
+    Table *h = hvalue(ra);
+    if (last > h->sizearray)        /* needs more space? */
+      luaH_resizearray(L, h, last); /* pre-allocate it at once */
+    for (; n > 0; n--) {
+      TValue *val = first_val + n - 1;
+      luaH_setint(L, h, last--, val);
+      luaC_barrierback(L, obj2gco(h), val);
+    }
+  }
+  else {
+    RaviArray *h = arrvalue(ra);
+    int i = start;
+    for (; i <= (int)last; i++) {
+      TValue *val = first_val + (i - start);
+      unsigned int u = (unsigned int)(i);
+      if ((h->flags & RAVI_ARRAY_ISFLOAT) == 0) {
+        if (ttisinteger(val)) {
+          raviH_set_int_inline(L, h, u, ivalue(val));
+        }
+        else {
+          lua_Integer i = 0;
+          if (tointegerns(val, &i)) {
+            raviH_set_int_inline(L, h, u, i);
+          }
+          else
+            luaG_runerror(L, "value cannot be converted to integer");
+        }
+      }
+      else {
+        if (ttisfloat(val)) {
+          raviH_set_float_inline(L, h, u, fltvalue(val));
+        }
+        else if (ttisinteger(val)) {
+          raviH_set_float_inline(L, h, u, (lua_Number)(ivalue(val)));
+        }
+        else {
+          lua_Number d = 0.0;
+          if (tonumberns(val, d)) {
+            raviH_set_float_inline(L, h, u, d);
+          }
+          else
+            luaG_runerror(L, "value cannot be converted to number");
+        }
+      }
+    }
+  }
+  //L->top = ci->top; /* correct top (in case of previous open call) */
 }
 
 void raviV_op_concat(lua_State *L, CallInfo *ci, int a, int b, int c) {
@@ -2899,7 +2977,7 @@ void raviV_op_loadnil(CallInfo *ci, int a, int b) {
 
 void raviV_op_setupvali(lua_State *L, LClosure *cl, TValue *ra, int b) {
   lua_Integer ia;
-  if (tointeger(ra, &ia)) {
+  if (tointegerns(ra, &ia)) {
     UpVal *uv = cl->upvals[b];
     setivalue(uv->v, ia);
     luaC_upvalbarrier(L, uv, ra);
@@ -2911,7 +2989,7 @@ void raviV_op_setupvali(lua_State *L, LClosure *cl, TValue *ra, int b) {
 
 void raviV_op_setupvalf(lua_State *L, LClosure *cl, TValue *ra, int b) {
   lua_Number na;
-  if (tonumber(ra, &na)) {
+  if (tonumberns(ra, na)) {
     UpVal *uv = cl->upvals[b];
     setfltvalue(uv->v, na);
     luaC_upvalbarrier(L, uv, ra);
@@ -2961,7 +3039,7 @@ void raviV_op_add(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
     lua_Integer ic = ivalue(rc);
     setivalue(ra, intop(+, ib, ic));
   }
-  else if (tonumber(rb, &nb) && tonumber(rc, &nc)) {
+  else if (tonumberns(rb, nb) && tonumberns(rc, nc)) {
     setfltvalue(ra, luai_numadd(L, nb, nc));
   }
   else {
@@ -2977,7 +3055,7 @@ void raviV_op_sub(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
     lua_Integer ic = ivalue(rc);
     setivalue(ra, intop(-, ib, ic));
   }
-  else if (tonumber(rb, &nb) && tonumber(rc, &nc)) {
+  else if (tonumberns(rb, nb) && tonumberns(rc, nc)) {
     setfltvalue(ra, luai_numsub(L, nb, nc));
   }
   else {
@@ -2993,7 +3071,7 @@ void raviV_op_mul(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
     lua_Integer ic = ivalue(rc);
     setivalue(ra, intop(*, ib, ic));
   }
-  else if (tonumber(rb, &nb) && tonumber(rc, &nc)) {
+  else if (tonumberns(rb, nb) && tonumberns(rc, nc)) {
     setfltvalue(ra, luai_nummul(L, nb, nc));
   }
   else {
@@ -3004,7 +3082,7 @@ void raviV_op_mul(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
 void raviV_op_div(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
   lua_Number nb;
   lua_Number nc;
-  if (tonumber(rb, &nb) && tonumber(rc, &nc)) {
+  if (tonumberns(rb, nb) && tonumberns(rc, nc)) {
     setfltvalue(ra, luai_numdiv(L, nb, nc));
   }
   else {
@@ -3015,7 +3093,7 @@ void raviV_op_div(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
 void raviV_op_shl(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
   lua_Integer ib;
   lua_Integer ic;
-  if (tointeger(rb, &ib) && tointeger(rc, &ic)) {
+  if (tointegerns(rb, &ib) && tointegerns(rc, &ic)) {
     setivalue(ra, luaV_shiftl(ib, ic));
   }
   else {
@@ -3026,7 +3104,7 @@ void raviV_op_shl(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
 void raviV_op_shr(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
   lua_Integer ib;
   lua_Integer ic;
-  if (tointeger(rb, &ib) && tointeger(rc, &ic)) {
+  if (tointegerns(rb, &ib) && tointegerns(rc, &ic)) {
     setivalue(ra, luaV_shiftl(ib, -ic));
   }
   else {
@@ -3037,7 +3115,7 @@ void raviV_op_shr(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
 void raviV_op_band(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
   lua_Integer ib;
   lua_Integer ic;
-  if (tointeger(rb, &ib) && tointeger(rc, &ic)) {
+  if (tointegerns(rb, &ib) && tointegerns(rc, &ic)) {
     setivalue(ra, intop(&, ib, ic));
   }
   else {
@@ -3048,7 +3126,7 @@ void raviV_op_band(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
 void raviV_op_bor(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
   lua_Integer ib;
   lua_Integer ic;
-  if (tointeger(rb, &ib) && tointeger(rc, &ic)) {
+  if (tointegerns(rb, &ib) && tointegerns(rc, &ic)) {
     setivalue(ra, intop(|, ib, ic));
   }
   else {
@@ -3059,7 +3137,7 @@ void raviV_op_bor(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
 void raviV_op_bxor(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
   lua_Integer ib;
   lua_Integer ic;
-  if (tointeger(rb, &ib) && tointeger(rc, &ic)) {
+  if (tointegerns(rb, &ib) && tointegerns(rc, &ic)) {
     setivalue(ra, intop (^, ib, ic));
   }
   else {
@@ -3069,7 +3147,7 @@ void raviV_op_bxor(lua_State *L, TValue *ra, TValue *rb, TValue *rc) {
 
 void raviV_op_bnot(lua_State *L, TValue *ra, TValue *rb) {
   lua_Integer ib;
-  if (tointeger(rb, &ib)) { setivalue(ra, intop (^, ~l_castS2U(0), ib)); }
+  if (tointegerns(rb, &ib)) { setivalue(ra, intop (^, ~l_castS2U(0), ib)); }
   else {
     luaT_trybinTM(L, rb, rb, ra, TM_BNOT);
   }

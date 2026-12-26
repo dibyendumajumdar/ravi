@@ -1,0 +1,451 @@
+# Ravi interpreter review
+
+Reviewed 2026-09-12 at commit `3370dc030955b2e2ca0c67ebb11ddba1d17ad00c`.
+Scope: interpreter, parser/bytecode generation, typed arrays, runtime type checks,
+GC/upvalues, defer, and feasibility of updating the standalone Lua defer patches.
+JIT implementations and ravicomp are excluded. No implementation files changed.
+The pre-existing untracked 5.4.4 patch was included in the patch assessment.
+
+## Findings
+
+### Bug-1 P1 — Coroutine error recovery uses a stale stack pointer after running defer
+
+Location: `src/ldo.c:687–702`, particularly the call at line 694 and subsequent
+`luaD_seterrorobj`.
+
+`recover()` restores `oldtop` from `ci->extra`, calls `luaF_close()`, then uses
+`oldtop` again. Closing can execute arbitrary deferred Lua code and reallocate
+the stack. Unlike `luaD_pcall()` at lines 848–850, this path does not restore the
+pointer after closing.
+
+Reproduced in a fresh interpreter-only Release build: yield inside a protected
+call, resume it into an error, and let its defer expand the stack using
+`table.unpack` with 10,000 arguments. The second resume terminates the process
+with Windows access violation `0xC0000005` (exit -1073741819).
+
+```lua
+local co = coroutine.create(function()
+  local ok, err = pcall(function()
+    defer
+      local a = {}
+      for i = 1, 10000 do a[i] = i end
+      local function consume(...) return select('#', ...) end
+      assert(consume(table.unpack(a)) == 10000)
+    end
+    coroutine.yield('ready')
+    error('original')
+  end)
+  print(ok, err)
+end)
+print(coroutine.resume(co))
+print(coroutine.resume(co))
+```
+
+Restore `oldtop` from a saved offset after `luaF_close`; audit this recovery
+path's frame restoration against the protected-call path as well. Add this
+case to defer tests: normal-return stack growth does not exercise it.
+
+### Bug-2 P2 — Fixed-size arrays can grow into unused allocation capacity
+
+Location: `src/ltable.c:867–875` and `890–898`.
+
+The setters accept `u == t->len` and increment the length whenever capacity
+remains. They check the fixed-size flag only indirectly when allocation must
+grow. Fixed-array construction reserves more capacity than requested for small
+arrays, so this is readily observable:
+
+```lua
+local a = table.intarray(1, 0)
+a[2] = 7
+print(#a, a[2]) -- 2, 7; should reject the assignment
+```
+
+This violates the documented fixed-length contract and makes acceptance depend
+on spare capacity. Check fixed/slice flags before accepting an append, in both
+integer and floating-point setters. Existing indices must remain writable.
+
+### Bug-3 P2 — Narrowing indices and sizes before validation silently aliases values
+
+Locations: `src/ltable.h:167,178,189,200`, `src/ltable.c:859,882`, and
+`src/ltablib.c:428,436,442–443`.
+
+Array access converts Lua's 64-bit integer to `unsigned int` before checking
+bounds. Consequently, values separated by 2^32 address the same element:
+
+```lua
+local a: integer[] = {1}
+a[4294967297] = 9
+print(a[1], a[4294967297]) -- 9, 9
+```
+
+The library constructors and slice wrapper similarly narrow arguments to `int`
+before the underlying API validates them. `#table.intarray(4294967297, 0)` returns
+1 on this build. This should be rejected rather than constructing an unrelated
+small array. Validate the full-width value first, preserving documented index
+zero access, and narrow only after the representable range is established.
+
+### Bug-4 P2 — Typed integer-array stores silently truncate fractional values
+
+Location: `src/lvm.c:2313–2319`.
+
+`OP_RAVI_IARRAY_SET` directly casts a floating-point value to `lua_Integer`.
+The generic array store instead uses checked conversion and rejects a
+non-integral value. Merely annotating the array changes runtime semantics:
+
+```lua
+local a: integer[] = {1}
+local x = 1.5
+a[1] = x -- succeeds, stores 1
+
+local b = table.intarray(1, 0)
+b[1] = x -- errors: value cannot be converted to integer
+```
+
+Use checked integer conversion for the specialized opcode too. Test fractional,
+out-of-range and non-finite floats, plus integral floats that should succeed.
+The direct C cast also lacks a safe range check for non-finite/out-of-range input.
+
+### Bug-5 P1 #310 — Typed array constructors with more than 50 elements read the wrong values
+
+Found 2026-12-25 while investigating Bug-27 in `COMPILER_ISSUES.md`.
+
+Status: implemented in `src/lvm.c` with tests in
+`tests/language/bug5_array_constructor.ravi`; awaiting review. Line numbers and the
+description below refer to the code before the fix.
+
+Location: `src/lvm.c`, `OP_SETLIST` in `luaV_execute` (line 1960), and the copy of it
+in `raviV_op_setlist` (line 2804), which the bytecode JIT uses.
+
+A constructor stores its positional elements in batches of 50 (`LFIELDS_PER_FLUSH`).
+Each batch starts at the register after the table. The branch for typed
+arrays reads the value from `ra + i`, where `i` is the index in the whole array, not
+in the batch. From the second batch on it reads registers beyond the batch.
+
+This usually raises an error, for `integer[]` and `number[]`, whether the elements
+are constants or variables:
+
+```lua
+local a: integer[] = {1, 2, 3, --[[ ... ]] 51}
+-- value cannot be converted to integer
+```
+
+If those registers hold numbers left by an earlier call, the wrong values are stored
+without an error:
+
+```lua
+local e = {} for i = 1, 51 do e[i] = tostring(i) end
+local f = load('local function p() local ' .. ('v,'):rep(119) .. 'v=' ..
+    ('99,'):rep(119) .. '99 end p() ' ..
+    'local a: integer[]={' .. table.concat(e, ',') .. '} return a[50], a[51]')
+print(f())    -- 50  99, expected 50  51
+```
+
+Both examples give the same results in the interpreter and the bytecode JIT. The new
+compiler is correct. Constructors of ordinary tables are not affected.
+
+#### Fix
+
+In `src/lvm.c` only, one line in each of the two places. `n` is the number of values in
+the batch and `last` the array index of its last value, so `last - n` elements
+were stored by earlier batches:
+
+```c
+TValue *val = ra + (i - (last - n)); /* position in this batch */
+```
+
+This is code that Ravi added for typed arrays; the branch for tables, which comes
+from Lua, is not changed. The first batch reads the same registers as before.
+
+#### Validation
+
+Linux x86-64, on top of the Bug-27 fix. Each element of a typed array constructor was
+compared with the same constructor of an ordinary table. The constructors have up to
+5,000 elements in the interpreter and 251 in the bytecode JIT, with sizes on both sides of each multiple of 50 up to 250, and are made
+of constants, variables or both; some end in a call that returns 0 to 120 values. Some
+were run after a call that leaves numbers in the registers. Invalid elements in
+different batches must still raise an error.
+
+| | Without the fix | With the fix, Release | With the fix, Debug/ASAN |
+|---|---|---|---|
+| Interpreter, wrong constructors | 522 of 724 | 0 of 724 | 0 of 724 |
+| Bytecode JIT, wrong constructors | 412 of 880 | 0 of 880 | 0 of 880 |
+
+Both were also correct with 26,000 elements, which uses a different encoding
+of the batch number (`OP_EXTRAARG`).
+
+`bug5_array_constructor.ravi` covers sizes around 50 and 100, calls at the end that
+return 0, 3 or 60 values, leftover numbers in registers, and invalid elements in each
+batch. It is run from `tests/run_tests.sh` in the interpreter and the bytecode JIT. It fails
+in both without the fix, and passes in both with it, in Release and Debug/ASAN.
+
+All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
+
+### Bug-6 #323 P1 — Typed array is treated as a Lua table when reached through a metatable or the C API
+
+Found 2026-12-25 at commit `71216d59` while designing the fix for GC-3 (#316) in
+`GC_ISSUES.md`.
+
+Status: open.
+
+Location: `src/lvm.h`, the macros `luaV_fastget` (line 83) and `luaV_fastgeti`
+(line 94).
+
+`luaV_fastget` checks its operand with `ttistable`, which is true for `integer[]` and
+`number[]` arrays as well as for Lua tables. It then uses `hvalue` and a table lookup
+function on it. `RaviArray` and `Table` have different layouts, so the lookup reads
+the array's length, size and data as table fields and follows invalid pointers.
+
+Assignments and lookups written directly on an array do not fail, because the VM
+checks for arrays before it uses these macros. These routes reach the macro with an
+array:
+
+| Route | Location |
+| --- | --- |
+| Array as the `__index` value of a metatable | `luaV_finishget`, `src/lvm.c:237` |
+| Array as the `__newindex` value of a metatable | `luaV_finishset`, `src/lvm.c:284` |
+| `lua_getfield` on an array | `auxgetstr`, `src/lapi.c:640` |
+| Method call on an array, with a method name longer than 40 characters | `OP_SELF`, `src/lvm.c:1505` |
+
+An array as `__index`:
+
+```lua
+local a = table.intarray(3, 1)
+local t = setmetatable({}, {__index = a})
+print(t[2])
+```
+
+An array as `__newindex`:
+
+```lua
+local a = table.intarray(3, 1)
+local t = setmetatable({}, {__newindex = a})
+t[2] = 7
+print(a[2])
+```
+
+`lua_getfield`, called here by `os.time`, which accepts the array as a table:
+
+```lua
+print(pcall(os.time, table.intarray(3, 1)))
+```
+
+A method call with a long name:
+
+```lua
+local a = table.intarray(3, 1)
+print(pcall(function()
+  return a:a_method_name_that_is_longer_than_forty_characters()
+end))
+```
+
+Expected: Ravi arrays are a subtype of Lua tables, so an array used as the `__index` or
+`__newindex` value of an ordinary table's metatable should behave as a table does there:
+the lookup or assignment is repeated on the array, with the same result as `a[k]` or
+`a[k] = v` written directly. The first example should print `1` and the second `7`. A
+key or value that the array does not accept should raise the same error as the direct
+form.
+
+The last two should raise an error that `pcall` catches, as `a.foo` and `a:foo()` do
+("attempt to incorrectly index a table value").
+
+Ravi does not allow `__index`, `__newindex` or `__len` to override access to an array,
+because its elements are of primitive type (`ravi-reference.rst`). That is not what
+happens here: the metamethod belongs to an ordinary table and the array is only its
+value. The rule does mean that the lookup or assignment must end at the array. If the
+array has a metatable of its own, its `__index` and `__newindex` must be ignored, as
+they are when the array is accessed directly.
+
+Actual, on Linux x64: all four end the process with a segmentation fault in Release.
+In Debug with `ltests` they fail the assertion in `hvalue` that the value is a Lua
+table. The first three also crash with `ravi.auto(true,1)`. The fourth does not: the
+JIT-compiled code raises an error.
+
+The first two also crash with `table.numarray`. The first also crashes with a string
+key, a slice, and an array of 1,000 elements.
+
+Two other uses have not been shown to fail. `auxsetstr` (`src/lapi.c:978`), used by
+`lua_setfield`, has the same unchecked `luaV_fastget`, but no way to reach it with an
+array from a script was found. `lua_geti` and `lua_seti` use `luaV_fastgeti` but check for
+arrays first, so they are not affected.
+
+### Bug-7 #330 P1 — Deferred functions run with an inconsistent call stack during coroutine error recovery
+
+Found 2026-12-26 at commit `2f109c52` while updating the Lua 5.3 defer patch for #298.
+
+Status: fixed.
+
+Location: `src/ldo.c`, `recover`.
+
+When an error is raised inside `pcall` or `xpcall` in a coroutine that can yield, `recover`
+completes the work of `luaD_pcall`. The example below yields first, but the bug does not
+depend on that: it also crashes without the call to `coroutine.yield`. `recover` calls `luaF_close`, which
+runs the deferred functions, before it sets `L->ci` to the call that is being
+recovered. The deferred functions therefore run while the calls that failed are still
+in the list of active calls, although their part of the stack is being reused.
+`luaD_pcall` restores `L->ci`, `L->allowhook` and `L->nny` before it calls `luaF_close`.
+
+This is the difference between the two paths that Bug-1 (#267) asked to be audited. The
+fix for Bug-1 reloads `oldtop` but does not change the order. GC-5 (#318) is the same kind
+of fault in `close_state`.
+
+```lua
+local co = coroutine.create(function()
+  local ok, err = pcall(function()
+    local function deep(n)
+      local a, b, c, d, e, f, g = 1, 2, 3, 4, 5, 6, 7
+      defer local z = {}; collectgarbage(); print("defer", n, #debug.traceback() > 0) end
+      if n == 0 then coroutine.yield('ready'); error('original') end
+      deep(n - 1)
+      return a
+    end
+    deep(5)
+  end)
+  print(ok, err)
+end)
+print(coroutine.resume(co))
+print(coroutine.resume(co))
+```
+
+Expected: `true ready`, six `defer` lines ending in `true`, then `false` with the
+original error, and `true`.
+
+Actual, on Linux x64: Release prints one `defer` line and ends with a segmentation
+fault, in the interpreter, with the JIT available, and with `ravi.auto(true,1)`. Debug
+fails the assertion in `lua_getinfo` (`src/ldebug.c`, line 350) that the active call is
+a function.
+
+Upstream: `171dcd7d`, "'recover' finish of 'luaD_pcall' should follow the original", first
+released in Lua 5.4.2.
+
+#### Fix
+
+`recover` in `src/ldo.c` now restores the state of the protected call before it closes
+the upvalues, in the same order as `luaD_pcall`:
+
+```c
+  oldtop = restorestack(L, ci->extra);
+  L->ci = ci;
+  L->allowhook = getoah(ci->callstatus);  /* restore original 'allowhook' */
+  L->nny = 0;  /* should be zero to be yieldable */
+#ifdef RAVI_DEFER_STATEMENT
+  luaF_close(L, oldtop, status);
+  oldtop = restorestack(L, ci->extra);  /* deferred calls may reallocate stack */
+```
+
+Three existing statements move up; nothing else changes. The code is derived from Lua 5.3.
+The order is the same as in the upstream fix. Upstream also assigns the result of `luaF_close`
+to `status`. That is not needed here: when `status` is an error, Ravi's `luaF_close` returns it
+unchanged, because an error in a deferred function does not replace the original error.
+
+- The calls above `ci` have failed and are never resumed. The deferred functions are found
+  through the list of open upvalues, not through the call list.
+- `ci` is the call to `pcall` or `xpcall`, which is still active, so the call list is valid
+  while the deferred functions run. If the stack is reallocated, `correctstack` corrects
+  the calls that can be reached from `L->ci`, and `ci` is one of them.
+- Hooks are enabled again, if they were before the call, while the deferred functions run.
+  `luaD_pcall` does the same.
+- Deferred functions still cannot yield, because they are called with `luaD_callnoyield`.
+- Without `RAVI_DEFER_STATEMENT`, `luaF_close` calls no Lua code and does not use these
+  fields, so the order does not matter.
+
+The same change is in the `defer` patch for Lua 5.3 (#298).
+
+#### Tests
+
+A regression test in `tests/language/defer_tests.ravi`, which `tests/run_tests.sh` runs with
+the JIT disabled and enabled. The deferred functions run the collector and inspect the call
+stack, with and without raising an error of their own. Without the fix the test crashes in
+both modes.
+
+## GC and upvalue assessment
+
+The implementation is a hybrid, not an unchanged Lua 5.4 collector:
+
+- `UpVal` has a reference count and is not independently managed as a normal
+  Lua 5.4 GC object. Closures decrement references when freed; unreferenced open
+  upvalues remain owned by the thread until closed.
+- `traverseLclosure`, `remarkupvals`, and `traversethread` mark captured values;
+  threads additionally mark values referenced by their open-upvalue lists.
+- Closed-upvalue writes use `luaC_upvalbarrier_`, which conservatively marks the
+  assigned object while maintaining the invariant and promotes young targets to
+  `G_OLD0`. This is essential because an upvalue does not have its own GC color
+  and may be shared by multiple closures.
+- Defer entries use the open-upvalue list with flags and zero closure references.
+  `luaF_close` removes/frees the entry before calling it, preventing that same
+  entry from being invoked again during error unwinding. Ordinary captured values
+  are moved to closed storage and passed through the upvalue barrier.
+- Slice parents are explicitly retained; numeric element storage is not scanned.
+
+Focused checks passed in both incremental and generational modes: repeated
+closed-upvalue replacement with newly allocated nested tables; captured values
+surviving abandonment of suspended coroutines; slices surviving collection of
+their original variable; and a stripped bytecode round trip with a typed upvalue.
+These checks did not reveal an additional GC defect. They are not exhaustive
+verification of generational invariants, allocation failure, finalizers or every
+collector transition. The confirmed defer crash is stack relocation, not evidence
+that reference counting itself must be replaced.
+
+## Standalone defer patch migration
+
+The current targets are Lua 5.4.9 (final 5.4 release) and Lua 5.5.1, per the
+[official version history](https://www.lua.org/versions.html). Both tags exist in
+the local Lua repository. Its checkout was left at v5.3.6; patch checks used
+separate exported source directories.
+
+The latest supplied patch, `patches/defer_statement_patch_for_Lua_5_4_4.patch`,
+does **not** apply cleanly to either target:
+
+| Target | `git apply --check --verbose` result | Assessment |
+| --- | --- | --- |
+| 5.4.9 | Rejected changes in lfunc.c, lapi.c and lfunc.h; other files accepted, some with offsets | A relatively contained manual port appears feasible. |
+| 5.5.1 | Rejected changes in lexer, parser, VM, opcode tables, lfunc and lapi | Feasible in principle, but requires an explicit source port and semantic testing. |
+
+Patch application alone would not validate either port. Even accepted hunks can
+contain obsolete code. In particular, current stack fields use relocatable
+representations such as `L->top.p` and `L->tbclist.p`; the patch's inserted helper
+still uses raw `L->top` arithmetic.
+
+Preserve the target's native to-be-closed list and closing machinery. There is
+no need to transplant Ravi's reference-counted upvalue scheme into current Lua.
+Port the defer syntax, anonymous closure creation, marker/opcode and closing
+dispatch onto that infrastructure. Account for these details:
+
+1. Keep native close-list removal before invocation, stack relocation handling,
+   protected closing, return handling and coroutine closing behavior.
+2. Lua 5.5's `prepcallclosemth` uses a null error pointer on ordinary closing;
+   the old deferred-call helper unconditionally dereferences its error argument.
+   Define whether defer retains an explicit nil argument and handle null safely.
+3. The old helper deliberately uses `luaD_callnoyield` and ignores native `yy`.
+   Preserve that policy explicitly or implement yielding with the target's
+   continuation machinery; do not change it accidentally while rebasing.
+4. The old patch registers a defer slot before creating its closure, without
+   initializing the slot to nil. Ravi's current opcode does initialize it.
+   Carry that initialization into the port so allocation failure cannot expose
+   a stale function value to the close dispatcher.
+5. Update all opcode metadata/jump tables and every native caller of
+   `luaF_newtbcupval`, including C API and generic-for paths. Preserve ordinary
+   `<close>` behavior alongside defer. Review parser register allocation around
+   compile-time constants and newer 5.5 syntax rather than trusting hunk offsets.
+6. Test mixed `<close>`/defer LIFO order, errors in multiple handlers, early
+   returns, tail calls, break/goto/repeat exits, yield/resume/error recovery,
+   explicit coroutine close, stack growth, allocation failure and binary chunks.
+
+This is a feasibility assessment, not a completed or validated patch upgrade.
+
+## Validation and artifacts
+
+Fresh build: `build/interpreter-review/Release/ravi_s.exe`, configured with
+`NO_JIT=ON`, `RAVICOMP=OFF`, `ASAN=OFF`, `COMPUTED_GOTO=OFF`, `STATIC_BUILD=ON`.
+The `ravi_s` target was used throughout. CMake's `LTESTS=OFF` option does not
+propagate to that static target; its version banner still reports ltests/assertions.
+No sanitizer coverage is claimed.
+
+Passed unchanged: `ravi_tests1.ravi`, `ravi_tests2.ravi`, `ravi_tests3.ravi`,
+`ravi_errors.ravi`, `defer_tests.ravi`.
+`basics.lua` and `bitwise_tests.lua` stop at assertions that `ravi.compile`
+succeeds, which is incompatible with this no-JIT build; their remaining tests
+were not executed.
+
+Reproducers and logs are in `build/interpreter-review/`: `probes.ravi` reproduces
+all four findings (and intentionally crashes last); `gc-probes.ravi` contains the
+passing GC checks. Existing untracked user files were left unchanged.

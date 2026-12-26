@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2018-2020 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 
    Stub for MIR generator machine dependent file.  It contains
    definitions used by MIR generator.  You can use this file for
@@ -27,9 +27,9 @@ enum {
   F7_HARD_REG
 };
 
-static const MIR_reg_t MAX_HARD_REG = F7_HARD_REG;           /* max value for the previous regs */
-static const MIR_reg_t FP_HARD_REG = R6_HARD_REG; /* stack frame pointer according ABI */
-static const MIR_reg_t SP_HARD_REG = R7_HARD_REG;            /* stack pointer according ABI */
+static const MIR_reg_t MAX_HARD_REG = F7_HARD_REG; /* max value for the previous regs */
+static const MIR_reg_t FP_HARD_REG = R6_HARD_REG;  /* stack frame pointer according ABI */
+static const MIR_reg_t SP_HARD_REG = R7_HARD_REG;  /* stack pointer according ABI */
 
 const MIR_reg_t TEMP_INT_HARD_REG1 = R2_HARD_REG, TEMP_INT_HARD_REG2 = R3_HARD_REG;
 const MIR_reg_t TEMP_FLOAT_HARD_REG1 = F2_HARD_REG, TEMP_FLOAT_HARD_REG2 = F3_HARD_REG;
@@ -49,11 +49,11 @@ static inline int target_hard_reg_type_ok_p (MIR_reg_t hard_reg, MIR_type_t type
 
 static inline int target_fixed_hard_reg_p (MIR_reg_t hard_reg) {
   assert (hard_reg <= MAX_HARD_REG);
-  return (hard_reg == FP_HARD_REG || hard_reg == SP_HARD_REG
-          || hard_reg == TEMP_INT_HARD_REG1 || hard_reg == TEMP_INT_HARD_REG2
-          || hard_reg == TEMP_FLOAT_HARD_REG1 || hard_reg == TEMP_FLOAT_HARD_REG2
-          || hard_reg == TEMP_DOUBLE_HARD_REG1 || hard_reg == TEMP_DOUBLE_HARD_REG2
-          || hard_reg == TEMP_LDOUBLE_HARD_REG1 || hard_reg == TEMP_LDOUBLE_HARD_REG2);
+  return (hard_reg == FP_HARD_REG || hard_reg == SP_HARD_REG || hard_reg == TEMP_INT_HARD_REG1
+          || hard_reg == TEMP_INT_HARD_REG2 || hard_reg == TEMP_FLOAT_HARD_REG1
+          || hard_reg == TEMP_FLOAT_HARD_REG2 || hard_reg == TEMP_DOUBLE_HARD_REG1
+          || hard_reg == TEMP_DOUBLE_HARD_REG2 || hard_reg == TEMP_LDOUBLE_HARD_REG1
+          || hard_reg == TEMP_LDOUBLE_HARD_REG2);
 }
 
 static inline int target_call_used_hard_reg_p (MIR_reg_t hard_reg) {
@@ -74,6 +74,10 @@ static MIR_disp_t target_get_stack_slot_offset (MIR_context_t ctx, MIR_type_t ty
 
 static const MIR_insn_code_t target_io_dup_op_insn_codes[] = {MIR_INSN_BOUND};
 
+static int target_valid_mem_offset_p (gen_ctx_t gen_ctx, MIR_type_t type, MIR_disp_t offset) {
+  return TRUE;
+}
+
 static void target_machinize (MIR_context_t ctx) {}
 
 static void target_make_prolog_epilog (MIR_context_t ctx, bitmap_t used_hard_regs,
@@ -86,6 +90,7 @@ static void target_get_early_clobbered_hard_regs (MIR_insn_t insn, MIR_reg_t *hr
 static int target_insn_ok_p (MIR_context_t ctx, MIR_insn_t insn) { return FALSE; }
 static uint8_t *target_translate (MIR_context_t ctx, size_t *len) { return NULL; }
 static void target_rebase (MIR_context_t ctx, uint8_t *base) {}
+static void target_change_to_direct_calls (MIR_context_t ctx) {}
 
 static void target_init (MIR_context_t ctx) {
   fprintf (stderr, "Your generator target dependent file is just a stub!\n");

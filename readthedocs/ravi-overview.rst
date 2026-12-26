@@ -1,11 +1,11 @@
 =========================
 Ravi Programming Language
 =========================
-.. image:: https://travis-ci.org/dibyendumajumdar/ravi.svg?branch=master
-    :target: https://travis-ci.org/dibyendumajumdar/ravi
+.. image:: https://github.com/dibyendumajumdar/ravi/workflows/build/badge.svg
+    :target: https://github.com/dibyendumajumdar/ravi
 
-Ravi is a derivative/dialect of `Lua 5.3 <http://www.lua.org/>`_ with limited optional static typing and 
-features `MIR <https://github.com/vnmakarov/mir>`_ and `LLVM <http://www.llvm.org/>`_ powered JIT compilers. 
+Ravi is a dialect of `Lua <http://www.lua.org/>`_ with limited optional static typing and 
+features a JIT compiler powered by `MIR <https://github.com/vnmakarov/mir>`_ as well as support for AOT compilation to native code.
 The name Ravi comes from the Sanskrit word for the Sun. 
 Interestingly a precursor to Lua was `Sol <http://www.lua.org/history.html>`_ which had support for 
 static types; Sol means the Sun in Portugese.
@@ -30,28 +30,37 @@ over maximum performance. For more detailed comparison please refer to the docum
 
 Features
 ========
-* Optional static typing - for details `see the reference manual <https://the-ravi-programming-language.readthedocs.io/en/latest/ravi-reference.html>`_.
+* Optional static typing
 * Type specific bytecodes to improve performance
 * Compatibility with Lua 5.3 (see Compatibility section below)
 * Generational GC from Lua 5.4
 * ``defer`` statement for releasing resources
-* Compact JIT backend `MIR <https://github.com/vnmakarov/mir>`_; only Linux and x86-64 supported for now.
-* `LLVM <http://www.llvm.org/>`_ supported as alternative JIT backend.
-* A `distribution with batteries <https://github.com/dibyendumajumdar/Suravi>`_.
+* Compact JIT backend `MIR <https://github.com/vnmakarov/mir>`_
+* A `distribution with batteries <https://github.com/dibyendumajumdar/Suravi>`_
+* A `Visual Studio Code debugger extension <https://marketplace.visualstudio.com/items?itemName=ravilang.ravi-debug>`_ - interpreted mode debugger
+* A new compiler framework for `JIT and AOT compilation <https://the-ravi-programming-language.readthedocs.io/en/latest/ravi-compiler.html>`_
+* `AOT Compilation to shared library <https://github.com/dibyendumajumdar/ravi/tree/master/aot-examples>`_
+* Preview feature: Ability to `embed C code snippets <https://github.com/dibyendumajumdar/ravi-compiler/wiki/Embedding-C>`_
+
+Articles about Ravi
+===================
+* `Ravi - Lua Dialect <https://medium.com/@dibyendumajumdar/ravi-a-lua-dialect-690f3844d4cd>`_.
+* `Embedding C code in Ravi <https://medium.com/@dibyendumajumdar/embedding-c-code-in-ravi-a-lua-dialect-1777c8be8819>`_.
 
 Documentation
 =============
-* For the Lua extensions in Ravi see the `Reference Manual <https://the-ravi-programming-language.readthedocs.io/en/latest/ravi-reference.html>`_.
+* `Reference Manual <https://the-ravi-programming-language.readthedocs.io/en/latest/ravi-reference.html>`_.
 * `MIR JIT Build instructions <https://the-ravi-programming-language.readthedocs.io/en/latest/ravi-mir-instructions.html>`_.
-* `LLVM JIT Build instructions <https://the-ravi-programming-language.readthedocs.io/en/latest/ravi-llvm-instructions.html>`_.
-* Also see `Ravi Documentation <http://the-ravi-programming-language.readthedocs.org/en/latest/index.html>`_.
-* and the slides I presented at the `Lua 2015 Workshop <http://www.lua.org/wshop15.html>`_.
+* `Lua 2015 Workshop <http://www.lua.org/wshop15.html>`_.
+* `Lua 2022 Workshop <https://www.lua.org/wshop22.html>`_.
 
 Lua Goodies
 ===========
 * `An Introduction to Lua <http://the-ravi-programming-language.readthedocs.io/en/latest/lua-introduction.html>`_ attempts to provide a quick overview of Lua for folks coming from other languages.
 * `Lua 5.3 Bytecode Reference <http://the-ravi-programming-language.readthedocs.io/en/latest/lua_bytecode_reference.html>`_ is my attempt to bring up to date the `Lua 5.1 Bytecode Reference <http://luaforge.net/docman/83/98/ANoFrillsIntroToLua51VMInstructions.pdf>`_.
-* A `patch for Lua 5.3 <http://lua-users.org/lists/lua-l/2020-01/msg00004.html>`_ implements the 'defer' statement.
+* A `patch for Lua 5.3 <https://github.com/dibyendumajumdar/ravi/blob/master/patches/defer_statement_for_Lua_5_3.patch>`_ implements the 'defer' statement.
+* A `patch for Lua 5.4.[0-2] <https://github.com/dibyendumajumdar/ravi/blob/master/patches/defer_statement_for_Lua_5_4.patch>`_ implements the 'defer' statement.
+* Updated `patch for Lua 5.4.[3-4] <https://github.com/dibyendumajumdar/ravi/blob/master/patches/defer_statement_patch_for_Lua_5_4_3.patch>`_ implements the 'defer' statement.
 
 Lua 5.4 Position Statement
 ==========================
@@ -61,7 +70,7 @@ Lua 5.4 relationship to Ravi is as follows:
 * New random number generator - back-ported to Ravi.
 * Multiple user values can be associated with userdata - under consideration.
 * ``<const>`` variables - not planned. 
-* ``<close>`` variables - Ravi has ``'defer'`` statement which is better option in my opinion, hence no plans to support ``<close>`` variables.
+* ``<close>`` variables - Ravi has ``'defer'`` statement which is the better option in my opinion, hence no plans to support ``<close>`` variables. 
 * Interpreter performance improvements - these are beneficial to Lua interpreter but not to the JIT backends, hence not much point in back-porting.
 * Table implementation changes - under consideration. 
 * String to number coercion is now part of string library metamethods - back-ported to Ravi.
@@ -72,11 +81,11 @@ Compatibility with Lua 5.3
 ==========================
 Ravi should be able to run all Lua 5.3 programs in interpreted mode, but following should be noted:
 
-* Ravi supports optional typing and enhanced types such as arrays (described above). Programs using these features cannot be run by standard Lua. However all types in Ravi can be passed to Lua functions; operations on Ravi arrays within Lua code will be subject to restrictions as described in the section above on arrays.
+* Ravi supports optional typing and enhanced types such as arrays (see the documentation). Programs using these features cannot be run by standard Lua. However all types in Ravi can be passed to Lua functions; operations on Ravi arrays within Lua code will be subject to restrictions as described in the section above on arrays.
 * Values crossing from Lua to Ravi will be subjected to typechecks should these values be assigned to typed variables.
 * Upvalues cannot subvert the static typing of local variables (issue #26) when types are annotated.
 * Certain Lua limits are reduced due to changed byte code structure. These are described below.
-* Ravi uses an extended bytecode which means it is not compatible with Lua 5.3 bytecode.
+* Ravi uses an extended bytecode which means it is not compatible with Lua 5.x bytecode.
 * Ravi incorporates the new Generational GC from Lua 5.4, hence the GC interface has changed. 
 
 +-----------------+-------------+-------------+
@@ -97,28 +106,35 @@ When JIT compilation is enabled there are following additional constraints:
 
 * Ravi will only execute JITed code from the main Lua thread; any secondary threads (coroutines) execute in interpreter mode.
 * In JITed code tailcalls are implemented as regular calls so unlike the interpreter VM which supports infinite tail recursion JIT compiled code only supports tail recursion to a depth of about 110 (issue #17)
+* Debug api and hooks are not supported in JIT mode
 
 History
 =======
 * 2015
        - Implemented JIT compilation using LLVM
-       - Implemented libgccjit based alternative JIT (now discontinued)
+       - Implemented `libgccjit based alternative JIT <https://github.com/dibyendumajumdar/ravi/tree/gccjit-ravi534>`_ (now discontinued)
 * 2016
        - Implemented debugger for Ravi and Lua 5.3 for `Visual Studio Code <https://github.com/dibyendumajumdar/ravi/tree/master/vscode-debugger>`_
 * 2017
        - Embedded C compiler using dmrC project (C JIT compiler) (now discontinued)
        - Additional type-annotations
 * 2018
-       - Implemented Eclipse OMR JIT backend (now discontinued)
+       - Implemented `Eclipse OMR JIT backend <https://github.com/dibyendumajumdar/ravi/tree/omrjit>`_ (now discontinued)
        - Created `Ravi with batteries <https://github.com/dibyendumajumdar/Suravi>`_.
 * 2019 
        - New language feature - `defer` statement
-       - New JIT backend `MIR <https://github.com/vnmakarov/mir>`_. 
-
-* 2020 (Plan)
-       - `New optimizing byte code generator based on new parser / type checker <https://github.com/dibyendumajumdar/ravi-compiler>`_
+       - New JIT backend `MIR <https://github.com/vnmakarov/mir>`_.
+* 2020
+       - `New parser / type checker / compiler <https://github.com/dibyendumajumdar/ravi-compiler>`_
        - Generational GC back-ported from Lua 5.4
-       - Ravi 1.0 release
+       - Support for `LLVM backend <https://github.com/dibyendumajumdar/ravi/tree/llvm>`_ archived
+* 2021
+       - Integrated AOT and JIT compilation support 
+       - `Embedded C syntax <https://github.com/dibyendumajumdar/ravi-compiler/wiki/Embedding-C>`_ 
+* Current Priorities
+       - Improve Embedded C support with more validation
+       - Improve tests and documentation overall
+       - Ensure new compiler is production grade (i.e. always generates correct code)
 
 License
 =======

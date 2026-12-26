@@ -1,0 +1,394 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(check, 0)}
+	MOVi {1 Kint(0)} {Tint(0)}
+	MOVi {2 Kint(1)} {Tint(1)}
+	MOVi {3 Kint(2)} {Tint(2)}
+	MOVi {Tint(1)} {Tint(3)}
+	MOVi {Tint(0)} {Tint(4)}
+	MOVi {Tint(3)} {Tint(0)}
+	MOVi {Tint(4)} {Tint(1)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	TPUTik {Tint(2)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'swap' Ks(0), '2 1 3' Ks(1), T(1)} {T(0..), 1 Kint(0)}
+	MOVi {Tint(1)} {Tint(3)}
+	MOVi {Tint(0)} {Tint(4)}
+	MOVi {Tint(3)} {Tint(0)}
+	MOVi {Tint(4)} {Tint(1)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	TPUTik {Tint(2)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'swap in parentheses' Ks(2), '1 2 3' Ks(3), T(1)} {T(0..), 1 Kint(0)}
+	MOVi {Tint(1)} {Tint(3)}
+	MOVi {Tint(2)} {Tint(4)}
+	MOVi {Tint(0)} {Tint(5)}
+	MOVi {Tint(3)} {Tint(0)}
+	MOVi {Tint(4)} {Tint(1)}
+	MOVi {Tint(5)} {Tint(2)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	TPUTik {Tint(2)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'rotate left' Ks(4), '2 3 1' Ks(5), T(1)} {T(0..), 1 Kint(0)}
+	MOVi {Tint(2)} {Tint(3)}
+	MOVi {Tint(0)} {Tint(4)}
+	MOVi {Tint(1)} {Tint(5)}
+	MOVi {Tint(3)} {Tint(0)}
+	MOVi {Tint(4)} {Tint(1)}
+	MOVi {Tint(5)} {Tint(2)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	TPUTik {Tint(2)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'rotate right' Ks(6), '1 2 3' Ks(3), T(1)} {T(0..), 1 Kint(0)}
+	MOVi {Tint(0)} {Tint(3)}
+	MOVi {5 Kint(3)} {Tint(0)}
+	MOVi {Tint(3)} {Tint(1)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	TPUTik {Tint(2)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'constant' Ks(7), '5 1 3' Ks(8), T(1)} {T(0..), 1 Kint(0)}
+	ADDii {Tint(0), Tint(1)} {Tint(3)}
+	MOVi {Tint(0)} {Tint(4)}
+	MOVi {Tint(3)} {Tint(0)}
+	MOVi {Tint(4)} {Tint(1)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	TPUTik {Tint(2)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'sum' Ks(9), '6 5 3' Ks(10), T(1)} {T(0..), 1 Kint(0)}
+	UNMi {Tint(1)} {Tint(3)}
+	MOVi {Tint(0)} {Tint(4)}
+	MOVi {Tint(3)} {Tint(0)}
+	MOVi {Tint(4)} {Tint(1)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	TPUTik {Tint(2)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'negate' Ks(11), '-5 6 3' Ks(12), T(1)} {T(0..), 1 Kint(0)}
+	MOVi {Tint(1)} {Tint(3)}
+	MOVi {Tint(0)} {Tint(4)}
+	MOVi {Tint(2)} {Tint(5)}
+	MOVi {Tint(3)} {Tint(0)}
+	MOVi {Tint(4)} {Tint(1)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	TPUTik {Tint(2)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'extra value' Ks(13), '6 -5 3' Ks(14), T(1)} {T(0..), 1 Kint(0)}
+	MOVf {1.5E0 Kflt(0)} {Tflt(0)}
+	MOVf {2.5E0 Kflt(1)} {Tflt(1)}
+	MOVf {3.5E0 Kflt(2)} {Tflt(2)}
+	MOVf {Tflt(1)} {Tflt(3)}
+	MOVf {Tflt(0)} {Tflt(4)}
+	MOVf {Tflt(3)} {Tflt(0)}
+	MOVf {Tflt(4)} {Tflt(1)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tflt(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tflt(1)} {T(1), 2 Kint(1)}
+	TPUTik {Tflt(2)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'number swap' Ks(15), '2.5 1.5 3.5' Ks(16), T(1)} {T(0..), 1 Kint(0)}
+	MOVf {Tflt(1)} {Tflt(3)}
+	MOVf {Tflt(2)} {Tflt(4)}
+	MOVf {Tflt(0)} {Tflt(5)}
+	MOVf {Tflt(3)} {Tflt(0)}
+	MOVf {Tflt(4)} {Tflt(1)}
+	MOVf {Tflt(5)} {Tflt(2)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tflt(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tflt(1)} {T(1), 2 Kint(1)}
+	TPUTik {Tflt(2)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'number rotate' Ks(17), '1.5 3.5 2.5' Ks(18), T(1)} {T(0..), 1 Kint(0)}
+	ADDff {Tflt(0), Tflt(1)} {Tflt(3)}
+	MOVf {Tflt(0)} {Tflt(4)}
+	MOVf {Tflt(3)} {Tflt(0)}
+	MOVf {Tflt(4)} {Tflt(1)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tflt(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tflt(1)} {T(1), 2 Kint(1)}
+	TPUTik {Tflt(2)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'number sum' Ks(19), '5.0 1.5 2.5' Ks(20), T(1)} {T(0..), 1 Kint(0)}
+	MOVi {1 Kint(0)} {Tint(0)}
+	MOVi {2 Kint(1)} {Tint(1)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 1)}
+	MOVi {Tint(0)} {Tint(4)}
+	MOVi {5 Kint(3)} {Tint(0)}
+	PUTik {Tint(4)} {local(t, 1), 1 Kint(0)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	GETik {local(t, 1), 1 Kint(0)} {T(2)}
+	TPUTik {T(2)} {T(1), 2 Kint(1)}
+	CALL {T(0), 'table element' Ks(21), '5 1' Ks(22), T(1)} {T(0..), 1 Kint(0)}
+	MOVi {Tint(1)} {Tint(4)}
+	MOVi {Tint(0)} {Tint(5)}
+	MOVi {Tint(0)} {Tint(6)}
+	MOVi {Tint(4)} {Tint(0)}
+	PUTsk {Tint(5)} {local(t, 1), 'x' Ks(23)}
+	MOVi {Tint(6)} {Tint(1)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	GETsk {local(t, 1), 'x' Ks(23)} {T(2)}
+	TPUTik {T(2)} {T(1), 2 Kint(1)}
+	TPUTik {Tint(1)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'table field' Ks(24), '2 5 5' Ks(25), T(1)} {T(0..), 1 Kint(0)}
+	INIT {local(x, 2)}
+	MOVi {Tint(0)} {Tint(4)}
+	MOVi {7 Kint(4)} {Tint(0)}
+	MOV {Tint(4)} {local(x, 2)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {local(x, 2)} {T(1), 2 Kint(1)}
+	CALL {T(0), 'untyped local' Ks(26), '7 2' Ks(27), T(1)} {T(0..), 1 Kint(0)}
+	NEWIARRAY {T(0)}
+	IAPUTiv {4 Kint(5)} {T(0), 1 Kint(0)}
+	IAPUTiv {5 Kint(3)} {T(0), 2 Kint(1)}
+	IAPUTiv {6 Kint(6)} {T(0), 3 Kint(2)}
+	MOV {T(0)} {local(v, 3)}
+	MOVi {1 Kint(0)} {Tint(2)}
+	MOVi {3 Kint(2)} {Tint(3)}
+	MOVi {Tint(2)} {Tint(4)}
+	MOVi {Tint(3)} {Tint(5)}
+	MOVi {Tint(3)} {Tint(6)}
+	MOVi {Tint(2)} {Tint(7)}
+	IAGETik {local(v, 3), Tint(3)} {Tint(8)}
+	IAGETik {local(v, 3), Tint(2)} {Tint(9)}
+	MOVi {Tint(6)} {Tint(2)}
+	MOVi {Tint(7)} {Tint(3)}
+	IAPUTiv {Tint(8)} {local(v, 3), Tint(4)}
+	IAPUTiv {Tint(9)} {local(v, 3), Tint(5)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(2)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(3)} {T(1), 2 Kint(1)}
+	IAGETik {local(v, 3), 1 Kint(0)} {Tint(4)}
+	TPUTik {Tint(4)} {T(1), 3 Kint(2)}
+	IAGETik {local(v, 3), 2 Kint(1)} {Tint(4)}
+	TPUTik {Tint(4)} {T(1), 4 Kint(5)}
+	IAGETik {local(v, 3), 3 Kint(2)} {Tint(4)}
+	TPUTik {Tint(4)} {T(1), 5 Kint(3)}
+	CALL {T(0), 'integer[]' Ks(28), '3 1 6 5 4' Ks(29), T(1)} {T(0..), 1 Kint(0)}
+	MOVi {1 Kint(0)} {Tint(0)}
+	MOVi {2 Kint(1)} {Tint(1)}
+	MOVi {3 Kint(2)} {Tint(2)}
+	CLOSURE {Proc%3} {T(0)}
+	MOV {T(0)} {local(same, 1)}
+	MOVi {Tint(1)} {Tint(4)}
+	MOV {local(same, 1)} {T(0)}
+	CALL {T(0), Tint(0)} {T(0), 1 Kint(0)}
+	MOVi {Tint(0)} {Tint(5)}
+	MOVi {Tint(4)} {Tint(0)}
+	TOINT {T(0)}
+	MOVi {T(0)} {Tint(1)}
+	MOVi {Tint(5)} {Tint(2)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	TPUTik {Tint(2)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'call' Ks(30), '2 1 1' Ks(31), T(1)} {T(0..), 1 Kint(0)}
+	MOVi {1 Kint(0)} {Tint(3)}
+	MOVi {2 Kint(1)} {local(e, 2)}
+	CLOSURE {Proc%4} {T(0)}
+	MOV {T(0)} {local(get, 3)}
+	MOV {local(e, 2)} {Tint(4)}
+	MOVi {Tint(3)} {Tint(5)}
+	MOVi {Tint(4)} {Tint(3)}
+	MOVi {Tint(5)} {local(e, 2)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(3)} {T(1), 1 Kint(0)}
+	TPUTik {local(e, 2)} {T(1), 2 Kint(1)}
+	MOV {local(get, 3)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(7)}
+	TPUTik {T(2..)} {T(1), 3 Kint(2)}
+	CALL {T(0), 'one local captured' Ks(32), '2 1 1' Ks(31), T(1)} {T(0..), 1 Kint(0)}
+	CLOSE {local(e, 2)}
+	CLOSURE {Proc%5} {T(0)}
+	MOV {T(0)} {local(f, 1)}
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	MOV {local(f, 1)} {T(2)}
+	CALL {T(2), 1 Kint(0), 2.5E0 Kflt(1), 3 Kint(2)} {T(2..), -1 Kint(7)}
+	TPUTik {T(2..)} {T(1), 1 Kint(0)}
+	CALL {T(0), 'parameters' Ks(33), '9 2.5 1 3' Ks(34), T(1)} {T(0..), 1 Kint(0)}
+	MOVi {0 Kint(8)} {Tint(0)}
+	MOVi {1 Kint(0)} {Tint(1)}
+	MOV {1 Kint(0)} {Tint(3)}
+	MOV {50 Kint(9)} {Tint(4)}
+	MOV {1 Kint(0)} {Tint(5)}
+	SUBii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L3}
+L3
+	LTii {Tint(4), Tint(3)} {Tbool(6)}
+	CBR {Tbool(6)} {L5, L4}
+L4
+	MOV {Tint(3)} {Tint(2)}
+	MOVi {Tint(1)} {Tint(7)}
+	ADDii {Tint(0), Tint(1)} {Tint(8)}
+	MOVi {Tint(7)} {Tint(0)}
+	MOVi {Tint(8)} {Tint(1)}
+	BR {L2}
+L5
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	CALL {T(0), 'fibonacci' Ks(35), '12586269025 20365011074' Ks(36), T(1)} {T(0..), 1 Kint(0)}
+	MOVi {1071 Kint(10)} {Tint(0)}
+	MOVi {462 Kint(11)} {Tint(1)}
+	BR {L6}
+L6
+	EQii {Tint(1), 0 Kint(8)} {Tbool(3)}
+	NOT {Tbool(3)} {Tbool(2)}
+	CBR {Tbool(2)} {L7, L8}
+L7
+	MOVi {Tint(1)} {Tint(2)}
+	MOD {Tint(0), Tint(1)} {Tint(3)}
+	MOVi {Tint(2)} {Tint(0)}
+	MOVi {Tint(3)} {Tint(1)}
+	BR {L6}
+L8
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	CALL {T(0), 'gcd' Ks(37), '21 0' Ks(38), T(1)} {T(0..), 1 Kint(0)}
+	MOVi {1 Kint(0)} {Tint(0)}
+	MOVi {2 Kint(1)} {Tint(1)}
+	MOV {1 Kint(0)} {Tint(3)}
+	MOV {3 Kint(2)} {Tint(4)}
+	MOV {1 Kint(0)} {Tint(5)}
+	SUBii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L9}
+L9
+	ADDii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L10}
+L10
+	LTii {Tint(4), Tint(3)} {Tbool(6)}
+	CBR {Tbool(6)} {L12, L11}
+L11
+	MOV {Tint(3)} {Tint(2)}
+	MOVi {Tint(1)} {Tint(7)}
+	MOVi {Tint(0)} {Tint(8)}
+	MOVi {Tint(7)} {Tint(0)}
+	MOVi {Tint(8)} {Tint(1)}
+	BR {L9}
+L12
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	CALL {T(0), 'repeated swap' Ks(39), '2 1' Ks(40), T(1)} {T(0..), 1 Kint(0)}
+	MOV {1 Kint(0)} {Tint(3)}
+	MOV {5 Kint(3)} {Tint(4)}
+	MOV {1 Kint(0)} {Tint(5)}
+	SUBii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L13}
+L13
+	ADDii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L14}
+L14
+	LTii {Tint(4), Tint(3)} {Tbool(6)}
+	CBR {Tbool(6)} {L16, L15}
+L15
+	MOV {Tint(3)} {Tint(2)}
+	MOVi {Tint(2)} {Tint(7)}
+	MOVi {Tint(0)} {Tint(8)}
+	MOVi {Tint(7)} {Tint(0)}
+	MOVi {Tint(8)} {Tint(1)}
+	BR {L13}
+L16
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	CALL {T(0), 'loop index' Ks(41), '5 4' Ks(42), T(1)} {T(0..), 1 Kint(0)}
+	BR {L17}
+L17
+	LTii {Tint(1), Tint(0)} {Tbool(2)}
+	CBR {Tbool(2)} {L18, L19}
+L18
+	MOVi {Tint(1)} {Tint(2)}
+	MOVi {Tint(0)} {Tint(3)}
+	MOVi {Tint(2)} {Tint(0)}
+	MOVi {Tint(3)} {Tint(1)}
+	BR {L19}
+L19
+	MOV {local(check, 0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {Tint(0)} {T(1), 1 Kint(0)}
+	TPUTik {Tint(1)} {T(1), 2 Kint(1)}
+	CALL {T(0), 'conditional swap' Ks(43), '4 5' Ks(44), T(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(45)} {T(0)}
+	CALL {T(0), '97 Ok' Ks(46)} {T(0..), 1 Kint(0)}
+	RET {L1}
+define Proc%2
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(0)} {T(0)}
+	GETsk {T(0), 'concat' Ks(1)} {T(0)}
+	MOV {local(values, 2)} {T(1)}
+	CALL {T(0), T(1), ' ' Ks(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(got, 3)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(3)} {T(0)}
+	EQ {local(got, 3), local(expected, 1)} {T(1)}
+	MOV {local(what, 0)} {T(3)}
+	MOV {local(expected, 1)} {T(4)}
+	MOV {local(got, 3)} {T(5)}
+	CONCAT {T(3), ': expected ' Ks(4), T(4), ' got ' Ks(5), T(5)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	MOV {local(x, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	MOV {Upval(0, Proc%1, e)} {Tint(0)}
+	RET {Tint(0)} {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	TOINT {local(a, 0)}
+	TOFLT {local(b, 1)}
+	TOINT {local(c, 2)}
+	MOVi {9 Kint(0)} {Tint(0)}
+	MOVi {Tint(0)} {Tint(1)}
+	MOV {local(a, 0)} {Tint(2)}
+	MOV {local(c, 2)} {Tint(3)}
+	MOVi {Tint(1)} {local(a, 0)}
+	MOVi {Tint(2)} {local(c, 2)}
+	MOVi {Tint(3)} {Tint(0)}
+	MOV {local(a, 0)} {Tint(1)}
+	MOV {local(b, 1)} {Tflt(0)}
+	MOV {local(c, 2)} {Tint(2)}
+	RET {Tint(1), Tflt(0), Tint(2), Tint(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

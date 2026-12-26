@@ -1,0 +1,378 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '014-fornum' Ks(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '1..36' Ks(2)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(f, 0)}
+	MOV {3 Kint(1)} {Tint(1)}
+	MOV {5 Kint(2)} {Tint(2)}
+	MOV {1 Kint(0)} {Tint(3)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L3}
+L3
+	LTii {Tint(2), Tint(1)} {Tbool(4)}
+	CBR {Tbool(4)} {L5, L4}
+L4
+	MOV {Tint(1)} {Tint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(4)} {T(2)}
+	ADDii {13 Kint(3), Tint(0)} {Tint(5)}
+	CALL {T(2), Tint(5)} {T(2..), 1 Kint(0)}
+	CONCAT {'ok ' Ks(3), T(2..), ' - for 3, 5' Ks(5)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	ADDii {Tint(0), 1 Kint(0)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(0)}
+	BR {L2}
+L5
+	MOV {5 Kint(2)} {Tint(1)}
+	MOV {1 Kint(0)} {Tint(2)}
+	MOV {-1 Kint(4)} {Tint(3)}
+	LTii {0 Kint(5), Tint(3)} {Tbool(4)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L6}
+L6
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	CBR {Tbool(4)} {L7, L8}
+L7
+	LTii {Tint(2), Tint(1)} {Tbool(5)}
+	CBR {Tbool(5)} {L10, L9}
+L8
+	LTii {Tint(1), Tint(2)} {Tbool(5)}
+	CBR {Tbool(5)} {L10, L9}
+L9
+	MOV {Tint(1)} {Tint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(4)} {T(2)}
+	SUBii {24 Kint(6), Tint(0)} {Tint(6)}
+	CALL {T(2), Tint(6)} {T(2..), 1 Kint(0)}
+	CONCAT {'ok ' Ks(3), T(2..), ' - for 5, 1, -1' Ks(6)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	BR {L6}
+L10
+	MOV {5 Kint(2)} {Tint(1)}
+	MOV {5 Kint(2)} {Tint(2)}
+	MOV {1 Kint(0)} {Tint(3)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L11}
+L11
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L12}
+L12
+	LTii {Tint(2), Tint(1)} {Tbool(4)}
+	CBR {Tbool(4)} {L14, L13}
+L13
+	MOV {Tint(1)} {Tint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(4)} {T(2)}
+	ADDii {19 Kint(7), Tint(0)} {Tint(5)}
+	CALL {T(2), Tint(5)} {T(2..), 1 Kint(0)}
+	CONCAT {'ok ' Ks(3), T(2..), ' - for 5, 5' Ks(7)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	BR {L11}
+L14
+	MOV {5 Kint(2)} {Tint(1)}
+	MOV {5 Kint(2)} {Tint(2)}
+	MOV {-1 Kint(4)} {Tint(3)}
+	LTii {0 Kint(5), Tint(3)} {Tbool(4)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L15}
+L15
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	CBR {Tbool(4)} {L16, L17}
+L16
+	LTii {Tint(2), Tint(1)} {Tbool(5)}
+	CBR {Tbool(5)} {L19, L18}
+L17
+	LTii {Tint(1), Tint(2)} {Tbool(5)}
+	CBR {Tbool(5)} {L19, L18}
+L18
+	MOV {Tint(1)} {Tint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(4)} {T(2)}
+	ADDii {20 Kint(8), Tint(0)} {Tint(6)}
+	CALL {T(2), Tint(6)} {T(2..), 1 Kint(0)}
+	CONCAT {'ok ' Ks(3), T(2..), ' - for 5, 5, -1' Ks(8)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	BR {L15}
+L19
+	MOV {false} {local(v, 1)}
+	MOV {5 Kint(2)} {Tint(1)}
+	MOV {3 Kint(1)} {Tint(2)}
+	MOV {1 Kint(0)} {Tint(3)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L20}
+L20
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L21}
+L21
+	LTii {Tint(2), Tint(1)} {Tbool(4)}
+	CBR {Tbool(4)} {L23, L22}
+L22
+	MOV {Tint(1)} {Tint(0)}
+	MOV {true} {local(v, 1)}
+	BR {L20}
+L23
+	BR {L24}
+L24
+	CBR {local(v, 1)} {L25, L26}
+L25
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 26 - for 5, 3' Ks(9)} {T(0..), 1 Kint(0)}
+	BR {L27}
+L26
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 26 - for 5, 3' Ks(10)} {T(0..), 1 Kint(0)}
+	BR {L27}
+L27
+	MOV {false} {local(v, 1)}
+	MOV {5 Kint(2)} {Tint(1)}
+	MOV {7 Kint(9)} {Tint(2)}
+	MOV {-1 Kint(4)} {Tint(3)}
+	LTii {0 Kint(5), Tint(3)} {Tbool(4)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L28}
+L28
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	CBR {Tbool(4)} {L29, L30}
+L29
+	LTii {Tint(2), Tint(1)} {Tbool(5)}
+	CBR {Tbool(5)} {L32, L31}
+L30
+	LTii {Tint(1), Tint(2)} {Tbool(5)}
+	CBR {Tbool(5)} {L32, L31}
+L31
+	MOV {Tint(1)} {Tint(0)}
+	MOV {true} {local(v, 1)}
+	BR {L28}
+L32
+	BR {L33}
+L33
+	CBR {local(v, 1)} {L34, L35}
+L34
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 27 - for 5, 7, -1' Ks(11)} {T(0..), 1 Kint(0)}
+	BR {L36}
+L35
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 27 - for 5, 7, -1' Ks(12)} {T(0..), 1 Kint(0)}
+	BR {L36}
+L36
+	MOV {false} {local(v, 1)}
+	BR {L37}
+L37
+	LOADGLOBAL {Upval(_ENV), '_VERSION' Ks(13)} {T(1)}
+	LE {T(1), 'Lua 5.3' Ks(14)} {T(0)}
+	CBR {T(0)} {L38, L39}
+L38
+	MOV {5 Kint(2)} {Tint(1)}
+	MOV {7 Kint(9)} {Tint(2)}
+	MOV {0 Kint(5)} {Tint(3)}
+	LTii {0 Kint(5), Tint(3)} {Tbool(4)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L40}
+L39
+	BR {L46}
+L40
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	CBR {Tbool(4)} {L41, L42}
+L41
+	LTii {Tint(2), Tint(1)} {Tbool(5)}
+	CBR {Tbool(5)} {L44, L43}
+L42
+	LTii {Tint(1), Tint(2)} {Tbool(5)}
+	CBR {Tbool(5)} {L44, L43}
+L43
+	MOV {Tint(1)} {Tint(0)}
+	MOV {true} {local(v, 1)}
+	BR {L44}
+L44
+	BR {L39}
+L45
+L46
+	LOADGLOBAL {Upval(_ENV), 'jit' Ks(15)} {T(0)}
+	CBR {T(0)} {L48, L47}
+L47
+	CBR {local(v, 1)} {L49, L50}
+L48
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 28 - for 5, 7, 0 # TODO # LuaJIT intentional.' Ks(16)} {T(0..), 1 Kint(0)}
+	BR {L51}
+L49
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 28 - for 5, 7, 0' Ks(17)} {T(0..), 1 Kint(0)}
+	BR {L51}
+L50
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 28 - for 5, 7, 0' Ks(18)} {T(0..), 1 Kint(0)}
+	BR {L51}
+L51
+	MOV {nil} {local(v, 1)}
+	MOV {1 Kint(0)} {Tint(1)}
+	MOV {10 Kint(10)} {Tint(2)}
+	MOV {2 Kint(11)} {Tint(3)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L52}
+L52
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L53}
+L53
+	LTii {Tint(2), Tint(1)} {Tbool(4)}
+	CBR {Tbool(4)} {L55, L54}
+L54
+	MOV {Tint(1)} {Tint(0)}
+	BR {L56}
+L55
+	BR {L60}
+L56
+	LTii {4 Kint(12), Tint(0)} {Tbool(5)}
+	CBR {Tbool(5)} {L57, L58}
+L57
+	BR {L55}
+L58
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(4)} {T(2)}
+	ADDii {Tint(0), 57 Kint(13)} {Tint(5)}
+	DIVii {Tint(5), 2 Kint(11)} {Tflt(0)}
+	CALL {T(2), Tflt(0)} {T(2..), 1 Kint(0)}
+	CONCAT {'ok ' Ks(3), T(2..), ' - for break' Ks(19)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	MOV {Tint(0)} {local(v, 1)}
+	BR {L52}
+L59
+L60
+	EQ {local(v, 1), 3 Kint(1)} {T(0)}
+	CBR {T(0)} {L61, L62}
+L61
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 31 - break' Ks(20)} {T(0..), 1 Kint(0)}
+	BR {L63}
+L62
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	MOV {local(v, 1)} {T(2)}
+	CONCAT {'not ok 31 - ' Ks(21), T(2)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	BR {L63}
+L63
+	CLOSURE {Proc%3} {T(0)}
+	MOV {T(0)} {local(first, 1)}
+	CLOSURE {Proc%4} {T(0)}
+	MOV {T(0)} {local(limit, 2)}
+	CLOSURE {Proc%5} {T(0)}
+	MOV {T(0)} {local(step, 3)}
+	MOV {local(first, 1)} {T(0)}
+	CALL {T(0)} {T(0), 1 Kint(0)}
+	TOINT {T(0)}
+	MOV {T(0)} {Tint(5)}
+	MOV {Tint(5)} {Tint(0)}
+	MOV {local(limit, 2)} {T(0)}
+	CALL {T(0)} {T(0), 1 Kint(0)}
+	TOINT {T(0)}
+	MOV {T(0)} {Tint(5)}
+	MOV {Tint(5)} {Tint(1)}
+	MOV {local(step, 3)} {T(0)}
+	CALL {T(0)} {T(0), 1 Kint(0)}
+	TOINT {T(0)}
+	MOV {T(0)} {Tint(5)}
+	MOV {Tint(5)} {Tint(2)}
+	LTii {0 Kint(5), Tint(2)} {Tbool(3)}
+	SUBii {Tint(0), Tint(2)} {Tint(0)}
+	BR {L64}
+L64
+	ADDii {Tint(0), Tint(2)} {Tint(0)}
+	CBR {Tbool(3)} {L65, L66}
+L65
+	LTii {Tint(1), Tint(0)} {Tbool(4)}
+	CBR {Tbool(4)} {L68, L67}
+L66
+	LTii {Tint(0), Tint(1)} {Tbool(4)}
+	CBR {Tbool(4)} {L68, L67}
+L67
+	MOV {Tint(0)} {local(i, 4)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(4)} {T(2)}
+	ADD {local(i, 4), 63 Kint(14)} {T(4)}
+	DIV {T(4), 2 Kint(11)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	CONCAT {'ok ' Ks(3), T(2..), ' - with functions' Ks(22)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	BR {L64}
+L68
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(a, 1)}
+	MOV {1 Kint(0)} {Tint(0)}
+	MOV {10 Kint(10)} {Tint(1)}
+	MOV {1 Kint(0)} {Tint(2)}
+	SUBii {Tint(0), Tint(2)} {Tint(0)}
+	BR {L69}
+L69
+	ADDii {Tint(0), Tint(2)} {Tint(0)}
+	BR {L70}
+L70
+	LTii {Tint(1), Tint(0)} {Tbool(3)}
+	CBR {Tbool(3)} {L72, L71}
+L71
+	MOV {Tint(0)} {local(i, 3)}
+	CLOSURE {Proc%6} {T(0)}
+	PUTik {T(0)} {local(a, 1), local(i, 3)}
+	CLOSE {local(i, 3)}
+	BR {L69}
+	CLOSE {local(i, 3)}
+	BR {L72}
+L72
+	GETik {local(a, 1), 5 Kint(2)} {T(0)}
+	CALL {T(0)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(v, 2)}
+	BR {L73}
+L73
+	EQ {local(v, 2), 5 Kint(2)} {T(0)}
+	CBR {T(0)} {L74, L75}
+L74
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 36 - for & upval' Ks(23)} {T(0..), 1 Kint(0)}
+	BR {L76}
+L75
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok 36 - for & upval' Ks(24)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	MOV {local(v, 2)} {T(1)}
+	CALL {T(0), '#' Ks(25), T(1)} {T(0..), 1 Kint(0)}
+	BR {L76}
+L76
+	RET {L1}
+define Proc%2
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(2)} {T(2)}
+	MUL {2 Kint(0), local(i, 0)} {T(4)}
+	ADD {T(4), 9 Kint(1)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(2)}
+	CONCAT {'ok ' Ks(1), T(2..), ' - for 1.0, 3.0, 0.5 !lex' Ks(3)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
+	RET {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	RET {1 Kint(0)} {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	RET {8 Kint(0)} {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	RET {2 Kint(0)} {L1}
+L1 (exit)
+define Proc%6
+L0 (entry)
+	MOV {Upval(0, Proc%1, i)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

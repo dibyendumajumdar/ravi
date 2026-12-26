@@ -1,0 +1,31 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	STOREGLOBAL {T(0)} {Upval(_ENV), 'doit' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	MOVf {1.5E0 Kflt(0)} {Tflt(0)}
+	MOV {1 Kint(0)} {Tint(1)}
+	MOV {10 Kint(1)} {Tint(2)}
+	MOV {1 Kint(0)} {Tint(3)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L3}
+L3
+	LTii {Tint(2), Tint(1)} {Tbool(4)}
+	CBR {Tbool(4)} {L5, L4}
+L4
+	MOV {Tint(1)} {Tint(0)}
+	ADDfi {Tflt(0), 1 Kint(0)} {Tflt(1)}
+	MOVf {Tflt(1)} {Tflt(0)}
+	BR {L2}
+L5
+	RET {Tflt(0)} {L1}
+
+==== 1 chunks compiled

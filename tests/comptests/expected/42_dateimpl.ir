@@ -1,0 +1,134 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	STOREGLOBAL {T(0)} {Upval(_ENV), 'from_dmy1' Ks(0)}
+	CLOSURE {Proc%3} {T(0)}
+	STOREGLOBAL {T(0)} {Upval(_ENV), 'from_dmy2' Ks(1)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	TOINT {local(y, 0)}
+	TOINT {local(m, 1)}
+	TOINT {local(d, 2)}
+	BR {L2}
+L1 (exit)
+L2
+	LEii {local(m, 1), 2 Kint(0)} {Tbool(5)}
+	CBR {Tbool(5)} {L3, L4}
+L3
+	SUBii {local(y, 0), 1 Kint(1)} {Tint(5)}
+	MOVi {Tint(5)} {local(y, 0)}
+	BR {L4}
+L4
+	INIT {Tint(0)}
+	BR {L5}
+L5
+	LEii {0 Kint(2), local(y, 0)} {Tbool(5)}
+	CBR {Tbool(5)} {L6, L7}
+L6
+	IDIV {local(y, 0), 400 Kint(3)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(0)}
+	BR {L8}
+L7
+	SUBii {local(y, 0), 399 Kint(4)} {Tint(6)}
+	IDIV {Tint(6), 400 Kint(3)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(0)}
+	BR {L8}
+L8
+	MULii {Tint(0), 400 Kint(3)} {Tint(6)}
+	SUBii {local(y, 0), Tint(6)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(1)}
+	INIT {Tint(2)}
+	BR {L9}
+L9
+	LTii {2 Kint(0), local(m, 1)} {Tbool(5)}
+	CBR {Tbool(5)} {L10, L11}
+L10
+	MOVi {-3 Kint(5)} {Tint(2)}
+	BR {L12}
+L11
+	MOVi {9 Kint(6)} {Tint(2)}
+	BR {L12}
+L12
+	ADDii {local(m, 1), Tint(2)} {Tint(10)}
+	MULii {153 Kint(7), Tint(10)} {Tint(9)}
+	ADDii {Tint(9), 2 Kint(0)} {Tint(8)}
+	IDIV {Tint(8), 5 Kint(8)} {Tint(7)}
+	ADDii {Tint(7), local(d, 2)} {Tint(6)}
+	SUBii {Tint(6), 1 Kint(1)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(3)}
+	MULii {Tint(1), 365 Kint(9)} {Tint(8)}
+	IDIV {Tint(1), 4 Kint(10)} {Tint(9)}
+	ADDii {Tint(8), Tint(9)} {Tint(7)}
+	IDIV {Tint(1), 100 Kint(11)} {Tint(8)}
+	SUBii {Tint(7), Tint(8)} {Tint(6)}
+	ADDii {Tint(6), Tint(3)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(4)}
+	MULii {Tint(0), 146097 Kint(12)} {Tint(7)}
+	ADDii {Tint(7), Tint(4)} {Tint(6)}
+	SUBii {Tint(6), 719468 Kint(13)} {Tint(5)}
+	RET {Tint(5)} {L1}
+define Proc%3
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	LE {local(m, 1), 2 Kint(0)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	SUB {local(y, 0), 1 Kint(1)} {T(0)}
+	MOV {T(0)} {local(y, 0)}
+	BR {L4}
+L4
+	INIT {local(era, 3)}
+	BR {L5}
+L5
+	LE {0 Kint(2), local(y, 0)} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	IDIV {local(y, 0), 400 Kint(3)} {T(0)}
+	MOV {T(0)} {local(era, 3)}
+	BR {L8}
+L7
+	SUB {local(y, 0), 399 Kint(4)} {T(1)}
+	IDIV {T(1), 400 Kint(3)} {T(0)}
+	MOV {T(0)} {local(era, 3)}
+	BR {L8}
+L8
+	MUL {local(era, 3), 400 Kint(3)} {T(1)}
+	SUB {local(y, 0), T(1)} {T(0)}
+	MOV {T(0)} {local(yoe, 4)}
+	INIT {local(tmp, 5)}
+	BR {L9}
+L9
+	LT {2 Kint(0), local(m, 1)} {T(0)}
+	CBR {T(0)} {L10, L11}
+L10
+	MOV {-3 Kint(5)} {local(tmp, 5)}
+	BR {L12}
+L11
+	MOV {9 Kint(6)} {local(tmp, 5)}
+	BR {L12}
+L12
+	ADD {local(m, 1), local(tmp, 5)} {T(5)}
+	MUL {153 Kint(7), T(5)} {T(4)}
+	ADD {T(4), 2 Kint(0)} {T(3)}
+	IDIV {T(3), 5 Kint(8)} {T(2)}
+	ADD {T(2), local(d, 2)} {T(1)}
+	SUB {T(1), 1 Kint(1)} {T(0)}
+	MOV {T(0)} {local(doy, 6)}
+	MUL {local(yoe, 4), 365 Kint(9)} {T(3)}
+	IDIV {local(yoe, 4), 4 Kint(10)} {T(4)}
+	ADD {T(3), T(4)} {T(2)}
+	IDIV {local(yoe, 4), 100 Kint(11)} {T(3)}
+	SUB {T(2), T(3)} {T(1)}
+	ADD {T(1), local(doy, 6)} {T(0)}
+	MOV {T(0)} {local(doe, 7)}
+	MUL {local(era, 3), 146097 Kint(12)} {T(2)}
+	ADD {T(2), local(doe, 7)} {T(1)}
+	SUB {T(1), 719468 Kint(13)} {T(0)}
+	RET {T(0)} {L1}
+
+==== 1 chunks compiled

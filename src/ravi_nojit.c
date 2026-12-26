@@ -1,5 +1,5 @@
 /******************************************************************************
-* Copyright (C) 2015-2020 Dibyendu Majumdar
+* Copyright (C) 2015-2024 Dibyendu Majumdar
 *
 * Permission is hereby granted, free of charge, to any person obtaining
 * a copy of this software and associated documentation files (the
@@ -21,8 +21,8 @@
 * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ******************************************************************************/
 
-#include <ravi_jit.h>
-#include <ravi_jitshared.h>
+#include "ravi_jit.h"
+#include "ravi_jitshared.h"
 
 int raviV_compile(struct lua_State *L, struct Proto *p,
                   ravi_compile_options_t *options) {
@@ -74,12 +74,6 @@ void raviV_dumpIR(struct lua_State *L, struct Proto *p) {
   membuff_free(&buf);
 }
 
-// Dump the LLVM ASM
-void raviV_dumpASM(struct lua_State *L, struct Proto *p) {
-  (void)L;
-  (void)p;
-}
-
 void raviV_setminexeccount(struct lua_State *L, int value) {
   (void)L;
   (void)value;
@@ -126,15 +120,6 @@ int raviV_getoptlevel(struct lua_State *L) {
   return 0;
 }
 
-void raviV_setsizelevel(struct lua_State *L, int value) {
-  (void)L;
-  (void)value;
-}
-int raviV_getsizelevel(struct lua_State *L) {
-  (void)L;
-  return 0;
-}
-
 void raviV_setverbosity(lua_State *L, int value) {
   (void)L;
   (void)value;
@@ -149,21 +134,6 @@ void raviV_setvalidation(struct lua_State *L, int value) {
   (void)value;
 }
 int raviV_getvalidation(struct lua_State *L) {
-  (void)L;
-  return 0;
-}
-
-// Turn on/off the JIT compiler
-void raviV_settraceenabled(struct lua_State *L, int value) {
-  (void)L;
-  (void)value;
-}
-int raviV_gettraceenabled(struct lua_State *L) {
-  (void)L;
-  return 0;
-}
-
-int ravi_compile_C(lua_State *L) {
   (void)L;
   return 0;
 }

@@ -44,7 +44,34 @@ run_lua53_tests "_port=true ravi.auto(true,1)" "Lua53 auto JIT all test failed"
 
 run_ravi_tests language ravi_tests1.ravi "ravi.jit(false)"
 run_ravi_tests language ravi_tests1.ravi "ravi.auto(true,1)"
+run_ravi_tests language ravi_tests2.ravi "ravi.jit(false)"
+run_ravi_tests language ravi_tests2.ravi "ravi.auto(true,1)"
 run_ravi_tests language defer_tests.ravi "ravi.jit(false)"
+run_ravi_tests language bug2_fixed_arrays.ravi "ravi.jit(false)"
+run_ravi_tests language bug3_array_bounds.ravi "ravi.jit(false)"
+run_ravi_tests language bug4_integer_array_conversion.ravi "ravi.jit(false)"
+run_ravi_tests language bug5_array_constructor.ravi "ravi.jit(false)"
+run_ravi_tests language bug5_array_constructor.ravi "ravi.auto(true,1)"
+run_ravi_tests language gc1_abandoned_coroutine.lua "ravi.jit(false)"
+run_ravi_tests language gc1_abandoned_coroutine.lua "ravi.auto(true,1)"
+run_ravi_tests language gc2_allweak_metatable.lua "ravi.jit(false)"
+run_ravi_tests language gc2_allweak_metatable.lua "ravi.auto(true,1)"
+run_ravi_tests language gc3_newindex_barrier.lua "ravi.jit(false)"
+run_ravi_tests language gc3_newindex_barrier.lua "ravi.auto(true,1)"
+run_ravi_tests language gc4_undump_reader.lua "ravi.jit(false)"
+run_ravi_tests language gc4_undump_reader.lua "ravi.auto(true,1)"
+run_ravi_tests language gc5_exit_defer.lua "ravi.jit(false)"
+run_ravi_tests language gc5_exit_defer.lua "ravi.auto(true,1)"
+run_ravi_tests language gc6_close_while_reading.lua "ravi.jit(false)"
+run_ravi_tests language gc6_close_while_reading.lua "ravi.auto(true,1)"
+run_ravi_tests language gc7_finalizer_stack.lua "ravi.jit(false)"
+run_ravi_tests language gc7_finalizer_stack.lua "ravi.auto(true,1)"
+run_ravi_tests language gc8_load_binary.lua "ravi.jit(false)"
+run_ravi_tests language gc8_load_binary.lua "ravi.auto(true,1)"
+run_ravi_tests language jit2_disable.lua "ravi.jit(false)"
+run_ravi_tests language jit2_disable.lua "ravi.auto(true,1)"
+run_ravi_tests language jit3_integer_constants.lua "ravi.jit(false)"
+run_ravi_tests language jit3_integer_constants.lua "ravi.auto(true,1)"
 run_ravi_tests language defer_tests.ravi "ravi.auto(true,1)"
 run_ravi_tests language ravi_tests3.ravi "ravi.auto(true,1)"
 run_ravi_tests language ravi_errors.ravi "ravi.auto(true,1)"
@@ -57,13 +84,6 @@ run_ravi_tests performance matmul1_ravi.lua "ravi.auto(true,1)"
 run_ravi_tests performance sieve.ravi "ravi.auto(true,1)"
 run_ravi_tests performance pisum.ravi "ravi.auto(true,1)"
 run_ravi_tests performance md5test.lua "ravi.auto(true,1)"
-
-if [ "$RUN_TRACEHOOK_TESTS" = "" ]
-then
-  exit 0
-fi
-
-# The following tests require JIT code to execute a hook at each instruction
-# and are only supported by the LLVM backend
-run_lua53_tests "_port=true ravi.tracehook(true) ravi.auto(true)" "Lua53 tracehook test failed"
-run_lua53_tests "_port=true ravi.tracehook(true) ravi.auto(true,1)" "Lua53 tracehook test failed"
+run_ravi_tests comptests test_codegen.lua "ravi.jit(false)"
+run_ravi_tests comptests test.lua "ravi.jit(false)"
+exit 0

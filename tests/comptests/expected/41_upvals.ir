@@ -1,0 +1,21 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	MOV {T(0)} {local(assert, 0)}
+	CLOSURE {Proc%2} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	TOINT {local(m, 0)}
+	TOINT {local(n, 1)}
+	MOV {Upval(0, Proc%1, assert)} {T(0)}
+	EQii {local(m, 0), local(n, 1)} {Tbool(0)}
+	CALL {T(0), Tbool(0)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'testing' Ks(1)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+
+==== 1 chunks compiled

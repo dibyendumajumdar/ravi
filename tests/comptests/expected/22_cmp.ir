@@ -1,0 +1,19 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(0)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'b' Ks(1)} {T(2)}
+	LT {T(1), T(2)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+
+==== chunk 2
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'b' Ks(0)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(1)} {T(2)}
+	LE {T(2), T(1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+
+==== 2 chunks compiled

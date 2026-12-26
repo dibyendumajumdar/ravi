@@ -1,0 +1,55 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(values, 0)}
+	LOADGLOBAL {Upval(_ENV), 'pairs' Ks(0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTsk {'Dibyendu' Ks(2)} {T(1), 'name' Ks(1)}
+	TPUTsk {'Majumdar' Ks(4)} {T(1), 'surname' Ks(3)}
+	CALL {T(0), T(1)} {T(0..), 3 Kint(0)}
+	MOV {T(0[0..])} {local((for_f), 1)}
+	MOV {T(1[0..])} {local((for_s), 2)}
+	MOV {T(2[0..])} {local((for_var), 3)}
+	BR {L2}
+L1 (exit)
+L2
+	CBR {true} {L3, L4}
+L3
+	MOV {local((for_f), 1)} {T(0)}
+	MOV {local((for_s), 2)} {T(1)}
+	MOV {local((for_var), 3)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 2 Kint(1)}
+	MOV {T(0[0..])} {local(k, 4)}
+	MOV {T(1[0..])} {local(v, 5)}
+	BR {L5}
+L4
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(5)} {T(0)}
+	GETsk {local(values, 0), 'name' Ks(1)} {T(2)}
+	EQ {T(2), 'Dibyendu' Ks(2)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(5)} {T(0)}
+	GETsk {local(values, 0), 'surname' Ks(3)} {T(2)}
+	EQ {T(2), 'Majumdar' Ks(4)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(6)} {T(0)}
+	CALL {T(0), '75 Ok' Ks(7)} {T(0..), 1 Kint(2)}
+	RET {L1}
+L5
+	EQ {local(k, 4), nil} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	BR {L4}
+L7
+	MOV {local(k, 4)} {T(0)}
+	MOV {T(0)} {local((for_var), 3)}
+	MOV {local(k, 4)} {T(0)}
+	MOV {T(0)} {local(key, 6)}
+	MOV {local(v, 5)} {T(0)}
+	MOV {T(0)} {local(value, 7)}
+	MOV {local(value, 7)} {T(0)}
+	PUT {T(0)} {local(values, 0), local(key, 6)}
+	BR {L2}
+L8
+
+==== 1 chunks compiled

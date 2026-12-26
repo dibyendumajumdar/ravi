@@ -15,3 +15,18 @@ cmake-build-release
 buildnojit
 nojit
 nojita
+*.so
+*.dll
+*.exp
+*.lib
+*.obj
+*.s
+*.o
+*.a
+time-debug.txt
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+*.dSYM

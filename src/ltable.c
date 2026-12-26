@@ -503,19 +503,19 @@ Table *luaH_new (lua_State *L) {
   return t;
 }
 
-RaviArray *raviH_new(lua_State *L, ravitype_t tt, int is_slice) {
-  lua_assert(tt == RAVI_TARRAYFLT || tt == RAVI_TARRAYINT);
-  GCObject *o = luaC_newobj(L, tt == RAVI_TARRAYFLT ? RAVI_TFARRAY : RAVI_TIARRAY, sizeof(RaviArray));
+RaviArray *raviH_new(lua_State *L, ravi_type_map tm, int is_slice) {
+  lua_assert(tm == RAVI_TM_FLOAT_ARRAY || tm == RAVI_TM_INTEGER_ARRAY);
+  GCObject *o = luaC_newobj(L, tm == RAVI_TM_FLOAT_ARRAY ? RAVI_TFARRAY : RAVI_TIARRAY, sizeof(RaviArray));
   RaviArray *t = gco2array(o);
   t->len = 0;
   t->size = RAVI_ARRAY_MAX_INLINE; /* Initially we use inline storage */
-  t->flags = (tt == RAVI_TARRAYFLT) ? RAVI_ARRAY_ISFLOAT : 0;
-  t->data = (tt == RAVI_TARRAYFLT) ? (char *) &t->numarray : (char *) &t->intarray; /* data */
+  t->flags = (tm == RAVI_TM_FLOAT_ARRAY) ? RAVI_ARRAY_ISFLOAT : 0;
+  t->data = (tm == RAVI_TM_FLOAT_ARRAY) ? (char *) &t->numarray : (char *) &t->intarray; /* data */
   t->parent = NULL;
   t->metatable = NULL;
   if (!is_slice) {
     /* Note following will set len to 1 */
-    if (tt == RAVI_TARRAYFLT) {
+    if (tm == RAVI_TM_FLOAT_ARRAY) {
       raviH_set_float_inline(L, t, 0, 0.0);
     }
     else {
@@ -807,13 +807,28 @@ static int ravi_resize_array(lua_State *L, RaviArray *t, unsigned int new_size, 
     /* cannot resize */
     return 0;
   }
+  /* make sure new size is not going to overflow */
+  unsigned int size;
+  uint64_t next_size = (uint64_t)t->size + 10;
+  if (new_size < next_size) {
+    size = (unsigned int)next_size;
+    if (size != next_size)
+      // overflow
+      size = new_size;
+  }
+  else {
+    size = new_size;
+  }
+  if (size <= t->size) {
+    // overflow
+    return 0;
+  }
   /*
   Array could initially be pointing to inline storage so we
   need to be careful when reallocating. Also we allow for lua_Number and
   lua_Integer to be different sizes
   */
   int number_array = t->flags & RAVI_ARRAY_ISFLOAT;
-  unsigned int size = new_size < t->size + 10 ? t->size + 10 : new_size;
   int was_allocated = t->flags & RAVI_ARRAY_ALLOCATED;
   lua_assert(!was_allocated ? t->size == RAVI_ARRAY_MAX_INLINE : 1);
   lua_assert(!was_allocated ? (t->data == (char*)&t->numarray || t->data == (char*)&t->intarray) : 1);
@@ -842,7 +857,7 @@ static int ravi_resize_array(lua_State *L, RaviArray *t, unsigned int new_size, 
 }
 
 void raviH_set_int(lua_State *L, RaviArray *t, lua_Unsigned u1, lua_Integer value) {
-  unsigned int u = (unsigned int)u1;
+  lua_Unsigned u = u1;
   lua_assert((t->flags & RAVI_ARRAY_ISFLOAT) == 0);
   lua_Integer *data;
   if (u < t->len) {
@@ -850,6 +865,8 @@ void raviH_set_int(lua_State *L, RaviArray *t, lua_Unsigned u1, lua_Integer valu
     data = (lua_Integer *)t->data;
     data[u] = value;
   } else if (u == t->len) {
+    if (t->flags & (RAVI_ARRAY_FIXEDSIZE | RAVI_ARRAY_SLICE))
+      luaG_runerror(L, "array cannot be resized");
     if (u < t->size) {
     setval:
       t->len++;
@@ -865,7 +882,7 @@ void raviH_set_int(lua_State *L, RaviArray *t, lua_Unsigned u1, lua_Integer valu
 }
 
 void raviH_set_float(lua_State *L, RaviArray *t, lua_Unsigned u1, lua_Number value) {
-  unsigned int u = (unsigned int)u1;
+  lua_Unsigned u = u1;
   lua_assert(t->flags & RAVI_ARRAY_ISFLOAT);
   lua_Number *data;
   if (u < t->len) {
@@ -873,6 +890,8 @@ void raviH_set_float(lua_State *L, RaviArray *t, lua_Unsigned u1, lua_Number val
     data = (lua_Number *)t->data;
     data[u] = value;
   } else if (u == t->len) {
+    if (t->flags & (RAVI_ARRAY_FIXEDSIZE | RAVI_ARRAY_SLICE))
+      luaG_runerror(L, "array cannot be resized");
     if (u < t->size) {
     setval:
       t->len++;
@@ -889,28 +908,40 @@ void raviH_set_float(lua_State *L, RaviArray *t, lua_Unsigned u1, lua_Number val
 
 RaviArray *raviH_new_integer_array(lua_State *L, unsigned int len,
                                lua_Integer init_value) {
-  RaviArray *t = raviH_new(L, RAVI_TARRAYINT, 0);
-  ravi_resize_array(L, t, len + 1, 0);
+  RaviArray *t = raviH_new(L, RAVI_TM_INTEGER_ARRAY, 0);
+  unsigned int new_len = len + 1;  // Ravi arrays have an extra slot at offset 0
+  if (new_len < len) {             // Wrapped?
+    luaG_runerror(L, "array length out of range");
+  }
+  if (!ravi_resize_array(L, t, new_len, 0)) {
+    luaG_runerror(L, "array length out of range");
+  }
   lua_Integer *data = (lua_Integer *)t->data;
   data[0] = 0;
-  for (unsigned int i = 1; i <= len; i++) {
+  for (unsigned int i = 1; i < new_len; i++) {
     data[i] = init_value;
   }
-  t->len = len + 1;
+  t->len = new_len;
   t->flags |= RAVI_ARRAY_FIXEDSIZE;
   return t;
 }
 
 RaviArray *raviH_new_number_array(lua_State *L, unsigned int len,
                               lua_Number init_value) {
-  RaviArray *t = raviH_new(L, RAVI_TARRAYFLT, 0);
-  ravi_resize_array(L, t, len + 1, 0);
+  RaviArray *t = raviH_new(L, RAVI_TM_FLOAT_ARRAY, 0);
+  unsigned int new_len = len + 1; // Ravi arrays have an extra slot at offset 0
+  if (new_len < len) { // Wrapped?
+    luaG_runerror(L, "array length out of range");
+  }
+  if (!ravi_resize_array(L, t, new_len, 0)) {
+    luaG_runerror(L, "array length out of range");
+  }
   lua_Number *data = (lua_Number *)t->data;
   data[0] = 0;
-  for (unsigned int i = 1; i <= len; i++) {
+  for (unsigned int i = 1; i < new_len; i++) {
     data[i] = init_value;
   }
-  t->len = len + 1;
+  t->len = new_len;
   t->flags |= RAVI_ARRAY_FIXEDSIZE;
   return t;
 }
@@ -948,7 +979,7 @@ RaviArray *raviH_new_slice(lua_State *L, TValue *parent, unsigned int start,
     luaG_runerror(
         L, "cannot create slice from dynamic integer[] or number[] array");
   /* Create the slice table */
-  RaviArray *t = raviH_new(L, (orig->flags & RAVI_ARRAY_ISFLOAT) ? RAVI_TARRAYFLT : RAVI_TARRAYINT, 1);
+  RaviArray *t = raviH_new(L, (orig->flags & RAVI_ARRAY_ISFLOAT) ? RAVI_TM_FLOAT_ARRAY : RAVI_TM_INTEGER_ARRAY, 1);
   /* Add a reference to the parent table. From GC perspective the slice is a white object
      so we do not need a write barrier */
   t->parent = orig;

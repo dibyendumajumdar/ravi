@@ -1,0 +1,198 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '103-nil' Ks(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'require' Ks(2)} {T(0)}
+	CALL {T(0), 'test_assertion' Ks(3)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), '_VERSION' Ks(4)} {T(1)}
+	LE {'Lua 5.3' Ks(5), T(1)} {T(0)}
+	MOV {T(0)} {local(has_op53, 0)}
+	LOADGLOBAL {Upval(_ENV), 'plan' Ks(6)} {T(0)}
+	CALL {T(0), 'no_plan' Ks(7)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%2} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a nil value' Ks(9), '-nil' Ks(10)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%3} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to get length of a nil value' Ks(11), '#nil' Ks(12)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(13)} {T(0)}
+	NOT {nil} {T(1)}
+	CALL {T(0), T(1), true, 'not nil' Ks(14)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%4} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a nil value' Ks(9), 'nil + 10' Ks(15)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%5} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a nil value' Ks(9), 'nil - 2' Ks(16)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%6} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a nil value' Ks(9), 'nil * 3.14' Ks(17)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%7} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a nil value' Ks(9), 'nil / -7' Ks(18)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%8} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a nil value' Ks(9), 'nil % 4' Ks(19)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%9} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a nil value' Ks(9), 'nil ^ 3' Ks(20)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%10} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to concatenate a nil value' Ks(21), 'nil .. \'end\'' Ks(22)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(13)} {T(0)}
+	EQ {nil, nil} {T(1)}
+	CALL {T(0), T(1), true, 'nil == nil' Ks(23)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(13)} {T(0)}
+	EQ {nil, nil} {T(2)}
+	NOT {T(2)} {T(1)}
+	CALL {T(0), T(1), false, 'nil ~= nil' Ks(24)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(13)} {T(0)}
+	EQ {nil, 1 Kint(0)} {T(1)}
+	CALL {T(0), T(1), false, 'nil == 1' Ks(25)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(13)} {T(0)}
+	EQ {nil, 1 Kint(0)} {T(2)}
+	NOT {T(2)} {T(1)}
+	CALL {T(0), T(1), true, 'nil ~= 1' Ks(26)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%11} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare two nil values' Ks(27), 'nil < nil' Ks(28)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%12} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare two nil values' Ks(27), 'nil <= nil' Ks(29)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%13} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare two nil values' Ks(27), 'nil > nil' Ks(30)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%14} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare two nil values' Ks(27), 'nil >= nil' Ks(31)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%15} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare %w+ with %w+' Ks(32), 'nil < 0' Ks(33)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%16} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare %w+ with %w+' Ks(32), 'nil <= 0' Ks(34)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%17} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare %w+ with %w+' Ks(32), 'nil > 0' Ks(35)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%18} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare %w+ with %w+' Ks(32), 'nil >= 0' Ks(36)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%19} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to index' Ks(37), 'index' Ks(38)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%20} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to index' Ks(37), 'index' Ks(38)} {T(0..), 1 Kint(0)}
+	BR {L2}
+L1 (exit)
+L2
+	CBR {local(has_op53, 0)} {L3, L4}
+L3
+	LOADGLOBAL {Upval(_ENV), '_dofile' Ks(39)} {T(0)}
+	CALL {T(0), 'inputs/lexico53/nil.t' Ks(40)} {T(0..), 1 Kint(0)}
+	BR {L4}
+L4
+	LOADGLOBAL {Upval(_ENV), 'done_testing' Ks(41)} {T(0)}
+	CALL {T(0)} {T(0..), 1 Kint(0)}
+	RET {L1}
+define Proc%2
+L0 (entry)
+	UNM {nil} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	LEN {nil} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	ADD {nil, 10 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	SUB {nil, 2 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%6
+L0 (entry)
+	MUL {nil, 3.14E0 Kflt(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%7
+L0 (entry)
+	DIV {nil, -7 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%8
+L0 (entry)
+	MOD {nil, 4 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%9
+L0 (entry)
+	POW {nil, 3 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%10
+L0 (entry)
+	CONCAT {nil, 'end' Ks(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%11
+L0 (entry)
+	LT {nil, nil} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%12
+L0 (entry)
+	LE {nil, nil} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%13
+L0 (entry)
+	LT {nil, nil} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%14
+L0 (entry)
+	LT {nil, nil} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%15
+L0 (entry)
+	LT {nil, 0 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%16
+L0 (entry)
+	LE {nil, 0 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%17
+L0 (entry)
+	LT {0 Kint(0), nil} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%18
+L0 (entry)
+	LE {0 Kint(0), nil} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%19
+L0 (entry)
+	MOV {nil} {local(a, 0)}
+	GETik {local(a, 0), 1 Kint(0)} {T(0)}
+	MOV {T(0)} {local(b, 1)}
+	RET {L1}
+L1 (exit)
+define Proc%20
+L0 (entry)
+	MOV {nil} {local(a, 0)}
+	PUTik {1 Kint(0)} {local(a, 0), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+
+==== 1 chunks compiled

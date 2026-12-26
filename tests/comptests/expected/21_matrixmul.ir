@@ -1,0 +1,226 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(matrix, 0)}
+	CLOSURE {Proc%2} {T(0)}
+	PUTsk {T(0)} {local(matrix, 0), 'T' Ks(0)}
+	CLOSURE {Proc%3} {T(0)}
+	PUTsk {T(0)} {local(matrix, 0), 'mul' Ks(1)}
+	CLOSURE {Proc%4} {T(0)}
+	PUTsk {T(0)} {local(matrix, 0), 'gen' Ks(2)}
+	MOV {local(matrix, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	TOTABLE {local(a, 0)}
+	LEN {local(a, 0)} {T(0)}
+	TGETik {local(a, 0), 1 Kint(0)} {T(2)}
+	LEN {T(2)} {T(1)}
+	NEWTABLE {T(2)}
+	TOINT {T(0)}
+	MOVi {T(0)} {Tint(0)}
+	TOINT {T(1)}
+	MOVi {T(1)} {Tint(1)}
+	MOV {T(2)} {local(x, 1)}
+	MOV {1 Kint(0)} {Tint(3)}
+	MOV {Tint(1)} {Tint(4)}
+	MOV {1 Kint(0)} {Tint(5)}
+	SUBii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(3), Tint(5)} {Tint(3)}
+	BR {L3}
+L3
+	LTii {Tint(4), Tint(3)} {Tbool(6)}
+	CBR {Tbool(6)} {L5, L4}
+L4
+	MOV {Tint(3)} {Tint(2)}
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(0)} {T(0)}
+	GETsk {T(0), 'numarray' Ks(1)} {T(0)}
+	CALL {T(0), Tint(1), 0E0 Kflt(0)} {T(0..), 1 Kint(0)}
+	TOFARRAY {T(0[0..])}
+	MOV {T(0[0..])} {local(xi, 2)}
+	MOV {local(xi, 2)} {T(0)}
+	TPUTik {T(0)} {local(x, 1), Tint(2)}
+	MOV {1 Kint(0)} {Tint(8)}
+	MOV {Tint(0)} {Tint(9)}
+	MOV {1 Kint(0)} {Tint(10)}
+	SUBii {Tint(8), Tint(10)} {Tint(8)}
+	BR {L6}
+L5
+	MOV {local(x, 1)} {T(0)}
+	RET {T(0)} {L1}
+L6
+	ADDii {Tint(8), Tint(10)} {Tint(8)}
+	BR {L7}
+L7
+	LTii {Tint(9), Tint(8)} {Tbool(11)}
+	CBR {Tbool(11)} {L9, L8}
+L8
+	MOV {Tint(8)} {Tint(7)}
+	TGETik {local(a, 0), Tint(7)} {T(0)}
+	GETik {T(0), Tint(2)} {T(0)}
+	TOFLT {T(0)}
+	MOV {T(0)} {Tflt(0)}
+	FAPUTfv {Tflt(0)} {local(xi, 2), Tint(7)}
+	BR {L6}
+L9
+	BR {L2}
+define Proc%3
+L0 (entry)
+	TOTABLE {local(a, 0)}
+	TOTABLE {local(b, 1)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	TGETik {local(a, 0), 1 Kint(0)} {T(3)}
+	LEN {T(3)} {T(2)}
+	TOINT {T(2)}
+	MOV {T(2)} {Tint(3)}
+	LEN {local(b, 1)} {T(2)}
+	EQ {Tint(3), T(2)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	LEN {local(a, 0)} {T(0)}
+	TGETik {local(a, 0), 1 Kint(0)} {T(2)}
+	LEN {T(2)} {T(1)}
+	TGETik {local(b, 1), 1 Kint(0)} {T(3)}
+	LEN {T(3)} {T(2)}
+	NEWTABLE {T(3)}
+	TOINT {T(0)}
+	MOVi {T(0)} {Tint(0)}
+	TOINT {T(1)}
+	MOVi {T(1)} {Tint(1)}
+	TOINT {T(2)}
+	MOVi {T(2)} {Tint(2)}
+	MOV {T(3)} {local(x, 2)}
+	GETsk {Upval(1, Proc%1, matrix), 'T' Ks(1)} {T(0)}
+	MOV {local(b, 1)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	TOTABLE {T(0[0..])}
+	MOV {T(0[0..])} {local(c, 3)}
+	MOV {1 Kint(0)} {Tint(4)}
+	MOV {Tint(0)} {Tint(5)}
+	MOV {1 Kint(0)} {Tint(6)}
+	SUBii {Tint(4), Tint(6)} {Tint(4)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(4), Tint(6)} {Tint(4)}
+	BR {L3}
+L3
+	LTii {Tint(5), Tint(4)} {Tbool(7)}
+	CBR {Tbool(7)} {L5, L4}
+L4
+	MOV {Tint(4)} {Tint(3)}
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(2)} {T(0)}
+	GETsk {T(0), 'numarray' Ks(3)} {T(0)}
+	CALL {T(0), Tint(2), 0E0 Kflt(0)} {T(0..), 1 Kint(0)}
+	TOFARRAY {T(0[0..])}
+	MOV {T(0[0..])} {local(xi, 4)}
+	MOV {local(xi, 4)} {T(0)}
+	TPUTik {T(0)} {local(x, 2), Tint(3)}
+	MOV {1 Kint(0)} {Tint(9)}
+	MOV {Tint(2)} {Tint(10)}
+	MOV {1 Kint(0)} {Tint(11)}
+	SUBii {Tint(9), Tint(11)} {Tint(9)}
+	BR {L6}
+L5
+	MOV {local(x, 2)} {T(0)}
+	RET {T(0)} {L1}
+L6
+	ADDii {Tint(9), Tint(11)} {Tint(9)}
+	BR {L7}
+L7
+	LTii {Tint(10), Tint(9)} {Tbool(12)}
+	CBR {Tbool(12)} {L9, L8}
+L8
+	MOV {Tint(9)} {Tint(8)}
+	TGETik {local(a, 0), Tint(3)} {T(0)}
+	TOFARRAY {T(0)}
+	TGETik {local(c, 3), Tint(8)} {T(1)}
+	TOFARRAY {T(1)}
+	MOVf {0E0 Kflt(0)} {Tflt(0)}
+	MOV {T(0)} {local(ai, 5)}
+	MOV {T(1)} {local(cj, 6)}
+	MOV {1 Kint(0)} {Tint(14)}
+	MOV {Tint(1)} {Tint(15)}
+	MOV {1 Kint(0)} {Tint(16)}
+	SUBii {Tint(14), Tint(16)} {Tint(14)}
+	BR {L10}
+L9
+	BR {L2}
+L10
+	ADDii {Tint(14), Tint(16)} {Tint(14)}
+	BR {L11}
+L11
+	LTii {Tint(15), Tint(14)} {Tbool(17)}
+	CBR {Tbool(17)} {L13, L12}
+L12
+	MOV {Tint(14)} {Tint(13)}
+	FAGETik {local(ai, 5), Tint(13)} {Tflt(3)}
+	FAGETik {local(cj, 6), Tint(13)} {Tflt(4)}
+	MULff {Tflt(3), Tflt(4)} {Tflt(2)}
+	ADDff {Tflt(0), Tflt(2)} {Tflt(1)}
+	MOVf {Tflt(1)} {Tflt(0)}
+	BR {L10}
+L13
+	FAPUTfv {Tflt(0)} {local(xi, 4), Tint(8)}
+	BR {L6}
+define Proc%4
+L0 (entry)
+	TOINT {local(n, 0)}
+	NEWTABLE {T(0)}
+	DIVfi {1E0 Kflt(0), local(n, 0)} {Tflt(2)}
+	DIVfi {Tflt(2), local(n, 0)} {Tflt(1)}
+	MOV {T(0)} {local(a, 1)}
+	MOVf {Tflt(1)} {Tflt(0)}
+	MOV {1 Kint(0)} {Tint(1)}
+	MOV {local(n, 0)} {Tint(2)}
+	MOV {1 Kint(0)} {Tint(3)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L3}
+L3
+	LTii {Tint(2), Tint(1)} {Tbool(4)}
+	CBR {Tbool(4)} {L5, L4}
+L4
+	MOV {Tint(1)} {Tint(0)}
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(0)} {T(0)}
+	GETsk {T(0), 'numarray' Ks(1)} {T(0)}
+	MOV {local(n, 0)} {Tint(5)}
+	CALL {T(0), Tint(5), 0E0 Kflt(1)} {T(0..), 1 Kint(0)}
+	TOFARRAY {T(0[0..])}
+	MOV {T(0[0..])} {local(ai, 2)}
+	MOV {local(ai, 2)} {T(0)}
+	TPUTik {T(0)} {local(a, 1), Tint(0)}
+	MOV {1 Kint(0)} {Tint(6)}
+	MOV {local(n, 0)} {Tint(7)}
+	MOV {1 Kint(0)} {Tint(8)}
+	SUBii {Tint(6), Tint(8)} {Tint(6)}
+	BR {L6}
+L5
+	MOV {local(a, 1)} {T(0)}
+	RET {T(0)} {L1}
+L6
+	ADDii {Tint(6), Tint(8)} {Tint(6)}
+	BR {L7}
+L7
+	LTii {Tint(7), Tint(6)} {Tbool(9)}
+	CBR {Tbool(9)} {L9, L8}
+L8
+	MOV {Tint(6)} {Tint(5)}
+	SUBii {Tint(0), Tint(5)} {Tint(10)}
+	MULfi {Tflt(0), Tint(10)} {Tflt(2)}
+	ADDii {Tint(0), Tint(5)} {Tint(11)}
+	SUBii {Tint(11), 2 Kint(1)} {Tint(10)}
+	MULfi {Tflt(2), Tint(10)} {Tflt(1)}
+	FAPUTfv {Tflt(1)} {local(ai, 2), Tint(5)}
+	BR {L6}
+L9
+	BR {L2}
+
+==== 1 chunks compiled

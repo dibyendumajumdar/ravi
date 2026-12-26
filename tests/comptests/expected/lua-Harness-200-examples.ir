@@ -1,0 +1,216 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '200-examples' Ks(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'require' Ks(2)} {T(0)}
+	CALL {T(0), 'test_assertion' Ks(3)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'plan' Ks(4)} {T(0)}
+	CALL {T(0), 5 Kint(1)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%2} {T(0)}
+	STOREGLOBAL {T(0)} {Upval(_ENV), 'factorial' Ks(5)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'factorial' Ks(5)} {T(1)}
+	CALL {T(1), 7 Kint(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 5040 Kint(3), 'factorial (recursive)' Ks(7)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%3} {T(0)}
+	MOV {T(0)} {local(local_factorial, 0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	MOV {local(local_factorial, 0)} {T(1)}
+	CALL {T(1), 7 Kint(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 5040 Kint(3), 'factorial (recursive)' Ks(7)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%4} {T(0)}
+	MOV {T(0)} {local(loop_factorial, 1)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	MOV {local(loop_factorial, 1)} {T(1)}
+	CALL {T(1), 7 Kint(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 5040 Kint(3), 'factorial (loop)' Ks(8)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%5} {T(0)}
+	MOV {T(0)} {local(iter_factorial, 2)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	MOV {local(iter_factorial, 2)} {T(1)}
+	CALL {T(1), 7 Kint(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 5040 Kint(3), 'factorial (iter)' Ks(9)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%7} {T(0)}
+	MOV {T(0)} {local(A, 3)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	MOV {local(A, 3)} {T(1)}
+	CLOSURE {Proc%9} {T(2)}
+	CLOSURE {Proc%10} {T(3)}
+	CLOSURE {Proc%11} {T(4)}
+	CLOSURE {Proc%12} {T(5)}
+	CLOSURE {Proc%13} {T(6)}
+	CALL {T(1), 2 Kint(4), T(2), T(3), T(4), T(5), T(6)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), -2 Kint(5), 'man or boy' Ks(10)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(6)} {T(0)}
+	MOV {local(A, 3)} {T(1)}
+	CLOSURE {Proc%14} {T(2)}
+	CLOSURE {Proc%15} {T(3)}
+	CLOSURE {Proc%16} {T(4)}
+	CLOSURE {Proc%17} {T(5)}
+	CLOSURE {Proc%18} {T(6)}
+	CALL {T(1), 6 Kint(6), T(2), T(3), T(4), T(5), T(6)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 1 Kint(0), 'man or boy' Ks(10)} {T(0..), 1 Kint(0)}
+	CLOSE {local(local_factorial, 0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	EQ {local(n, 0), 0 Kint(0)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	RET {1 Kint(1)} {L1}
+L4
+	LOADGLOBAL {Upval(_ENV), 'factorial' Ks(0)} {T(1)}
+	SUB {local(n, 0), 1 Kint(1)} {T(2)}
+	CALL {T(1), T(2)} {T(1..), 1 Kint(1)}
+	MUL {local(n, 0), T(1..)} {T(0)}
+	RET {T(0)} {L1}
+L5
+define Proc%3
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	EQ {local(n, 0), 0 Kint(0)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	RET {1 Kint(1)} {L1}
+L4
+	MOV {Upval(0, Proc%1, local_factorial)} {T(1)}
+	SUB {local(n, 0), 1 Kint(1)} {T(2)}
+	CALL {T(1), T(2)} {T(1..), 1 Kint(1)}
+	MUL {local(n, 0), T(1..)} {T(0)}
+	RET {T(0)} {L1}
+L5
+define Proc%4
+L0 (entry)
+	MOV {1 Kint(0)} {local(a, 1)}
+	MOV {1 Kint(0)} {Tint(0)}
+	TOINT {local(n, 0)}
+	MOV {local(n, 0)} {Tint(4)}
+	MOV {Tint(4)} {Tint(1)}
+	MOV {1 Kint(0)} {Tint(2)}
+	SUBii {Tint(0), Tint(2)} {Tint(0)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(0), Tint(2)} {Tint(0)}
+	BR {L3}
+L3
+	LTii {Tint(1), Tint(0)} {Tbool(3)}
+	CBR {Tbool(3)} {L5, L4}
+L4
+	MOV {Tint(0)} {local(i, 2)}
+	MUL {local(a, 1), local(i, 2)} {T(0)}
+	MOV {T(0)} {local(a, 1)}
+	BR {L2}
+L5
+	MOV {local(a, 1)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%5
+L0 (entry)
+	CLOSURE {Proc%6} {T(0)}
+	MOV {T(0)} {local(iter, 1)}
+	MOV {local(iter, 1)} {T(0)}
+	CALL {T(0), 1 Kint(0), 1 Kint(0)} {T(0..), -1 Kint(1)}
+	RET {T(0..)} {L1}
+L1 (exit)
+define Proc%6
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	LT {Upval(0, Proc%5, n), local(counter, 1)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	MOV {local(product, 0)} {T(0)}
+	RET {T(0)} {L1}
+L4
+	MOV {Upval(1, Proc%5, iter)} {T(0)}
+	MUL {local(counter, 1), local(product, 0)} {T(1)}
+	ADD {local(counter, 1), 1 Kint(0)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), -1 Kint(1)}
+	RET {T(0..)} {L1}
+L5
+define Proc%7
+L0 (entry)
+	CLOSURE {Proc%8} {T(0)}
+	MOV {T(0)} {local(B, 6)}
+	BR {L2}
+L1 (exit)
+L2
+	LE {local(k, 0), 0 Kint(0)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	MOV {local(x4, 4)} {T(1)}
+	CALL {T(1)} {T(1..), 1 Kint(1)}
+	MOV {local(x5, 5)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(1)}
+	ADD {T(1..), T(2..)} {T(0)}
+	RET {T(0)} {L1}
+L4
+	MOV {local(B, 6)} {T(0)}
+	CALL {T(0)} {T(0..), -1 Kint(2)}
+	RET {T(0..)} {L1}
+L5
+define Proc%8
+L0 (entry)
+	MOV {Upval(0, Proc%7, k)} {T(1)}
+	SUB {T(1), 1 Kint(0)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%7, k)}
+	MOV {Upval(1, Proc%1, A)} {T(0)}
+	MOV {Upval(0, Proc%7, k)} {T(1)}
+	MOV {Upval(2, Proc%7, B)} {T(2)}
+	MOV {Upval(3, Proc%7, x1)} {T(3)}
+	MOV {Upval(4, Proc%7, x2)} {T(4)}
+	MOV {Upval(5, Proc%7, x3)} {T(5)}
+	MOV {Upval(6, Proc%7, x4)} {T(6)}
+	CALL {T(0), T(1), T(2), T(3), T(4), T(5), T(6)} {T(0..), -1 Kint(1)}
+	RET {T(0..)} {L1}
+L1 (exit)
+define Proc%9
+L0 (entry)
+	RET {1 Kint(0)} {L1}
+L1 (exit)
+define Proc%10
+L0 (entry)
+	RET {-1 Kint(0)} {L1}
+L1 (exit)
+define Proc%11
+L0 (entry)
+	RET {-1 Kint(0)} {L1}
+L1 (exit)
+define Proc%12
+L0 (entry)
+	RET {1 Kint(0)} {L1}
+L1 (exit)
+define Proc%13
+L0 (entry)
+	RET {0 Kint(0)} {L1}
+L1 (exit)
+define Proc%14
+L0 (entry)
+	RET {1 Kint(0)} {L1}
+L1 (exit)
+define Proc%15
+L0 (entry)
+	RET {-1 Kint(0)} {L1}
+L1 (exit)
+define Proc%16
+L0 (entry)
+	RET {-1 Kint(0)} {L1}
+L1 (exit)
+define Proc%17
+L0 (entry)
+	RET {1 Kint(0)} {L1}
+L1 (exit)
+define Proc%18
+L0 (entry)
+	RET {0 Kint(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

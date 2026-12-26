@@ -5,7 +5,7 @@
 */
 
 /*
-** Portions Copyright (C) 2015-2020 Dibyendu Majumdar
+** Portions Copyright (C) 2015-2024 Dibyendu Majumdar
 */
 
 
@@ -882,7 +882,7 @@ LUA_API void ravi_get_integer_array_rawdata(lua_State *L, int idx, Ravi_IntegerA
  * implementation having array values starting at 0.
  * A slice must not attempt to release the data array as this is not owned by
  * it,
- * and in fact may point to garbage from a memory allocater's point of view.
+ * and in fact may point to garbage from a memory allocator's point of view.
  */
 LUA_API void ravi_create_slice(lua_State *L, int idx, unsigned int start,
                                unsigned int len) {
@@ -890,7 +890,6 @@ LUA_API void ravi_create_slice(lua_State *L, int idx, unsigned int start,
   RaviArray *slice;
   const char *errmsg = NULL;
   lua_lock(L);
-  /* The do-while loop here is just for error handling */
   parent = index2addr(L, idx);
   if (!ttistable(parent)) {
     errmsg = "integer[] or number[] expected";
@@ -901,7 +900,8 @@ LUA_API void ravi_create_slice(lua_State *L, int idx, unsigned int start,
     goto done;
   }
   RaviArray *orig = arrvalue(parent);
-  if (start < 1 || start + len > orig->len) {
+  unsigned int slice_len = start + len;
+  if (start < 1 || slice_len <= start || slice_len > orig->len) {
     errmsg = "cannot create a slice of given bounds";
     goto done;
   }
@@ -915,9 +915,10 @@ LUA_API void ravi_create_slice(lua_State *L, int idx, unsigned int start,
   api_incr_top(L);
   luaC_checkGC(L);
 done:
-  lua_unlock(L);
   if (errmsg)
     luaG_runerror(L, errmsg);
+  else
+    lua_unlock(L);
 }
 
 LUA_API int lua_getmetatable (lua_State *L, int objindex) {
@@ -1231,7 +1232,7 @@ LUA_API void lua_setuservalue (lua_State *L, int idx) {
   o = index2addr(L, idx);
   api_check(L, ttisfulluserdata(o), "full userdata expected");
   setuservalue(L, uvalue(o), L->top - 1);
-  luaC_barrier(L, gcvalue(o), L->top - 1);
+  luaC_barrier(L, gcvalue(o), L->top - 1); /* Note this is different from Lua 5.4 where userdata is treated like a table */
   L->top--;
   lua_unlock(L);
 }
@@ -1329,25 +1330,29 @@ LUA_API int lua_pcallk (lua_State *L, int nargs, int nresults, int errfunc,
   return status;
 }
 
+LUA_API void ravi_closure_setenv(lua_State* L) {
+  LClosure *f = clLvalue(L->top - 1);  /* get newly created function */
+  if (f->nupvalues >= 1) {  /* does it have an upvalue? */
+    /* get global table from registry */
+    Table *reg = hvalue(&G(L)->l_registry);
+    const TValue *gt = luaH_getint(reg, LUA_RIDX_GLOBALS);
+    /* set global table as 1st upvalue of 'f' (may be LUA_ENV) */
+    setobj(L, f->upvals[0]->v, gt);
+    luaC_upvalbarrier(L, f->upvals[0], gt);
+  }
+}
 
 LUA_API int lua_load (lua_State *L, lua_Reader reader, void *data,
                       const char *chunkname, const char *mode) {
   ZIO z;
   int status;
   lua_lock(L);
+  luaC_checkGC(L);
   if (!chunkname) chunkname = "?";
   luaZ_init(L, &z, reader, data);
   status = luaD_protectedparser(L, &z, chunkname, mode);
   if (status == LUA_OK) {  /* no errors? */
-    LClosure *f = clLvalue(L->top - 1);  /* get newly created function */
-    if (f->nupvalues >= 1) {  /* does it have an upvalue? */
-      /* get global table from registry */
-      Table *reg = hvalue(&G(L)->l_registry);
-      const TValue *gt = luaH_getint(reg, LUA_RIDX_GLOBALS);
-      /* set global table as 1st upvalue of 'f' (may be LUA_ENV) */
-      setobj(L, f->upvals[0]->v, gt);
-      luaC_upvalbarrier(L, f->upvals[0], gt);
-    }
+    ravi_closure_setenv(L);
   }
   lua_unlock(L);
   return status;
@@ -1381,16 +1386,18 @@ LUA_API int lua_gc (lua_State *L, int what, ...) {
   va_list argp;
   int res = 0;
   global_State *g = G(L);
+  if (g->gcstp & GCSTPGC)  /* internal stop? */
+    return -1;  /* all options are invalid when stopped */
   lua_lock(L);
   va_start(argp, what);
   switch (what) {
     case LUA_GCSTOP: {
-      g->gcrunning = 0;
+      g->gcstp = GCSTPUSR;  /* stopped by the user */
       break;
     }
     case LUA_GCRESTART: {
       luaE_setdebt(g, 0);
-      g->gcrunning = 1;
+      g->gcstp = 0;  /* (GCSTPGC must be already zero here) */
       break;
     }
     case LUA_GCCOLLECT: {
@@ -1409,8 +1416,8 @@ LUA_API int lua_gc (lua_State *L, int what, ...) {
     case LUA_GCSTEP: {
       int data = va_arg(argp, int);
       l_mem debt = 1;  /* =1 to signal that it did an actual step */
-      lu_byte oldrunning = g->gcrunning;
-      g->gcrunning = 1;  /* allow GC to run */
+      lu_byte oldstp = g->gcstp;
+      g->gcstp = 0;  /* allow GC to run (GCSTPGC must be zero here) */
       if (data == 0) {
         luaE_setdebt(g, 0);  /* do a basic step */
         luaC_step(L);
@@ -1420,7 +1427,7 @@ LUA_API int lua_gc (lua_State *L, int what, ...) {
         luaE_setdebt(g, debt);
         luaC_checkGC(L);
       }
-      g->gcrunning = oldrunning;  /* restore previous state */
+      g->gcstp = oldstp;  /* restore previous state */
       if (debt > 0 && g->gcstate == GCSpause)  /* end of cycle? */
         res = 1;  /* signal it */
       break;
@@ -1438,7 +1445,7 @@ LUA_API int lua_gc (lua_State *L, int what, ...) {
       break;
     }
     case LUA_GCISRUNNING: {
-      res = g->gcrunning;
+      res = gcrunning(g);
       break;
     }
     case LUA_GCGEN: {
@@ -1564,8 +1571,9 @@ LUA_API void *lua_newuserdata (lua_State *L, size_t size) {
 
 
 static const char *aux_upvalue (StkId fi, int n, TValue **val,
-                                CClosure **owner, UpVal **uv, ravitype_t *type) {
-  *type = RAVI_TANY;
+                                CClosure **owner, UpVal **uv, ravi_type_map *type, TString **usertype) {
+  *type = RAVI_TM_ANY;
+  *usertype = NULL;
   switch (ttype(fi)) {
     case LUA_TCCL: {  /* C closure */
       CClosure *f = clCvalue(fi);
@@ -1582,7 +1590,8 @@ static const char *aux_upvalue (StkId fi, int n, TValue **val,
       *val = f->upvals[n-1]->v;
       if (uv) *uv = f->upvals[n - 1];
       name = p->upvalues[n-1].name;
-      *type = p->upvalues[n - 1].ravi_type;
+      *type = p->upvalues[n - 1].ravi_type_map;
+      *usertype = p->upvalues[n - 1].usertype;
       return (name == NULL) ? "(*no name)" : getstr(name);
     }
     default: return NULL;  /* not a closure */
@@ -1592,10 +1601,11 @@ static const char *aux_upvalue (StkId fi, int n, TValue **val,
 
 LUA_API const char *lua_getupvalue (lua_State *L, int funcindex, int n) {
   const char *name;
-  ravitype_t type;
+  ravi_type_map type;
+  TString *usertype;
   TValue *val = NULL;  /* to avoid warnings */
   lua_lock(L);
-  name = aux_upvalue(index2addr(L, funcindex), n, &val, NULL, NULL, &type);
+  name = aux_upvalue(index2addr(L, funcindex), n, &val, NULL, NULL, &type, &usertype);
   if (name) {
     setobj2s(L, L->top, val);
     api_incr_top(L);
@@ -1604,38 +1614,29 @@ LUA_API const char *lua_getupvalue (lua_State *L, int funcindex, int n) {
   return name;
 }
 
-
 LUA_API const char *lua_setupvalue (lua_State *L, int funcindex, int n) {
   const char *name;
   TValue *val = NULL;  /* to avoid warnings */
   CClosure *owner = NULL;
   UpVal *uv = NULL;
   StkId fi;
-  ravitype_t type; /* RAVI upvalue type will be obtained if possible */
+  ravi_type_map type; /* RAVI upvalue type will be obtained if possible */
+  TString *usertype;
   lua_lock(L);
   fi = index2addr(L, funcindex);
   api_checknelems(L, 1);
-  name = aux_upvalue(fi, n, &val, &owner, &uv, &type);
+  name = aux_upvalue(fi, n, &val, &owner, &uv, &type, &usertype);
   if (name) {
     /* RAVI extension
     ** We need to ensure that this function does
     ** not subvert the types of local variables
     */
-    if (  type == RAVI_TNUMFLT 
-       || type == RAVI_TNUMINT 
-       || type == RAVI_TARRAYFLT 
-       || type == RAVI_TARRAYINT) {
-      StkId input = L->top - 1;
-      int compatible = 
-           (type == RAVI_TNUMFLT   && ttisfloat(input))
-        || (type == RAVI_TNUMINT   && ttisinteger(input))
-        || (type == RAVI_TARRAYFLT && ttisfarray(input))
-        || (type == RAVI_TARRAYINT && ttisiarray(input))
-        || (type == RAVI_TTABLE    && ttisLtable(input))
-        ;
-      if (!compatible)
-        name = NULL;
-    }
+  
+    StkId input = L->top - 1;
+    int compatible = raviV_checktype(L, input, type, usertype);
+          
+    if (!compatible)
+      name = NULL;
   }
   if (name) {
     L->top--;
@@ -1648,13 +1649,13 @@ LUA_API const char *lua_setupvalue (lua_State *L, int funcindex, int n) {
 }
 
 
-static UpVal **getupvalref (lua_State *L, int fidx, int n, LClosure **pf, ravitype_t *type) {
+static UpVal **getupvalref (lua_State *L, int fidx, int n, LClosure **pf, ravi_type_map *type) {
   LClosure *f;
   StkId fi = index2addr(L, fidx);
   api_check(L, ttisLclosure(fi), "Lua function expected");
   f = clLvalue(fi);
   api_check(L, (1 <= n && n <= f->p->sizeupvalues), "invalid upvalue index");
-  if (type) *type = f->p->upvalues[n - 1].ravi_type;
+  if (type) *type = f->p->upvalues[n - 1].ravi_type_map;
   if (pf) *pf = f;
   return &f->upvals[n - 1];  /* get its upvalue pointer */
 }
@@ -1682,10 +1683,10 @@ LUA_API void *lua_upvalueid (lua_State *L, int fidx, int n) {
 LUA_API void lua_upvaluejoin (lua_State *L, int fidx1, int n1,
                                             int fidx2, int n2) {
   LClosure *f1;
-  ravitype_t t1, t2;
+  ravi_type_map t1, t2;
   UpVal **up1 = getupvalref(L, fidx1, n1, &f1, &t1);
   UpVal **up2 = getupvalref(L, fidx2, n2, NULL, &t2);
-  if (t1 == t2) {
+  if (t1 == t2 && *up1 != *up2) {
     luaC_upvdeccount(L, *up1);
     *up1 = *up2;
     (*up1)->refcount++;

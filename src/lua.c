@@ -4,10 +4,6 @@
 ** See Copyright Notice in lua.h
 */
 
-#if USE_LLVM
-#include <ravi_llvm.h>
-#endif
-
 #define lua_c
 
 #include "lprefix.h"
@@ -17,7 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <ravi_jit.h>
+#include "ravi_jit.h"
 
 #include "lua.h"
 

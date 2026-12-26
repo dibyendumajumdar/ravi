@@ -1,20 +1,30 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2018-2020 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 */
 
 #include "../mirc.h"
-#include "mirc-x86_64-linux.h"
 
-static const char *standard_includes[] = {mirc, x86_64_mirc};
+#ifndef _WIN32
+#include "mirc_x86_64_linux.h"
+#else
+#include "mirc_x86_64_win.h"
+#endif
 
-static const char *standard_include_dirs[] = {"include/mirc/", "include/mirc/x86-64/"};
+#include "mirc_x86_64_float.h"
+#include "mirc_x86_64_limits.h"
+#include "mirc_x86_64_stdarg.h"
+#include "mirc_x86_64_stdint.h"
+#include "mirc_x86_64_stddef.h"
+
+static string_include_t standard_includes[]
+  = {{NULL, mirc}, {NULL, x86_64_mirc}, TARGET_STD_INCLUDES};
 
 #define MAX_ALIGNMENT 16
 
 #define ADJUST_VAR_ALIGNMENT(c2m_ctx, align, type) x86_adjust_var_alignment (c2m_ctx, align, type)
 
 static int x86_adjust_var_alignment (c2m_ctx_t c2m_ctx, int align, struct type *type) {
-  /* see https://www.uclibc.org/docs/psABI-x86_64.pdf */
+  /* see https://gitlab.com/x86-psABIs/x86-64-ABI */
   if (type->mode == TM_ARR && raw_type_size (c2m_ctx, type) >= 16) return 16;
   return align;
 }

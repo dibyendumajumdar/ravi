@@ -1,0 +1,23 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	MOVf {5E-1 Kflt(0)} {Tflt(0)}
+	MOVi {1 Kint(0)} {Tint(0)}
+	MOVi {2 Kint(1)} {Tint(1)}
+	NEWFARRAY {T(0)}
+	FAPUTfv {4E0 Kflt(1)} {T(0), 1 Kint(0)}
+	FAPUTfv {6E0 Kflt(2)} {T(0), 2 Kint(1)}
+	MOV {T(0)} {local(a, 0)}
+	FAGETik {local(a, 0), Tint(0)} {Tflt(2)}
+	FAGETik {local(a, 0), Tint(1)} {Tflt(4)}
+	MULff {Tflt(0), Tflt(4)} {Tflt(3)}
+	ADDff {Tflt(2), Tflt(3)} {Tflt(1)}
+	FAPUTfv {Tflt(1)} {local(a, 0), Tint(0)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	FAGETik {local(a, 0), Tint(0)} {Tflt(1)}
+	EQff {Tflt(1), 7E0 Kflt(3)} {Tbool(2)}
+	CALL {T(0), Tbool(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+
+==== 1 chunks compiled

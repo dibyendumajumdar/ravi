@@ -1,0 +1,33 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(x, 0)}
+	MOV {local(x, 0)} {T(0)}
+	CALL {T(0)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	CLOSURE {Proc%3} {T(0)}
+	MOV {T(0)} {local(tryme, 0)}
+	MOV {local(tryme, 0)} {T(0)}
+	CALL {T(0)} {T(0..), 2 Kint(0)}
+	TOINT {T(0[0..])}
+	MOVi {T(0[0..])} {Tint(0)}
+	TOINT {T(1[0..])}
+	MOVi {T(1[0..])} {Tint(1)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	ADDii {Tint(0), Tint(1)} {Tint(3)}
+	EQii {Tint(3), 11 Kint(1)} {Tbool(2)}
+	CALL {T(0), Tbool(2)} {T(0..), 1 Kint(2)}
+	RET {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	MOVi {5 Kint(0)} {Tint(0)}
+	MOVi {6 Kint(1)} {Tint(1)}
+	RET {Tint(0), Tint(1)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

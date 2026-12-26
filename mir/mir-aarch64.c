@@ -1,10 +1,30 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2018-2020 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 */
 
-#define VA_LIST_IS_ARRAY_P 0
+#include "mir-aarch64.h"
 
-// _MIR_get_thunk, _MIR_redirect_thunk, _MIR_get_interp_shim, _MIR_get_ff_call, _MIR_get_wrapper
+/* x31 - sp; x30 - link reg; x29 - fp; x0-x7, v0-v7 - arg/result regs;
+   x19-x29, v8-v15 - callee-saved (only bottom 64-bits are saved for v8-v15);
+   x9-x15, v0-v7, v16-v31 - temp regs
+   x8 - indirect result location address
+   stack is 16-byte aligned
+
+   Apple M1 ABI specific:
+   o long double is double (64-bit)
+   o va_list is a pointer
+   o all varargs are passed only on stack
+   o reg x18 is reserved
+   o empty struct args are ignored
+*/
+
+/* Any small plain MIR_T_BLK arg (up to two quadwords) is passed in
+   *fully* regs or on the stack (w/o address); larger plain MIR_T_BLK
+   args are put on the stack and their address is passed instead.
+   HFA block types (MIR_T_BLK+1..3) are passed by value in FP regs or
+   on the stack. First RBLK arg is passed in r8. Other RBLK
+   independently of size is always passed by address as a usual
+   argument.  */
 
 void *_MIR_get_bstart_builtin (MIR_context_t ctx) {
   static const uint32_t bstart_code[] = {
@@ -22,6 +42,12 @@ void *_MIR_get_bend_builtin (MIR_context_t ctx) {
   return _MIR_publish_code (ctx, (uint8_t *) bend_code, sizeof (bend_code));
 }
 
+#define VA_LIST_IS_ARRAY_P 0
+#if defined(__APPLE__)
+struct aarch64_va_list {
+  uint64_t *arg_area;
+};
+#else
 struct aarch64_va_list {
   /* address following the last (highest addressed) named incoming
      argument on the stack, rounded upwards to a multiple of 8 bytes,
@@ -39,10 +65,23 @@ struct aarch64_va_list {
   int __gr_offs; /* set to 0 – ((8 – named_gr) * 8) */
   int __vr_offs; /* set to 0 – ((8 – named_vr) * 16) */
 };
+#endif
 
 void *va_arg_builtin (void *p, uint64_t t) {
   struct aarch64_va_list *va = p;
   MIR_type_t type = t;
+#if defined(__APPLE__)
+  void *a = va->arg_area;
+
+  if (type == MIR_T_LD && __SIZEOF_LONG_DOUBLE__ == 16) {
+    va->arg_area += 2;
+  } else {
+    va->arg_area++;
+  }
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+  if (type == MIR_T_F || type == MIR_T_I32) a = (char *) a + 4; /* 2nd word of doubleword */
+#endif
+#else
   int fp_p = type == MIR_T_F || type == MIR_T_D || type == MIR_T_LD;
   void *a;
 
@@ -53,14 +92,81 @@ void *va_arg_builtin (void *p, uint64_t t) {
     a = (char *) va->__gr_top + va->__gr_offs;
     va->__gr_offs += 8;
   } else {
-    if (type == MIR_T_LD) va->__stack = (void *) (((uint64_t) va->__stack + 15) % 16);
+    if (type == MIR_T_LD && __SIZEOF_LONG_DOUBLE__ == 16)
+      va->__stack = (void *) (((uint64_t) va->__stack + 15) / 16 * 16);
     a = va->__stack;
-    va->__stack = (char *) va->__stack + (type == MIR_T_LD ? 16 : 8);
+    va->__stack
+      = (char *) va->__stack + (type == MIR_T_LD && __SIZEOF_LONG_DOUBLE__ == 16 ? 16 : 8);
   }
+#endif
   return a;
 }
 
-void va_start_interp_builtin (MIR_context_t ctx, void *p, void *a) {
+void va_block_arg_builtin (void *res, void *p, size_t s, uint64_t ncase) {
+  struct aarch64_va_list *va = p;
+  MIR_type_t type = (MIR_type_t) (MIR_T_BLK + ncase);
+  size_t hfa_n = target_hfa_members (type, s);
+#if defined(__APPLE__)
+  void *a = (void *) va->arg_area;
+  if (hfa_n != 0) { /* HFAs are passed by value on the stack */
+    va->arg_area += target_hfa_stack_size (type, s) / sizeof (uint64_t);
+    if (res != NULL) memcpy (res, a, s);
+    return;
+  }
+  if (s <= 2 * 8) {
+    va->arg_area += (s + sizeof (uint64_t) - 1) / sizeof (uint64_t);
+  } else {
+    a = *(void **) a;
+    va->arg_area++;
+  }
+  if (res != NULL) memcpy (res, a, s);
+#else
+  void *a;
+  long size = (s + 7) / 8 * 8;
+
+  if (hfa_n != 0) {
+    /* An HFA is in the FP reg save area (one 16-byte slot per member) if all its
+       members fit, otherwise on the stack in memory layout; __vr_offs advances
+       either way, as in GCC.  */
+    size_t el_size = target_hfa_el_size (type);
+    int offs = va->__vr_offs;
+
+    if (offs < 0) {
+      va->__vr_offs = offs + 16 * (int) hfa_n;
+      if (va->__vr_offs <= 0) {
+        if (res != NULL)
+          for (size_t n = 0; n < hfa_n; n++)
+            memcpy ((char *) res + n * el_size, (char *) va->__vr_top + offs + 16 * n, el_size);
+        return;
+      }
+    }
+    if (el_size == 16) va->__stack = (void *) (((uint64_t) va->__stack + 15) / 16 * 16);
+    a = va->__stack;
+    va->__stack = (char *) va->__stack + target_hfa_stack_size (type, s);
+    if (res != NULL) memcpy (res, a, s);
+    return;
+  }
+  if (size <= 2 * 8 && va->__gr_offs + size > 0) { /* not enough regs to pass: */
+    a = va->__stack;
+    va->__stack = (char *) va->__stack + size;
+    va->__gr_offs += size;
+    if (res != NULL) memcpy (res, a, s);
+    return;
+  }
+  if (size > 2 * 8) size = 8;
+  if (va->__gr_offs < 0) {
+    a = (char *) va->__gr_top + va->__gr_offs;
+    va->__gr_offs += size;
+  } else {
+    a = va->__stack;
+    va->__stack = (char *) va->__stack + size;
+  }
+  if (s > 2 * 8) a = *(void **) a; /* address */
+  if (res != NULL) memcpy (res, a, s);
+#endif
+}
+
+void va_start_interp_builtin (MIR_context_t ctx MIR_UNUSED, void *p, void *a) {
   struct aarch64_va_list *va = p;
   va_list *vap = a;
 
@@ -68,9 +174,9 @@ void va_start_interp_builtin (MIR_context_t ctx, void *p, void *a) {
   *va = *(struct aarch64_va_list *) vap;
 }
 
-void va_end_interp_builtin (MIR_context_t ctx, void *p) {}
+void va_end_interp_builtin (MIR_context_t ctx MIR_UNUSED, void *p MIR_UNUSED) {}
 
-static int setup_imm64_insns (MIR_context_t ctx, uint32_t *to, int reg, uint64_t imm64) {
+static int setup_imm64_insns (uint32_t *to, int reg, uint64_t imm64) {
   /* xd=imm64 */
   static const uint32_t imm64_pat[] = {
     0xd2800000, /*  0: mov xd, xxxx(0-15) */
@@ -88,26 +194,28 @@ static int setup_imm64_insns (MIR_context_t ctx, uint32_t *to, int reg, uint64_t
   return sizeof (imm64_pat) / sizeof (uint32_t);
 }
 
-static void push_insns (MIR_context_t ctx, const uint32_t *pat, size_t pat_len) {
+static uint8_t *push_insns (VARR (uint8_t) * insn_varr, const uint32_t *pat, size_t pat_len) {
   uint8_t *p = (uint8_t *) pat;
 
-  for (size_t i = 0; i < pat_len; i++) VARR_PUSH (uint8_t, machine_insns, p[i]);
+  for (size_t i = 0; i < pat_len; i++) VARR_PUSH (uint8_t, insn_varr, p[i]);
+  return VARR_ADDR (uint8_t, insn_varr) + VARR_LENGTH (uint8_t, insn_varr) - pat_len;
 }
 
-static size_t gen_mov_addr (MIR_context_t ctx, int reg, void *addr) {
+static size_t gen_mov_addr (VARR (uint8_t) * insn_varr, int reg, void *addr) {
   uint32_t insns[4];
-  int insns_num = setup_imm64_insns (ctx, insns, reg, (uint64_t) addr);
+  int insns_num = setup_imm64_insns (insns, reg, (uint64_t) addr);
 
   mir_assert (insns_num == 4 && sizeof (insns) == insns_num * sizeof (uint32_t));
-  push_insns (ctx, insns, insns_num * sizeof (uint32_t));
+  push_insns (insn_varr, insns, insns_num * sizeof (uint32_t));
   return insns_num * sizeof (uint32_t);
 }
 
 #define BR_OFFSET_BITS 26
 #define MAX_BR_OFFSET (1 << (BR_OFFSET_BITS - 1)) /* 1 for sign */
-#define BR_OFFSET_MASK (~(-1 << BR_OFFSET_BITS))
+#define BR_OFFSET_MASK (~(-1u << BR_OFFSET_BITS))
 
-static void gen_call_addr (MIR_context_t ctx, void *base_addr, int temp_reg, void *call_addr) {
+static void gen_call_addr (VARR (uint8_t) * insn_varr, void *base_addr, int temp_reg,
+                           void *call_addr) {
   static const uint32_t call_pat1 = 0x94000000; /* bl x */
   static const uint32_t call_pat2 = 0xd63f0000; /* blr x */
   uint32_t insn;
@@ -117,75 +225,131 @@ static void gen_call_addr (MIR_context_t ctx, void *base_addr, int temp_reg, voi
   if (base_addr != NULL && -(int64_t) MAX_BR_OFFSET <= offset && offset < (int64_t) MAX_BR_OFFSET) {
     insn = call_pat1 | ((uint32_t) offset & BR_OFFSET_MASK);
   } else {
-    gen_mov_addr (ctx, temp_reg, call_addr);
+    gen_mov_addr (insn_varr, temp_reg, call_addr);
     insn = call_pat2 | (temp_reg << 5);
   }
-  push_insns (ctx, &insn, sizeof (insn));
+  push_insns (insn_varr, &insn, sizeof (insn));
 }
 
-#define NOP 0xd503201f
-
 void *_MIR_get_thunk (MIR_context_t ctx) {
-  int pat[5] = {NOP, NOP, NOP, NOP, NOP}; /* maximal size thunk -- see _MIR_redirect_thunk */
+  /* maximal size thunk -- see _MIR_redirect_thunk */
+  int pat[4] = {TARGET_NOP, TARGET_NOP, TARGET_NOP, TARGET_NOP};
 
   return _MIR_publish_code (ctx, (uint8_t *) pat, sizeof (pat));
 }
 
-void _MIR_redirect_thunk (MIR_context_t ctx, void *thunk, void *to) {
-  static const uint32_t branch_pat1 = 0xd61f0120; /* br x9 */
+/* The far form clobbers x<temp_reg>: callers must pick a register that holds
+   nothing live at the redirect site.  */
+static void redirect_thunk_by_reg (MIR_context_t ctx, void *thunk, void *to,
+                                   unsigned temp_reg) {
   static const uint32_t branch_pat2 = 0x14000000; /* b x */
   int64_t offset = (uint32_t *) to - (uint32_t *) thunk;
-  uint32_t code[5];
+  uint32_t code[4];
 
   mir_assert (((uint64_t) thunk & 0x3) == 0 && ((uint64_t) to & 0x3) == 0); /* alignment */
   if (-(int64_t) MAX_BR_OFFSET <= offset && offset < (int64_t) MAX_BR_OFFSET) {
     code[0] = branch_pat2 | ((uint32_t) offset & BR_OFFSET_MASK);
     _MIR_change_code (ctx, thunk, (uint8_t *) &code[0], sizeof (code[0]));
   } else {
-    int n = setup_imm64_insns (ctx, code, 9, (uint64_t) to);
-
-    mir_assert (n == 4);
-    code[4] = branch_pat1;
+    code[0] = 0x58000040 | temp_reg;        /* ldr x<temp_reg>,8 (pc-relative) */
+    code[1] = 0xd61f0000 | (temp_reg << 5); /* br x<temp_reg> */
+    *(void **) &code[2] = to;
     _MIR_change_code (ctx, thunk, (uint8_t *) code, sizeof (code));
   }
 }
 
-/* save r0-r7, v0-v7 */
+void _MIR_redirect_thunk (MIR_context_t ctx, void *thunk, void *to) {
+  redirect_thunk_by_reg (ctx, thunk, to, 9);
+}
+
+void *_MIR_get_thunk_addr (MIR_context_t ctx MIR_UNUSED, void *thunk) {
+  void *addr;
+  int short_p = (*(uint32_t *) thunk >> BR_OFFSET_BITS) == 0x5;
+  if (short_p) {
+    int32_t offset = *(uint32_t *) thunk & BR_OFFSET_MASK;
+    addr = (uint8_t *) thunk + ((offset << (32 - BR_OFFSET_BITS)) >> (30 - BR_OFFSET_BITS));
+  } else {
+    addr = *(void **) ((char *) thunk + 8);
+  }
+  return addr;
+}
+
+static void gen_blk_mov (VARR (uint8_t) * insn_varr, uint32_t offset, uint32_t addr_offset,
+                         uint32_t qwords, uint32_t addr_reg) {
+  static const uint32_t blk_mov_pat[] = {
+    /* 0:*/ 0xf940026c,  /* ldr x12, [x19,<addr_offset>]*/
+    /* 4:*/ 0x910003e0,  /* add <addr_reg>, sp, <offset>*/
+    /* 8:*/ 0xd280000b,  /* mov x11, 0*/
+    /* c:*/ 0xd280000e,  /* mov x14, <qwords>*/
+    /* 10:*/ 0xf86c696a, /* ldr x10, [x11,x12]*/
+    /* 14:*/ 0xd10005ce, /* sub x14, x14, #0x1*/
+    /* 18:*/ 0xf820696a, /* str x10, [x11,<addr_reg>x13]*/
+    /* 1c:*/ 0xf10001df, /* cmp x14, 0*/
+    /* 20:*/ 0x9100216b, /* add x11, x11, 8*/
+    /* 24:*/ 0x54ffff61, /* b.ne 10 */
+  };
+  if (qwords == 0) {
+    uint32_t pat = 0x910003e0 | addr_reg | (offset << 10); /* add <add_reg>, sp, <offset>*/
+    push_insns (insn_varr, &pat, sizeof (pat));
+  } else {
+    uint32_t *addr = (uint32_t *) push_insns (insn_varr, blk_mov_pat, sizeof (blk_mov_pat));
+    mir_assert (offset < (1 << 12) && addr_offset % 8 == 0 && (addr_offset >> 3) < (1 << 12));
+    mir_assert (addr_reg < 32 && qwords < (1 << 16));
+    addr[0] |= (addr_offset >> 3) << 10;
+    addr[1] |= addr_reg | (offset << 10);
+    addr[3] |= qwords << 5;
+    addr[6] |= addr_reg << 16;
+  }
+}
+
 static const uint32_t save_insns[] = {
+  /* save r0-r8,v0-v7 */
   0xa9bf1fe6, /* stp R6, R7, [SP, #-16]! */
   0xa9bf17e4, /* stp R4, R5, [SP, #-16]! */
   0xa9bf0fe2, /* stp R2, R3, [SP, #-16]! */
   0xa9bf07e0, /* stp R0, R1, [SP, #-16]! */
+  0xd10043ff, /* sub SP, SP, #16 */
+  0xf90007e8, /* str x8, [SP, #8] */
   0xadbf1fe6, /* stp Q6, Q7, [SP, #-32]! */
   0xadbf17e4, /* stp Q4, Q5, [SP, #-32]! */
   0xadbf0fe2, /* stp Q2, Q3, [SP, #-32]! */
   0xadbf07e0, /* stp Q0, Q1, [SP, #-32]! */
 };
-
 static const uint32_t restore_insns[] = {
+  /* restore r0-r8,v0-v7 */
   0xacc107e0, /* ldp Q0, Q1, SP, #32 */
   0xacc10fe2, /* ldp Q2, Q3, SP, #32 */
   0xacc117e4, /* ldp Q4, Q5, SP, #32 */
   0xacc11fe6, /* ldp Q6, Q7, SP, #32 */
+  0xf94007e8, /* ldr x8, [SP, #8] */
+  0x910043ff, /* add SP, SP, #16 */
   0xa8c107e0, /* ldp R0, R1, SP, #16 */
   0xa8c10fe2, /* ldp R2, R3, SP, #16 */
   0xa8c117e4, /* ldp R4, R5, SP, #16 */
   0xa8c11fe6, /* ldp R6, R7, SP, #16 */
 };
 
-static const uint32_t ld_pat = 0xf9400260;   /* ldr x, [x19], offset */
-static const uint32_t lds_pat = 0xbd400260;  /* ldr s, [x19], offset */
-static const uint32_t ldd_pat = 0xfd400260;  /* ldr d, [x19], offset */
-static const uint32_t ldld_pat = 0x3dc00260; /* ldr q, [x19], offset */
+static const uint32_t ld_pat = 0xf9400260;     /* ldr x, [x19], offset */
+static const uint32_t lds_pat = 0xbd400260;    /* ldr s, [x19], offset */
+static const uint32_t ldd_pat = 0xfd400260;    /* ldr d, [x19], offset */
+static const uint32_t ldld_pat = 0x3dc00260;   /* ldr q, [x19], offset */
+static const uint32_t gen_ld_pat = 0xf9400000; /* ldr x, [xn|sp], offset */
+
+static const uint32_t st_pat = 0xf9000000;   /* str x, [xn|sp], offset */
+static const uint32_t sts_pat = 0xbd000000;  /* str s, [xn|sp], offset */
+static const uint32_t std_pat = 0xfd000000;  /* str d, [xn|sp], offset */
+static const uint32_t stld_pat = 0x3d800000; /* str q, [xn|sp], offset */
 
 /* Generation: fun (fun_addr, res_arg_addresses):
    push x19, x30; sp-=sp_offset; x9=fun_addr; x19=res/arg_addrs
-   x8=mem[x19,<offset>]; (arg_reg=mem[x8] or x8=mem[x8];mem[sp,sp_offset]=x8) ...
+   x10=mem[x19,<offset>]; (arg_reg=mem[x10](or addr of blk copy on the stack)
+                          or x10=mem[x10] or x13=addr of blk copy on the stack;
+                             mem[sp,sp_offset]=x10|x13) ...
    call fun_addr; sp+=offset
-   x8=mem[x19,<offset>]; res_reg=mem[x8]; ...
+   x10=mem[x19,<offset>]; res_reg=mem[x10]; ...
    pop x19, x30; ret x30. */
 void *_MIR_get_ff_call (MIR_context_t ctx, size_t nres, MIR_type_t *res_types, size_t nargs,
-                        MIR_type_t *arg_types, int vararg_p) {
+                        _MIR_arg_desc_t *arg_descs, size_t arg_vars_num MIR_UNUSED) {
   static const uint32_t prolog[] = {
     0xa9bf7bf3, /* stp x19,x30,[sp, -16]! */
     0xd10003ff, /* sub sp,sp,<sp_offset> */
@@ -200,73 +364,181 @@ void *_MIR_get_ff_call (MIR_context_t ctx, size_t nres, MIR_type_t *res_types, s
     0xa8c17bf3, /* ldp x19,x30,[sp],16 */
     0xd65f03c0, /* ret x30 */
   };
-  static const uint32_t st_pat = 0xf9000000;   /* str x, [xn|sp], offset */
-  static const uint32_t sts_pat = 0xbd000000;  /* str s, [xn|sp], offset */
-  static const uint32_t std_pat = 0xfd000000;  /* str d, [xn|sp], offset */
-  static const uint32_t stld_pat = 0x3d800000; /* str q, [xn|sp], offset */
-  uint32_t n_xregs = 0, n_vregs = 0, sp_offset = 0, pat, offset_imm, scale, sp = 31;
-  uint32_t *addr;
-  const uint32_t temp_reg = 8; /* x8 or v9 */
+  MIR_type_t type;
+  uint32_t n_xregs = 0, n_vregs = 0, sp_offset = 0, blk_offset = 0, pat, offset_imm, scale;
+  uint32_t sp = 31, addr_reg, qwords;
+  size_t hfa_n;
+  const uint32_t temp_reg = 10; /* x10 */
+  VARR (uint8_t) * code;
+  void *res;
 
-  VARR_TRUNC (uint8_t, machine_insns, 0);
-  push_insns (ctx, prolog, sizeof (prolog));
-  mir_assert (sizeof (long double) == 16);
+  VARR_CREATE (uint8_t, code, ctx->alloc, 128);
+  mir_assert (__SIZEOF_LONG_DOUBLE__ == 8 || __SIZEOF_LONG_DOUBLE__ == 16);
+  for (size_t i = 0; i < nargs; i++) { /* calculate offset for blk params */
+#if defined(__APPLE__)                 /* all varargs are passed on stack */
+    if (i == arg_vars_num) n_xregs = n_vregs = 8;
+#endif
+    type = arg_descs[i].type;
+    if ((hfa_n = target_hfa_members (type, arg_descs[i].size)) != 0) {
+      if (n_vregs + hfa_n <= 8) {
+        n_vregs += hfa_n;
+      } else { /* on the stack in memory layout: */
+        n_vregs = 8;
+        if (target_hfa_el_size (type) == 16) blk_offset = (blk_offset + 15) / 16 * 16;
+        blk_offset += target_hfa_stack_size (type, arg_descs[i].size);
+      }
+    } else if ((MIR_T_I8 <= type && type <= MIR_T_U64) || type == MIR_T_P
+               || MIR_all_blk_type_p (type)) {
+      if (MIR_blk_type_p (type) && (qwords = (arg_descs[i].size + 7) / 8) <= 2) {
+        if (n_xregs + qwords > 8) blk_offset += qwords * 8;
+        n_xregs += qwords;
+      } else {
+        if (n_xregs++ >= 8) blk_offset += 8;
+      }
+    } else if (type == MIR_T_F || type == MIR_T_D || type == MIR_T_LD) {
+      if (n_vregs++ >= 8) blk_offset += type == MIR_T_LD && __SIZEOF_LONG_DOUBLE__ == 16 ? 16 : 8;
+    } else {
+      MIR_get_error_func (ctx) (MIR_call_op_error, "wrong type of arg value");
+    }
+  }
+  blk_offset = (blk_offset + 15) / 16 * 16;
+  push_insns (code, prolog, sizeof (prolog));
+  n_xregs = n_vregs = 0;
   for (size_t i = 0; i < nargs; i++) { /* args */
-    scale = arg_types[i] == MIR_T_F ? 2 : arg_types[i] == MIR_T_LD ? 4 : 3;
+#if defined(__APPLE__)                 /* all varargs are passed on stack */
+    if (i == arg_vars_num) n_xregs = n_vregs = 8;
+#endif
+    type = arg_descs[i].type;
+    scale = type == MIR_T_F ? 2 : type == MIR_T_LD && __SIZEOF_LONG_DOUBLE__ == 16 ? 4 : 3;
     offset_imm = (((i + nres) * sizeof (long double) << 10)) >> scale;
-    if ((MIR_T_I8 <= arg_types[i] && arg_types[i] <= MIR_T_U64) || arg_types[i] == MIR_T_P) {
-      if (n_xregs < 8) {
+    if ((hfa_n = target_hfa_members (type, arg_descs[i].size)) != 0) {
+      size_t el_size = target_hfa_el_size (type);
+      /* ldr s|d|q, [xn], offset: */
+      uint32_t ld_el_pat = el_size == 4 ? 0xbd400000 : el_size == 8 ? 0xfd400000 : 0x3dc00000;
+
+      addr_reg = 13;
+      pat = ld_pat | offset_imm | addr_reg; /* x13 = block address */
+      push_insns (code, &pat, sizeof (pat));
+      if (n_vregs + hfa_n <= 8) { /* members in consecutive FP arg regs: */
+        for (uint32_t n = 0; n < hfa_n; n++) {
+          pat = ld_el_pat | (n << 10) | (addr_reg << 5) | n_vregs++;
+          push_insns (code, &pat, sizeof (pat));
+        }
+      } else { /* copy it to the stack in memory layout: */
+        n_vregs = 8;
+        if (el_size == 16) sp_offset = (sp_offset + 15) / 16 * 16;
+        qwords = (uint32_t) target_hfa_stack_size (type, arg_descs[i].size) / 8;
+        for (uint32_t n = 0; n < qwords; n++) {
+          pat = gen_ld_pat | (n << 10) | temp_reg | (addr_reg << 5);
+          push_insns (code, &pat, sizeof (pat));
+          pat = st_pat | ((sp_offset >> 3) << 10) | temp_reg | (sp << 5);
+          push_insns (code, &pat, sizeof (pat));
+          sp_offset += 8;
+        }
+      }
+    } else if (MIR_blk_type_p (type)) {
+      qwords = (arg_descs[i].size + 7) / 8;
+      if (qwords <= 2) {
+        addr_reg = 13;
+        pat = ld_pat | offset_imm | addr_reg;
+        push_insns (code, &pat, sizeof (pat));
+        if (n_xregs + qwords <= 8) {
+          for (uint32_t n = 0; n < qwords; n++) {
+            pat = gen_ld_pat | (((n * 8) >> scale) << 10) | (n_xregs + n) | (addr_reg << 5);
+            push_insns (code, &pat, sizeof (pat));
+          }
+        } else {
+          for (uint32_t n = 0; n < qwords; n++) {
+            pat = gen_ld_pat | (((n * 8) >> scale) << 10) | temp_reg | (addr_reg << 5);
+            push_insns (code, &pat, sizeof (pat));
+            pat = st_pat | ((sp_offset >> scale) << 10) | temp_reg | (sp << 5);
+            push_insns (code, &pat, sizeof (pat));
+            sp_offset += 8;
+          }
+        }
+        n_xregs += qwords;
+      } else {
+        addr_reg = n_xregs < 8 ? n_xregs : 13;
+        gen_blk_mov (code, blk_offset, (i + nres) * sizeof (long double), qwords, addr_reg);
+        blk_offset += qwords * 8;
+        if (n_xregs++ >= 8) {
+          pat = st_pat | ((sp_offset >> scale) << 10) | addr_reg | (sp << 5);
+          push_insns (code, &pat, sizeof (pat));
+          sp_offset += 8;
+        }
+      }
+    } else if ((MIR_T_I8 <= type && type <= MIR_T_U64) || type == MIR_T_P || type == MIR_T_RBLK) {
+      if (type == MIR_T_RBLK && i == 0) {
+        pat = ld_pat | offset_imm | 8; /* x8 - hidden result address */
+      } else if (n_xregs < 8) {
         pat = ld_pat | offset_imm | n_xregs++;
       } else {
         pat = ld_pat | offset_imm | temp_reg;
-        push_insns (ctx, &pat, sizeof (pat));
+        push_insns (code, &pat, sizeof (pat));
         pat = st_pat | ((sp_offset >> scale) << 10) | temp_reg | (sp << 5);
         sp_offset += 8;
       }
-      push_insns (ctx, &pat, sizeof (pat));
-    } else if (arg_types[i] == MIR_T_F || arg_types[i] == MIR_T_D || arg_types[i] == MIR_T_LD) {
-      pat = arg_types[i] == MIR_T_F ? lds_pat : arg_types[i] == MIR_T_D ? ldd_pat : ldld_pat;
+      push_insns (code, &pat, sizeof (pat));
+    } else if (type == MIR_T_F || type == MIR_T_D || type == MIR_T_LD) {
+      pat = type == MIR_T_F                                  ? lds_pat
+            : type == MIR_T_D || __SIZEOF_LONG_DOUBLE__ == 8 ? ldd_pat
+                                                             : ldld_pat;
       if (n_vregs < 8) {
         pat |= offset_imm | n_vregs++;
       } else {
-        if (arg_types[i] == MIR_T_LD) sp_offset = (sp_offset + 15) % 16;
+        if (type == MIR_T_LD && __SIZEOF_LONG_DOUBLE__ == 16)
+          sp_offset = (sp_offset + 15) / 16 * 16;
         pat |= offset_imm | temp_reg;
-        push_insns (ctx, &pat, sizeof (pat));
-        pat = arg_types[i] == MIR_T_F ? sts_pat : arg_types[i] == MIR_T_D ? std_pat : stld_pat;
+        push_insns (code, &pat, sizeof (pat));
+        pat = type == MIR_T_F                                  ? sts_pat
+              : type == MIR_T_D || __SIZEOF_LONG_DOUBLE__ == 8 ? std_pat
+                                                               : stld_pat;
         pat |= ((sp_offset >> scale) << 10) | temp_reg | (sp << 5);
-        sp_offset += arg_types[i] == MIR_T_LD ? 16 : 8;
+        sp_offset += type == MIR_T_LD && __SIZEOF_LONG_DOUBLE__ == 16 ? 16 : 8;
       }
-      push_insns (ctx, &pat, sizeof (pat));
+      push_insns (code, &pat, sizeof (pat));
     } else {
-      (*error_func) (MIR_call_op_error, "wrong type of arg value");
+      MIR_get_error_func (ctx) (MIR_call_op_error, "wrong type of arg value");
     }
   }
   sp_offset = (sp_offset + 15) / 16 * 16;
+  blk_offset = (blk_offset + 15) / 16 * 16;
+  if (blk_offset != 0) sp_offset = blk_offset;
   mir_assert (sp_offset < (1 << 12));
-  ((uint32_t *) VARR_ADDR (uint8_t, machine_insns))[1] |= sp_offset << 10; /* sub sp,sp,<offset> */
-  push_insns (ctx, call_end, sizeof (call_end));
-  ((uint32_t *) (VARR_ADDR (uint8_t, machine_insns) + VARR_LENGTH (uint8_t, machine_insns)))[-1]
-    |= sp_offset << 10;
+  ((uint32_t *) VARR_ADDR (uint8_t, code))[1] |= sp_offset << 10; /* sub sp,sp,<offset> */
+  push_insns (code, call_end, sizeof (call_end));
+  ((uint32_t *) (VARR_ADDR (uint8_t, code) + VARR_LENGTH (uint8_t, code)))[-1] |= sp_offset << 10;
   n_xregs = n_vregs = 0;
   for (size_t i = 0; i < nres; i++) { /* results */
     offset_imm = i * sizeof (long double) << 10;
-    offset_imm >>= res_types[i] == MIR_T_F ? 2 : res_types[i] == MIR_T_D ? 3 : 4;
     if (((MIR_T_I8 <= res_types[i] && res_types[i] <= MIR_T_U64) || res_types[i] == MIR_T_P)
         && n_xregs < 8) {
+      offset_imm >>= 3;
       pat = st_pat | offset_imm | n_xregs++ | (19 << 5);
-      push_insns (ctx, &pat, sizeof (pat));
+      push_insns (code, &pat, sizeof (pat));
     } else if ((res_types[i] == MIR_T_F || res_types[i] == MIR_T_D || res_types[i] == MIR_T_LD)
                && n_vregs < 8) {
-      pat = res_types[i] == MIR_T_F ? sts_pat : res_types[i] == MIR_T_D ? std_pat : stld_pat;
+      offset_imm >>= res_types[i] == MIR_T_F                                  ? 2
+                     : res_types[i] == MIR_T_D || __SIZEOF_LONG_DOUBLE__ == 8 ? 3
+                                                                              : 4;
+      pat = res_types[i] == MIR_T_F                                  ? sts_pat
+            : res_types[i] == MIR_T_D || __SIZEOF_LONG_DOUBLE__ == 8 ? std_pat
+                                                                     : stld_pat;
       pat |= offset_imm | n_vregs++ | (19 << 5);
-      push_insns (ctx, &pat, sizeof (pat));
+      push_insns (code, &pat, sizeof (pat));
     } else {
-      (*error_func) (MIR_ret_error, "x86-64 can not handle this combination of return values");
+      MIR_get_error_func (ctx) (MIR_ret_error,
+                                "aarch64 can not handle this combination of return values");
     }
   }
-  push_insns (ctx, epilog, sizeof (epilog));
-  return _MIR_publish_code (ctx, VARR_ADDR (uint8_t, machine_insns),
-                            VARR_LENGTH (uint8_t, machine_insns));
+  push_insns (code, epilog, sizeof (epilog));
+  res = _MIR_publish_code (ctx, VARR_ADDR (uint8_t, code), VARR_LENGTH (uint8_t, code));
+#if 0
+  if (getenv ("MIR_code_dump") != NULL)
+    _MIR_dump_code ("ffi:", VARR_ADDR (uint8_t, code), VARR_LENGTH (uint8_t, code));
+#endif
+  VARR_DESTROY (uint8_t, code);
+  return res;
 }
 
 /* Transform C call to call of void handler (MIR_context_t ctx, MIR_item_t func_item,
@@ -274,102 +546,448 @@ void *_MIR_get_ff_call (MIR_context_t ctx, size_t nres, MIR_type_t *res_types, s
 void *_MIR_get_interp_shim (MIR_context_t ctx, MIR_item_t func_item, void *handler) {
   static const uint32_t save_x19_pat = 0xf81f0ff3; /* str x19, [sp,-16]! */
   static const uint32_t prepare_pat[] = {
+#if !defined(__APPLE__)
     0xd10083ff, /* sub sp, sp, 32 # allocate va_list */
-    0x910003e8, /* mov x8, sp # va_list addr         */
-    0x128007e9, /* mov w9, #-64 # gr_offs */
-    0xb9001909, /* str w9,[x8, 24] # va_list.gr_offs */
+    0x910003ea, /* mov x10, sp # va_list addr         */
+    0xb9001949, /* str w9,[x10, 24] # va_list.gr_offs */
     0x12800fe9, /* mov w9, #-128 # vr_offs */
-    0xb9001d09, /* str w9,[x8, 28]  #va_list.vr_offs */
-    0x910383e9, /* add x9, sp, #224 # gr_top */
-    0xf9000509, /* str x9,[x8, 8] # va_list.gr_top */
+    0xb9001d49, /* str w9,[x10, 28]  #va_list.vr_offs */
+    0x9103c3e9, /* add x9, sp, #240 # gr_top */
+    0xf9000549, /* str x9,[x10, 8] # va_list.gr_top */
     0x91004129, /* add x9, x9, #16 # stack */
-    0xf9000109, /* str x9,[x8] # valist.stack */
+    0xf9000149, /* str x9,[x10] # valist.stack */
     0x910283e9, /* add x9, sp, #160 # vr_top*/
-    0xf9000909, /* str x9,[x8, 16] # va_list.vr_top */
-    0xaa0803e2, /* mov x2, x8 # va arg  */
+    0xf9000949, /* str x9,[x10, 16] # va_list.vr_top */
+    0xaa0a03e2, /* mov x2, x10 # va arg  */
+#endif
     0xd2800009, /* mov x9, <(nres+1)*16> */
-    0xcb2963ff, /* sub sp, sp, x9 */
-    0x910043e3, /* add x3, sp, 16 # results arg */
+    0xcb2963ff, /* sub sp, sp, x9 # reserve results and place for saved lr */
+#if defined(__APPLE__)
+    0x910023e3, /* add x3, sp, 8 # results arg */
+#else
+    0x910043e3,                                      /* add x3, sp, 16 # results arg */
+#endif
     0xaa0303f3, /* mov x19, x3 # results */
     0xf90003fe, /* str x30, [sp] # save lr */
   };
-  static const uint32_t shim_end[] = {
-    0xf94003fe, /* ldr x30, [sp] */
-    0xd2800009, /* mov x9, 224+(nres+1)*16 */
-    0x8b2963ff, /* add sp, sp, x9 */
-    0xf84107f3, /* ldr x19, sp, 16 */
-    0xd65f03c0, /* ret x30 */
-  };
+  static const uint32_t shim_end[]
+    = { 0xf94003fe, /* ldr x30, [sp] */
+        0xd2800009, /* mov x9, 240+(nres+1)*16 or APPLE: (nres * 8 + 8 + 15)/16*16 + sp_offset */
+#if defined(__APPLE__)
+        0xf94003f3, /* ldr x19, [sp, <(nres * 8 + 8 + 15)/16*16>] */
+#endif
+        0x8b2963ff, /* add sp, sp, x9 */
+#if !defined(__APPLE__)
+        0xf84107f3, /* ldr x19, sp, 16 */
+#endif
+        0xd65f03c0, /* ret x30 */
+      };
   uint32_t pat, imm, n_xregs, n_vregs, offset, offset_imm;
-  uint32_t nres = func_item->u.func->nres;
-  MIR_type_t *results = func_item->u.func->res_types;
+  MIR_func_t func = func_item->u.func;
+  uint32_t nres = func->nres;
+  MIR_type_t *results = func->res_types;
+  VARR (uint8_t) * code;
+  void *res;
 
-  VARR_TRUNC (uint8_t, machine_insns, 0);
-  push_insns (ctx, &save_x19_pat, sizeof (save_x19_pat));
-  push_insns (ctx, save_insns, sizeof (save_insns));
-  push_insns (ctx, prepare_pat, sizeof (prepare_pat));
-  imm = (nres + 1) * 16;
+  VARR_CREATE (uint8_t, code, ctx->alloc, 128);
+#if defined(__APPLE__)
+  int stack_arg_sp_offset, sp_offset, scale;
+  uint32_t qwords, sp = 31;
+  uint32_t base_reg_mask = ~(uint32_t) (0x3f << 5);
+  static const uint32_t temp_reg = 10; /* x10 */
+  MIR_type_t type;
+  static const uint32_t add_x2_sp = 0x910003e2; /* add x2, sp, X*/
+  static const uint32_t arg_mov_start_pat[] = {
+    0x910003e9, /* mov x9,sp */
+    0xd10003ff, /* sub sp, sp, <frame size:10-21> # non-varg */
+  };
+  size_t total_named_size, stack_named_size, reg_named_size, frame_data_size;
+
+  assert (__SIZEOF_LONG_DOUBLE__ == 8);
+  push_insns (code, arg_mov_start_pat, sizeof (arg_mov_start_pat));
+  /* Lay out the named args in a contiguous area ending right before the caller's overflow varargs
+     (which start after the stack-passed named args in the outgoing arg area).  Reg-passed named
+     args are stored in this shim's frame just below the outgoing arg area; stack-passed named args
+     overwrite themselves in place.  */
+  total_named_size = stack_named_size = 0;
+  n_xregs = n_vregs = 0;
+  for (size_t i = 0; i < func->nargs; i++) { /* args */
+    size_t size = VARR_GET (MIR_var_t, func->vars, i).size, hfa_n;
+
+    type = VARR_GET (MIR_var_t, func->vars, i).type;
+    if ((hfa_n = target_hfa_members (type, size)) != 0) {
+      size_t stack_size = target_hfa_stack_size (type, size);
+
+      if (n_vregs + hfa_n <= 8) {
+        n_vregs += hfa_n;
+      } else {
+        n_vregs = 8;
+        stack_named_size += stack_size;
+      }
+      total_named_size += stack_size;
+      continue;
+    }
+    if (MIR_blk_type_p (type) && (qwords = (size + 7) / 8) <= 2) {
+      /* passing by one or two qwords */
+      if (n_xregs + qwords <= 8) {
+        n_xregs += qwords;
+      } else {
+        n_xregs += qwords;
+        stack_named_size += 8 * qwords;
+      }
+      total_named_size += 8 * qwords;
+      continue;
+    }
+    if ((MIR_T_I8 <= type && type <= MIR_T_U64) || type == MIR_T_P || type == MIR_T_RBLK
+        || MIR_blk_type_p (type)) {
+      if (type == MIR_T_RBLK && i == 0) {
+        /* x8 - hidden result address */
+      } else if (n_xregs < 8) {
+        n_xregs++;
+      } else {
+        stack_named_size += 8;
+      }
+    } else if (type == MIR_T_F || type == MIR_T_D || type == MIR_T_LD) {
+      if (n_vregs < 8) {
+        n_vregs++;
+      } else {
+        stack_named_size += 8;
+      }
+    } else {
+      MIR_get_error_func (ctx) (MIR_call_op_error, "wrong type of arg value");
+    }
+    total_named_size += 8;
+  }
+  reg_named_size = total_named_size - stack_named_size;
+  frame_data_size = (reg_named_size + 15) / 16 * 16;
+  imm = (int) (frame_data_size - reg_named_size); /* padding before named args */
+  sp_offset = imm;
+  stack_arg_sp_offset = 0;
+  n_xregs = n_vregs = 0;
+  for (size_t i = 0; i < func->nargs; i++) { /* args */
+    size_t hfa_n, size = VARR_GET (MIR_var_t, func->vars, i).size;
+
+    type = VARR_GET (MIR_var_t, func->vars, i).type;
+    scale = type == MIR_T_F ? 2 : 3;
+    if ((hfa_n = target_hfa_members (type, size)) != 0) {
+      /* lay the HFA out at sp_offset in memory layout, as va_block_arg expects: */
+      size_t el_size = target_hfa_el_size (type), stack_size = target_hfa_stack_size (type, size);
+      uint32_t el_scale = el_size == 4 ? 2 : 3;
+
+      if (n_vregs + hfa_n <= 8) { /* str s|d vreg, sp_offset+n*el_size[sp] */
+        for (size_t n = 0; n < hfa_n; n++) {
+          pat = (el_size == 4 ? sts_pat : std_pat)
+                | ((uint32_t) ((sp_offset + n * el_size) >> el_scale) << 10) | n_vregs++
+                | (sp << 5);
+          push_insns (code, &pat, sizeof (pat));
+        }
+      } else { /* ldr t, stack_arg_offset[x9]; st t, offset[sp]; ... */
+        n_vregs = 8;
+        for (size_t n = 0; n < stack_size / 8; n++) {
+          pat = (ld_pat & base_reg_mask) | (stack_arg_sp_offset >> 3) << 10 | temp_reg | (9 << 5);
+          push_insns (code, &pat, sizeof (pat));
+          pat = st_pat | (((sp_offset + n * 8) >> 3) << 10) | temp_reg | (sp << 5);
+          push_insns (code, &pat, sizeof (pat));
+          stack_arg_sp_offset += 8;
+        }
+      }
+      sp_offset += stack_size;
+      continue;
+    }
+    if (MIR_blk_type_p (type)
+        && (qwords = (VARR_GET (MIR_var_t, func->vars, i).size + 7) / 8) <= 2) {
+      /* passing by one or two qwords */
+      if (n_xregs + qwords
+          <= 8) { /* passed by hard regs: str xreg, offset[sp]; str xreg, offset+8[sp] */
+        for (uint32_t n = 0; n < qwords; n++) {
+          pat = st_pat | ((sp_offset >> scale) << 10) | n_xregs++ | (sp << 5);
+          sp_offset += 8;
+          push_insns (code, &pat, sizeof (pat));
+        }
+      } else {
+        /* passed on stack: ldr t, stack_arg_offset[x9]; st t, offset[sp];
+                            ldr t, stack_arg_offset+8[x9]; st t, offset+8[sp]: */
+        for (int n = 0; n < qwords; n++) {
+          pat
+            = (ld_pat & base_reg_mask) | (stack_arg_sp_offset >> scale) << 10 | temp_reg | (9 << 5);
+          push_insns (code, &pat, sizeof (pat));
+          pat = st_pat | ((sp_offset >> scale) << 10) | temp_reg | (sp << 5);
+          push_insns (code, &pat, sizeof (pat));
+          stack_arg_sp_offset += 8;
+          sp_offset += 8;
+        }
+        n_xregs += qwords;
+      }
+      continue;
+    }
+    if ((MIR_T_I8 <= type && type <= MIR_T_U64) || type == MIR_T_P || type == MIR_T_RBLK
+        || MIR_blk_type_p (type)) {       /* including address for long blocks */
+      if (type == MIR_T_RBLK && i == 0) { /* x8 - hidden result address */
+        pat = st_pat | ((sp_offset >> scale) << 10) | 8 | (sp << 5);
+      } else if (n_xregs < 8) { /* str xreg, sp_offset[sp]  */
+        pat = st_pat | ((sp_offset >> scale) << 10) | n_xregs++ | (sp << 5);
+      } else { /* ldr t, stack_arg_offset[x9]; st t, sp_offset[sp]: */
+        pat
+          = (ld_pat & base_reg_mask) | ((stack_arg_sp_offset >> scale) << 10) | temp_reg | (9 << 5);
+        push_insns (code, &pat, sizeof (pat));
+        pat = st_pat | ((sp_offset >> scale) << 10) | temp_reg | (sp << 5);
+        stack_arg_sp_offset += 8;
+      }
+      sp_offset += 8;
+      push_insns (code, &pat, sizeof (pat));
+    } else if (type == MIR_T_F || type == MIR_T_D || type == MIR_T_LD) {
+      if (n_vregs < 8) { /* st[s|d] vreg, sp_offset[sp]  */
+        pat = (type == MIR_T_F ? sts_pat : std_pat) | ((sp_offset >> scale) << 10) | n_vregs++
+              | (sp << 5);
+        sp_offset += 8;
+      } else {
+        pat = ((type == MIR_T_F ? lds_pat : ldd_pat) & base_reg_mask) | (9 << 5);
+        /* the caller's stack slot offset is an imm12 SCALED by the access size,
+           in bits [21:10]; the raw byte offset OR-ed into the register fields was
+           right only for the first stack FP argument (offset 0) */
+        pat |= ((stack_arg_sp_offset >> scale) << 10) | temp_reg;
+        push_insns (code, &pat, sizeof (pat));
+        pat = (type == MIR_T_F ? sts_pat : std_pat) | ((sp_offset >> scale) << 10) | temp_reg
+              | (sp << 5);
+        stack_arg_sp_offset += 8;
+        sp_offset += 8;
+      }
+      push_insns (code, &pat, sizeof (pat));
+    } else {
+      MIR_get_error_func (ctx) (MIR_call_op_error, "wrong type of arg value");
+    }
+  }
+  pat = add_x2_sp | (imm << 10);
+  push_insns (code, &pat, sizeof (pat));
+  ((uint32_t *) VARR_ADDR (uint8_t, code))[1] |= (uint32_t) frame_data_size << 10;
+  sp_offset = (int) frame_data_size; /* shim_end uses it to restore sp */
+  push_insns (code, &save_x19_pat, sizeof (save_x19_pat));
+#else
+  static const uint32_t set_gr_offs = 0x128007e9;    /* mov w9, #-64 # gr_offs */
+  static const uint32_t set_x8_gr_offs = 0x128008e9; /* mov w9, #-72 # gr_offs */
+  int x8_res_p = func->nargs != 0 && VARR_GET (MIR_var_t, func->vars, 0).type == MIR_T_RBLK;
+  push_insns (code, &save_x19_pat, sizeof (save_x19_pat));
+  push_insns (code, save_insns, sizeof (save_insns));
+  if (x8_res_p)
+    push_insns (code, &set_x8_gr_offs, sizeof (set_x8_gr_offs));
+  else
+    push_insns (code, &set_gr_offs, sizeof (set_gr_offs));
+#endif
+  push_insns (code, prepare_pat, sizeof (prepare_pat));
+  imm = (nres * sizeof (MIR_val_t) + 8 + 15) / 16 * 16; /* results + saved x30 aligned to 16 */
   mir_assert (imm < (1 << 16));
-  ((uint32_t *) (VARR_ADDR (uint8_t, machine_insns) + VARR_LENGTH (uint8_t, machine_insns)))[-5]
-    |= imm << 5;
-  gen_mov_addr (ctx, 0, ctx);       /* mov x0, ctx */
-  gen_mov_addr (ctx, 1, func_item); /* mov x1, func_item */
-  gen_call_addr (ctx, NULL, 9, handler);
+  ((uint32_t *) (VARR_ADDR (uint8_t, code) + VARR_LENGTH (uint8_t, code)))[-5] |= imm << 5;
+  gen_mov_addr (code, 0, ctx);       /* mov x0, ctx */
+  gen_mov_addr (code, 1, func_item); /* mov x1, func_item */
+  gen_call_addr (code, NULL, 9, handler);
   /* move results: */
   n_xregs = n_vregs = offset = 0;
-  mir_assert (sizeof (long double) == 16);
   for (uint32_t i = 0; i < nres; i++) {
     if ((results[i] == MIR_T_F || results[i] == MIR_T_D || results[i] == MIR_T_LD) && n_vregs < 8) {
-      pat = results[i] == MIR_T_F ? lds_pat : results[i] == MIR_T_D ? ldd_pat : ldld_pat;
+      pat = results[i] == MIR_T_F                                  ? lds_pat
+            : results[i] == MIR_T_D || __SIZEOF_LONG_DOUBLE__ == 8 ? ldd_pat
+                                                                   : ldld_pat;
       pat |= n_vregs;
       n_vregs++;
     } else if (n_xregs < 8) {  // ??? ltp use
       pat = ld_pat | n_xregs;
       n_xregs++;
     } else {
-      (*error_func) (MIR_ret_error, "aarch64 can not handle this combination of return values");
+      MIR_get_error_func (ctx) (MIR_ret_error,
+                                "aarch64 can not handle this combination of return values");
     }
-    offset_imm = offset >> (results[i] == MIR_T_F ? 2 : results[i] == MIR_T_LD ? 4 : 3);
+    offset_imm = offset >> (results[i] == MIR_T_F                                    ? 2
+                            : results[i] == MIR_T_LD && __SIZEOF_LONG_DOUBLE__ == 16 ? 4
+                                                                                     : 3);
     mir_assert (offset_imm < (1 << 12));
     pat |= offset_imm << 10;
-    push_insns (ctx, &pat, sizeof (pat));
-    offset += 16;
+    push_insns (code, &pat, sizeof (pat));
+    offset += sizeof (MIR_val_t);
   }
-  push_insns (ctx, shim_end, sizeof (shim_end));
-  imm = 224 + (nres + 1) * 16;
+  push_insns (code, shim_end, sizeof (shim_end));
+#if defined(__APPLE__)
+  assert (imm % 8 == 0);
+  ((uint32_t *) (VARR_ADDR (uint8_t, code) + VARR_LENGTH (uint8_t, code)))[-3] |= imm << 7;
+  imm += sp_offset + 16;
+#else
+  imm = 240 + (nres + 1) * 16;
+#endif
   mir_assert (imm < (1 << 16));
-  ((uint32_t *) (VARR_ADDR (uint8_t, machine_insns) + VARR_LENGTH (uint8_t, machine_insns)))[-4]
-    |= imm << 5;
-  return _MIR_publish_code (ctx, VARR_ADDR (uint8_t, machine_insns),
-                            VARR_LENGTH (uint8_t, machine_insns));
+  ((uint32_t *) (VARR_ADDR (uint8_t, code) + VARR_LENGTH (uint8_t, code)))[-4] |= imm << 5;
+  res = _MIR_publish_code (ctx, VARR_ADDR (uint8_t, code), VARR_LENGTH (uint8_t, code));
+#if 0
+  if (getenv ("MIR_code_dump") != NULL)
+    _MIR_dump_code (func->name, VARR_ADDR (uint8_t, code), VARR_LENGTH (uint8_t, code));
+#endif
+  VARR_DESTROY (uint8_t, code);
+  return res;
 }
 
-/* Save regs x0-x7, q0-q7; x9 = call hook_address (ctx, called_func); restore regs; br x9 */
+/* Save x0,x1; x0=ctx; x1=called_func; x10=hook_address;goto wrap_end. */
 void *_MIR_get_wrapper (MIR_context_t ctx, MIR_item_t called_func, void *hook_address) {
-  static const uint32_t jmp_insn = 0xd61f0120;     /* br x9 */
-  static const uint32_t move_insn = 0xaa0003e9;    /* mov x9, x0 */
-  static const uint32_t save_fplr = 0xa9bf7bfd;    /* stp R29, R30, [SP, #-16]! */
-  static const uint32_t restore_fplr = 0xa8c17bfd; /* ldp R29, R30, SP, #16 */
-  uint8_t *base_addr, *curr_addr, *code;
-  size_t len = sizeof (save_insns) + sizeof (restore_insns); /* initial code length */
+  static const uint32_t save_insn = 0xa9bf07e0; /* stp R0, R1, [SP, #-16]! */
+  static const uint32_t jmp_pat = 0x14000000;   /* jmp */
+  uint32_t insn;
+  uint8_t *base_addr, *curr_addr, *res_code = NULL;
+  size_t len = 5 * 4; /* initial len */
+  VARR (uint8_t) * code;
 
-  for (;;) {
+  VARR_CREATE (uint8_t, code, ctx->alloc, 128);
+  for (;;) { /* dealing with moving code to another page as the immediate call is pc relative */
     curr_addr = base_addr = _MIR_get_new_code_addr (ctx, len);
-    if (curr_addr == NULL) return NULL;
-    VARR_TRUNC (uint8_t, machine_insns, 0);
-    push_insns (ctx, &save_fplr, sizeof (save_fplr));
+    if (curr_addr == NULL) break;
+    VARR_TRUNC (uint8_t, code, 0);
+    push_insns (code, &save_insn, sizeof (save_insn));
     curr_addr += 4;
-    push_insns (ctx, save_insns, sizeof (save_insns));
-    curr_addr += sizeof (save_insns);
-    curr_addr += gen_mov_addr (ctx, 0, ctx);          /*mov x0,ctx  	   */
-    curr_addr += gen_mov_addr (ctx, 1, called_func);  /*mov x1,called_func */
-    gen_call_addr (ctx, curr_addr, 10, hook_address); /*call <hook_address>, use x10 as temp   */
-    push_insns (ctx, &move_insn, sizeof (move_insn));
-    push_insns (ctx, restore_insns, sizeof (restore_insns));
-    push_insns (ctx, &restore_fplr, sizeof (restore_fplr));
-    push_insns (ctx, &jmp_insn, sizeof (jmp_insn));
-    len = VARR_LENGTH (uint8_t, machine_insns);
-    code = _MIR_publish_code_by_addr (ctx, base_addr, VARR_ADDR (uint8_t, machine_insns), len);
-    if (code != NULL) return code;
+    curr_addr += gen_mov_addr (code, 0, ctx);           /*mov x0,ctx  	   */
+    curr_addr += gen_mov_addr (code, 1, called_func);   /*mov x1,called_func */
+    curr_addr += gen_mov_addr (code, 10, hook_address); /*mov x10,hook_address */
+    int64_t offset = (uint32_t *) wrapper_end_addr - (uint32_t *) curr_addr;
+    mir_assert (-(int64_t) MAX_BR_OFFSET <= offset && offset < (int64_t) MAX_BR_OFFSET);
+    insn = jmp_pat | ((uint32_t) offset & BR_OFFSET_MASK);
+    push_insns (code, &insn, sizeof (insn));
+    len = VARR_LENGTH (uint8_t, code);
+    res_code = _MIR_publish_code_by_addr (ctx, base_addr, VARR_ADDR (uint8_t, code), len);
+    if (res_code != NULL) break;
   }
+  VARR_DESTROY (uint8_t, code);
+  return res_code;
+}
+
+void *_MIR_get_wrapper_end (MIR_context_t ctx) {
+  static const uint32_t wrap_end[] = {
+    0xa9bf7bfd, /* stp R29, R30, [SP, #-16]! */
+    0xa9bf1fe6, /* stp R6, R7, [SP, #-16]! */
+    0xa9bf17e4, /* stp R4, R5, [SP, #-16]! */
+    0xa9bf0fe2, /* stp R2, R3, [SP, #-16]! */
+    0xd10043ff, /* sub SP, SP, #16 */
+    0xf90007e8, /* str x8, [SP, #8] */
+    0xadbf1fe6, /* stp Q6, Q7, [SP, #-32]! */
+    0xadbf17e4, /* stp Q4, Q5, [SP, #-32]! */
+    0xadbf0fe2, /* stp Q2, Q3, [SP, #-32]! */
+    0xadbf07e0, /* stp Q0, Q1, [SP, #-32]! */
+    0xd63f0140, /* call *x10 */
+    0xaa0003e9, /* mov x9, x0 */
+    0xacc107e0, /* ldp Q0, Q1, SP, #32 */
+    0xacc10fe2, /* ldp Q2, Q3, SP, #32 */
+    0xacc117e4, /* ldp Q4, Q5, SP, #32 */
+    0xacc11fe6, /* ldp Q6, Q7, SP, #32 */
+    0xf94007e8, /* ldr x8, [SP, #8] */
+    0x910043ff, /* add SP, SP, #16 */
+    0xa8c10fe2, /* ldp R2, R3, SP, #16 */
+    0xa8c117e4, /* ldp R4, R5, SP, #16 */
+    0xa8c11fe6, /* ldp R6, R7, SP, #16 */
+    0xa8c17bfd, /* ldp R29, R30, SP, #16 */
+    0xa8c107e0, /* ldp R0, R1, SP, #16 */
+    0xd61f0120, /* br x9 */
+  };
+  uint8_t *res_code = NULL;
+  VARR (uint8_t) * code;
+  size_t len;
+
+  VARR_CREATE (uint8_t, code, ctx->alloc, 128);
+  push_insns (code, wrap_end, sizeof (wrap_end));
+  len = VARR_LENGTH (uint8_t, code);
+  res_code = _MIR_publish_code (ctx, VARR_ADDR (uint8_t, code), len);
+  VARR_DESTROY (uint8_t, code);
+  return res_code;
+}
+
+/* r9=<bb_version>; (b|br) handler  ??? mutex free */
+void *_MIR_get_bb_thunk (MIR_context_t ctx, void *bb_version, void *handler) {
+  /* maximal size thunk -- see _MIR_redirect_thunk */
+  uint32_t pat[5] = {TARGET_NOP, TARGET_NOP, TARGET_NOP, TARGET_NOP, TARGET_NOP};
+  void *res;
+  size_t offset;
+  VARR (uint8_t) * code;
+
+  VARR_CREATE (uint8_t, code, ctx->alloc, 64);
+  offset = gen_mov_addr (code, 9, bb_version); /* x9 = bb_version */
+  push_insns (code, pat, sizeof (pat));
+  res = _MIR_publish_code (ctx, VARR_ADDR (uint8_t, code), VARR_LENGTH (uint8_t, code));
+  /* x9 carries bb_version to the handler, so the branch to the handler must
+     not use _MIR_redirect_thunk's x9-based far form: when the thunk ends up
+     farther than a direct branch can reach (+-128MB) from the handler, the
+     handler would receive its own address instead of bb_version.  Use x10,
+     the other fixed temp not used in machinized code.  */
+  redirect_thunk_by_reg (ctx, (uint8_t *) res + offset, handler, 10);
+#if 0
+  if (getenv ("MIR_code_dump") != NULL)
+    _MIR_dump_code ("bb thunk:", res, VARR_LENGTH (uint8_t, code));
+#endif
+  VARR_DESTROY (uint8_t, code);
+  return res;
+}
+
+/* change to (b|br) to */
+void _MIR_replace_bb_thunk (MIR_context_t ctx, void *thunk, void *to) {
+  _MIR_redirect_thunk (ctx, thunk, to);
+}
+
+static const uint32_t save_fplr = 0xa9bf7bfd;    /* stp R29, R30, [SP, #-16]! */
+static const uint32_t restore_fplr = 0xa8c17bfd; /* ldp R29, R30, SP, #16 */
+
+static const uint32_t save_insns2[] = {
+  /* save r10-r18,v16-v31: should be used only right after save_insn */
+  0xf90043ea, /* str R10, [SP, #128]  */
+  0xa9bf4bf1, /* stp R17, R18, [SP, #-16]! */
+  0xa9bf43ef, /* stp R15, R16, [SP, #-16]! */
+  0xa9bf3bed, /* stp R13, R14, [SP, #-16]! */
+  0xa9bf33eb, /* stp R11, R12, [SP, #-16]! */
+  0xadbf7ffe, /* stp Q30, Q31, [SP, #-32]! */
+  0xadbf77fc, /* stp Q28, Q29, [SP, #-32]! */
+  0xadbf6ffa, /* stp Q26, Q27, [SP, #-32]! */
+  0xadbf67f8, /* stp Q24, Q25, [SP, #-32]! */
+  0xadbf5ff6, /* stp Q22, Q23, [SP, #-32]! */
+  0xadbf57f4, /* stp Q20, Q21, [SP, #-32]! */
+  0xadbf4ff2, /* stp Q18, Q19, [SP, #-32]! */
+  0xadbf47f0, /* stp Q16, Q17, [SP, #-32]! */
+};
+static const uint32_t restore_insns2[] = {
+  /* restore r10-r18,v16-v32: should be used only right before restore_insns */
+  0xacc147f0, /* ldp Q16, Q17, SP, #32 */
+  0xacc14ff2, /* ldp Q18, Q19, SP, #32 */
+  0xacc157f4, /* ldp Q20, Q21, SP, #32 */
+  0xacc15ff6, /* ldp Q22, Q23, SP, #32 */
+  0xacc167f8, /* ldp Q24, Q25, SP, #32 */
+  0xacc16ffa, /* ldp Q26, Q27, SP, #32 */
+  0xacc177fc, /* ldp Q28, Q29, SP, #32 */
+  0xacc17ffe, /* ldp Q30, Q31, SP, #32 */
+  0xa8c133eb, /* ldp R11, R12, SP, #16 */
+  0xa8c13bed, /* ldp R13, R14, SP, #16 */
+  0xa8c143ef, /* ldp R15, R16, SP, #16 */
+  0xa8c14bf1, /* ldp R17, R18, SP, #16 */
+  0xf94043ea, /* ldr R10, [SP, #128]  */
+};
+
+/* save all clobbered regs but 9; r9 = call hook_address (data, r9); restore regs; br r9
+   r9 is a generator temp reg which is not used across bb borders. */
+void *_MIR_get_bb_wrapper (MIR_context_t ctx, void *data, void *hook_address) {
+  static const uint32_t wrap_end = 0xd61f0120; /* br   x9			   */
+  static const uint32_t call_pat[] = {
+    0xaa0903e1, /* mov x1,x9 */
+    0xd63f0140, /* blr  x10 */
+    0xaa0003e9, /* mov x9,x0 */
+  };
+  void *res;
+  VARR (uint8_t) * code;
+
+  VARR_CREATE (uint8_t, code, ctx->alloc, 128);
+  push_insns (code, &save_fplr, sizeof (save_fplr));
+  push_insns (code, save_insns, sizeof (save_insns));
+  push_insns (code, save_insns2, sizeof (save_insns2));
+  gen_mov_addr (code, 10, hook_address); /* x10 = hook_address */
+  gen_mov_addr (code, 0, data);          /* x0 = data */
+  push_insns (code, call_pat, sizeof (call_pat));
+  push_insns (code, restore_insns2, sizeof (restore_insns2));
+  push_insns (code, restore_insns, sizeof (restore_insns));
+  push_insns (code, &restore_fplr, sizeof (restore_fplr));
+  push_insns (code, &wrap_end, sizeof (wrap_end));
+  res = _MIR_publish_code (ctx, VARR_ADDR (uint8_t, code), VARR_LENGTH (uint8_t, code));
+#if 0
+  if (getenv ("MIR_code_dump") != NULL)
+    _MIR_dump_code ("bb wrapper:", VARR_ADDR (uint8_t, code), VARR_LENGTH (uint8_t, code));
+#endif
+  VARR_DESTROY (uint8_t, code);
+  return res;
 }

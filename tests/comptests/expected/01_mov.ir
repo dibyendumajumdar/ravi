@@ -1,0 +1,12 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	MOVf {4.2E0 Kflt(0)} {Tflt(0)}
+	MOV {true} {local(b, 0)}
+	MOV {'hi' Ks(0)} {local(c, 1)}
+	MOV {local(b, 0)} {T(0)}
+	MOV {local(c, 1)} {T(1)}
+	RET {Tflt(0), T(0), T(1)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

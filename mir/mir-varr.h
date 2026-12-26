@@ -1,5 +1,5 @@
 /* This file is a part of MIR project.
-   Copyright (C) 2018-2020 Vladimir Makarov <vmakarov.gcc@gmail.com>.
+   Copyright (C) 2018-2026 Vladimir Makarov <vmakarov.gcc@gmail.com>.
 */
 
 #ifndef MIR_VARR_H
@@ -8,6 +8,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <assert.h>
+#include "mir-alloc.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 #if !defined(VARR_ENABLE_CHECKING) && !defined(NDEBUG)
 #define VARR_ENABLE_CHECKING
@@ -17,12 +22,12 @@
 #define VARR_ASSERT(EXPR, OP, T) ((void) (EXPR))
 
 #else
-static inline void mir_var_assert_fail (const char *op, const char *var) {
+static inline void mir_varr_assert_fail (const char *op, const char *var) {
   fprintf (stderr, "wrong %s for %s", op, var);
   assert (0);
 }
 
-#define VARR_ASSERT(EXPR, OP, T) (void) ((EXPR) ? 0 : (mir_var_assert_fail (OP, #T), 0))
+#define VARR_ASSERT(EXPR, OP, T) (void) ((EXPR) ? 0 : (mir_varr_assert_fail (OP, #T), 0))
 
 #endif
 
@@ -56,109 +61,131 @@ static inline void MIR_VARR_NO_RETURN mir_varr_error (const char *message) {
     size_t els_num;         \
     size_t size;            \
     T *varr;                \
+    MIR_alloc_t alloc;      \
   } VARR (T)
 
 #define VARR_DEFAULT_SIZE 64
 
-/* Vector of pointer to object.  */
-#define DEF_VARR(T)                                                                           \
-  VARR_T (T);                                                                                 \
-                                                                                              \
-  static inline void VARR_OP_DEF (T, create) (VARR (T) * *varr, size_t size) {                \
-    VARR (T) * va;                                                                            \
-    if (size == 0) size = VARR_DEFAULT_SIZE;                                                  \
-    *varr = va = (VARR (T) *) malloc (sizeof (VARR (T)));                                     \
-    if (va == NULL) mir_varr_error ("varr: no memory");                                       \
-    va->els_num = 0;                                                                          \
-    va->size = size;                                                                          \
-    va->varr = (T *) malloc (size * sizeof (T));                                              \
-  }                                                                                           \
-                                                                                              \
-  static inline void VARR_OP_DEF (T, destroy) (VARR (T) * *varr) {                            \
-    VARR (T) *va = *varr;                                                                     \
-    VARR_ASSERT (va && va->varr, "destroy", T);                                               \
-    free (va->varr);                                                                          \
-    free (va);                                                                                \
-    *varr = NULL;                                                                             \
-  }                                                                                           \
-                                                                                              \
-  static inline size_t VARR_OP_DEF (T, length) (const VARR (T) * varr) {                      \
-    VARR_ASSERT (varr, "length", T);                                                          \
-    return varr->els_num;                                                                     \
-  }                                                                                           \
-                                                                                              \
-  static inline T *VARR_OP_DEF (T, addr) (const VARR (T) * varr) {                            \
-    VARR_ASSERT (varr, "addr", T);                                                            \
-    return &varr->varr[0];                                                                    \
-  }                                                                                           \
-                                                                                              \
-  static inline T VARR_OP_DEF (T, last) (const VARR (T) * varr) {                             \
-    VARR_ASSERT (varr && varr->varr && varr->els_num, "last", T);                             \
-    return varr->varr[varr->els_num - 1];                                                     \
-  }                                                                                           \
-                                                                                              \
-  static inline T VARR_OP_DEF (T, get) (const VARR (T) * varr, unsigned ix) {                 \
-    VARR_ASSERT (varr && varr->varr && ix < varr->els_num, "get", T);                         \
-    return varr->varr[ix];                                                                    \
-  }                                                                                           \
-                                                                                              \
-  static inline T VARR_OP_DEF (T, set) (const VARR (T) * varr, unsigned ix, T obj) {          \
-    T old_obj;                                                                                \
-    VARR_ASSERT (varr && varr->varr && ix < varr->els_num, "set", T);                         \
-    old_obj = varr->varr[ix];                                                                 \
-    varr->varr[ix] = obj;                                                                     \
-    return old_obj;                                                                           \
-  }                                                                                           \
-                                                                                              \
-  static inline void VARR_OP_DEF (T, trunc) (VARR (T) * varr, size_t size) {                  \
-    VARR_ASSERT (varr && varr->varr && varr->els_num >= size, "trunc", T);                    \
-    varr->els_num = size;                                                                     \
-  }                                                                                           \
-                                                                                              \
-  static inline int VARR_OP_DEF (T, expand) (VARR (T) * varr, size_t size) {                  \
-    VARR_ASSERT (varr && varr->varr, "expand", T);                                            \
-    if (varr->size < size) {                                                                  \
-      size += size / 2;                                                                       \
-      varr->varr = (T *) realloc (varr->varr, sizeof (T) * size);                             \
-      varr->size = size;                                                                      \
-      return 1;                                                                               \
-    }                                                                                         \
-    return 0;                                                                                 \
-  }                                                                                           \
-                                                                                              \
-  static inline void VARR_OP_DEF (T, tailor) (VARR (T) * varr, size_t size) {                 \
-    VARR_ASSERT (varr && varr->varr, "tailor", T);                                            \
-    if (varr->size != size) varr->varr = (T *) realloc (varr->varr, sizeof (T) * size);       \
-    varr->els_num = varr->size = size;                                                        \
-  }                                                                                           \
-                                                                                              \
-  static inline void VARR_OP_DEF (T, push) (VARR (T) * varr, T obj) {                         \
-    T *slot;                                                                                  \
-    VARR_OP (T, expand) (varr, varr->els_num + 1);                                            \
-    slot = &varr->varr[varr->els_num++];                                                      \
-    *slot = obj;                                                                              \
-  }                                                                                           \
-                                                                                              \
-  static inline void VARR_OP_DEF (T, push_arr) (VARR (T) * varr, const T *objs, size_t len) { \
-    size_t i;                                                                                 \
-    T *slot;                                                                                  \
-    VARR_OP (T, expand) (varr, varr->els_num + len);                                          \
-    for (i = 0; i < len; i++) {                                                               \
-      slot = &varr->varr[varr->els_num++];                                                    \
-      *slot = objs[i];                                                                        \
-    }                                                                                         \
-  }                                                                                           \
-                                                                                              \
-  static inline T VARR_OP_DEF (T, pop) (VARR (T) * varr) {                                    \
-    T obj;                                                                                    \
-    VARR_ASSERT (varr && varr->varr && varr->els_num, "pop", T);                              \
-    obj = varr->varr[--varr->els_num];                                                        \
-    return obj;                                                                               \
+/* Vector of T objects.  */
+#define DEF_VARR(T)                                                                               \
+  VARR_T (T);                                                                                     \
+                                                                                                  \
+  static inline void VARR_OP_DEF (T, create) (VARR (T) * *varr, MIR_alloc_t alloc, size_t size) { \
+    VARR (T) * va;                                                                                \
+    if (size == 0) size = VARR_DEFAULT_SIZE;                                                      \
+    *varr = va = (VARR (T) *) MIR_malloc (alloc, sizeof (VARR (T)));                              \
+    if (va == NULL) mir_varr_error ("varr: no memory");                                           \
+    va->els_num = 0;                                                                              \
+    va->size = size;                                                                              \
+    va->varr = (T *) MIR_malloc (alloc, size * sizeof (T));                                       \
+    if (va->varr == NULL) {                                                                       \
+      MIR_free (alloc, va);                                                                       \
+      *varr = NULL;                                                                               \
+      mir_varr_error ("varr: no memory");                                                         \
+    }                                                                                             \
+    va->alloc = alloc;                                                                            \
+  }                                                                                               \
+                                                                                                  \
+  static inline void VARR_OP_DEF (T, destroy) (VARR (T) * *varr) {                                \
+    VARR (T) *va = *varr;                                                                         \
+    MIR_alloc_t alloc = va->alloc;                                                                \
+    VARR_ASSERT (va && va->varr, "destroy", T);                                                   \
+    MIR_free (alloc, va->varr);                                                                   \
+    MIR_free (alloc, va);                                                                         \
+    *varr = NULL;                                                                                 \
+  }                                                                                               \
+                                                                                                  \
+  static inline size_t VARR_OP_DEF (T, length) (const VARR (T) * varr) {                          \
+    VARR_ASSERT (varr, "length", T);                                                              \
+    return varr->els_num;                                                                         \
+  }                                                                                               \
+                                                                                                  \
+  static inline size_t VARR_OP_DEF (T, capacity) (const VARR (T) * varr) {                        \
+    VARR_ASSERT (varr, "size", T);                                                                \
+    return varr->size;                                                                            \
+  }                                                                                               \
+                                                                                                  \
+  static inline T *VARR_OP_DEF (T, addr) (const VARR (T) * varr) {                                \
+    VARR_ASSERT (varr, "addr", T);                                                                \
+    return &varr->varr[0];                                                                        \
+  }                                                                                               \
+                                                                                                  \
+  static inline T VARR_OP_DEF (T, last) (const VARR (T) * varr) {                                 \
+    VARR_ASSERT (varr && varr->varr && varr->els_num, "last", T);                                 \
+    return varr->varr[varr->els_num - 1];                                                         \
+  }                                                                                               \
+                                                                                                  \
+  static inline T VARR_OP_DEF (T, get) (const VARR (T) * varr, size_t ix) {                       \
+    VARR_ASSERT (varr && varr->varr && ix < varr->els_num, "get", T);                             \
+    return varr->varr[ix];                                                                        \
+  }                                                                                               \
+                                                                                                  \
+  static inline void VARR_OP_DEF (T, set) (const VARR (T) * varr, size_t ix, T obj) {             \
+    VARR_ASSERT (varr && varr->varr && ix < varr->els_num, "set", T);                             \
+    varr->varr[ix] = obj;                                                                         \
+  }                                                                                               \
+                                                                                                  \
+  static inline void VARR_OP_DEF (T, trunc) (VARR (T) * varr, size_t size) {                      \
+    VARR_ASSERT (varr && varr->varr && varr->els_num >= size, "trunc", T);                        \
+    varr->els_num = size;                                                                         \
+  }                                                                                               \
+                                                                                                  \
+  static inline int VARR_OP_DEF (T, expand) (VARR (T) * varr, size_t size) {                      \
+    VARR_ASSERT (varr && varr->varr, "expand", T);                                                \
+    MIR_alloc_t alloc = varr->alloc;                                                              \
+    if (varr->size < size) {                                                                      \
+      T *new_varr;                                                                                \
+      size += size / 2;                                                                           \
+      new_varr                                                                                    \
+        = (T *) MIR_realloc (alloc, varr->varr, sizeof (T) * varr->size, sizeof (T) * size);      \
+      if (new_varr == NULL) mir_varr_error ("varr: no memory");                                   \
+      varr->varr = new_varr;                                                                      \
+      varr->size = size;                                                                          \
+      return 1;                                                                                   \
+    }                                                                                             \
+    return 0;                                                                                     \
+  }                                                                                               \
+                                                                                                  \
+  static inline void VARR_OP_DEF (T, tailor) (VARR (T) * varr, size_t size) {                     \
+    VARR_ASSERT (varr && varr->varr, "tailor", T);                                                \
+    MIR_alloc_t alloc = varr->alloc;                                                              \
+    if (varr->size != size) {                                                                     \
+      T *new_varr                                                                                 \
+        = (T *) MIR_realloc (alloc, varr->varr, sizeof (T) * varr->size, sizeof (T) * size);      \
+      if (new_varr == NULL) mir_varr_error ("varr: no memory");                                   \
+      varr->varr = new_varr;                                                                      \
+    }                                                                                             \
+    varr->els_num = varr->size = size;                                                            \
+  }                                                                                               \
+                                                                                                  \
+  static inline void VARR_OP_DEF (T, push) (VARR (T) * varr, T obj) {                             \
+    T *slot;                                                                                      \
+    VARR_OP (T, expand) (varr, varr->els_num + 1);                                                \
+    slot = &varr->varr[varr->els_num++];                                                          \
+    *slot = obj;                                                                                  \
+  }                                                                                               \
+                                                                                                  \
+  static inline void VARR_OP_DEF (T, push_arr) (VARR (T) * varr, const T *objs, size_t len) {     \
+    size_t i;                                                                                     \
+    T *slot;                                                                                      \
+    VARR_OP (T, expand) (varr, varr->els_num + len);                                              \
+    for (i = 0; i < len; i++) {                                                                   \
+      slot = &varr->varr[varr->els_num++];                                                        \
+      *slot = objs[i];                                                                            \
+    }                                                                                             \
+  }                                                                                               \
+                                                                                                  \
+  static inline T VARR_OP_DEF (T, pop) (VARR (T) * varr) {                                        \
+    T obj;                                                                                        \
+    VARR_ASSERT (varr && varr->varr && varr->els_num, "pop", T);                                  \
+    obj = varr->varr[--varr->els_num];                                                            \
+    return obj;                                                                                   \
   }
 
-#define VARR_CREATE(T, V, L) (VARR_OP (T, create) (&(V), L))
+#define VARR_CREATE(T, V, A, L) (VARR_OP (T, create) (&(V), A, L))
 #define VARR_DESTROY(T, V) (VARR_OP (T, destroy) (&(V)))
 #define VARR_LENGTH(T, V) (VARR_OP (T, length) (V))
+#define VARR_CAPACITY(T, V) (VARR_OP (T, capacity) (V))
 #define VARR_ADDR(T, V) (VARR_OP (T, addr) (V))
 #define VARR_LAST(T, V) (VARR_OP (T, last) (V))
 #define VARR_GET(T, V, I) (VARR_OP (T, get) (V, I))
@@ -171,5 +198,9 @@ static inline void MIR_VARR_NO_RETURN mir_varr_error (const char *message) {
 #define VARR_POP(T, V) (VARR_OP (T, pop) (V))
 #define VARR_FOREACH_ELEM(T, V, I, EL) \
   for ((I) = 0; (I) >= VARR_LENGTH (T, V) ? 0 : (EL = VARR_GET (T, V, I), 1); (I)++)
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* #ifndef MIR_VARR_H */

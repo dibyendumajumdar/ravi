@@ -1,0 +1,8 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	STOREGLOBAL {1 Kint(0)} {Upval(_ENV), 'x' Ks(0)}
+	RET {L1}
+L1 (exit)
+
+==== 1 chunks compiled

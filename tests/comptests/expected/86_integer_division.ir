@@ -1,0 +1,257 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(check, 0)}
+	MOVi {7 Kint(0)} {Tint(0)}
+	MOVi {2 Kint(1)} {Tint(1)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {Tint(0), Tint(1)} {Tflt(0)}
+	CALL {T(0), Tflt(0), 3.5E0 Kflt(0), 'untyped' Ks(0)} {T(0..), 1 Kint(2)}
+	MOVi {7 Kint(0)} {Tint(2)}
+	MOVi {3 Kint(3)} {Tint(3)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {Tint(2), Tint(3)} {Tflt(0)}
+	CALL {T(0), Tflt(0), 2.3333333333333335E0 Kflt(1), 'untyped inexact' Ks(1)} {T(0..), 1 Kint(2)}
+	MOVi {7 Kint(0)} {Tint(0)}
+	MOVi {2 Kint(1)} {Tint(1)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {Tint(0), Tint(1)} {Tflt(0)}
+	CALL {T(0), Tflt(0), 3.5E0 Kflt(0), 'typed' Ks(2)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {Tint(0), 2 Kint(1)} {Tflt(0)}
+	CALL {T(0), Tflt(0), 3.5E0 Kflt(0), 'typed / constant' Ks(3)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {7 Kint(0), Tint(1)} {Tflt(0)}
+	CALL {T(0), Tflt(0), 3.5E0 Kflt(0), 'constant / typed' Ks(4)} {T(0..), 1 Kint(2)}
+	MOVi {7 Kint(0)} {Tint(2)}
+	MOVi {3 Kint(3)} {Tint(3)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {Tint(2), Tint(3)} {Tflt(0)}
+	CALL {T(0), Tflt(0), 2.3333333333333335E0 Kflt(1), 'typed inexact' Ks(5)} {T(0..), 1 Kint(2)}
+	MOVi {-7 Kint(4)} {Tint(0)}
+	MOVi {2 Kint(1)} {Tint(1)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {Tint(0), Tint(1)} {Tflt(0)}
+	CALL {T(0), Tflt(0), -3.5E0 Kflt(2), 'negative dividend' Ks(6)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	UNMi {Tint(0)} {Tint(2)}
+	UNMi {Tint(1)} {Tint(3)}
+	DIVii {Tint(2), Tint(3)} {Tflt(0)}
+	CALL {T(0), Tflt(0), -3.5E0 Kflt(2), 'negative divisor' Ks(7)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	UNMi {Tint(1)} {Tint(2)}
+	DIVii {Tint(0), Tint(2)} {Tflt(0)}
+	CALL {T(0), Tflt(0), 3.5E0 Kflt(0), 'both negative' Ks(8)} {T(0..), 1 Kint(2)}
+	MOVi {6 Kint(5)} {Tint(0)}
+	MOVi {3 Kint(3)} {Tint(1)}
+	DIVii {Tint(0), Tint(1)} {Tflt(0)}
+	MOV {Tflt(0)} {local(c, 1)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(c, 1)} {T(1)}
+	CALL {T(0), T(1), 2E0 Kflt(3), 'exact' Ks(9)} {T(0..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(10)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(11)} {T(2)}
+	GETsk {T(2), 'type' Ks(12)} {T(2)}
+	MOV {local(c, 1)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(2)}
+	EQ {T(2..), 'float' Ks(13)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
+	NEWIARRAY {T(0)}
+	IAPUTiv {7 Kint(0)} {T(0), 1 Kint(2)}
+	IAPUTiv {2 Kint(1)} {T(0), 2 Kint(1)}
+	MOV {T(0)} {local(x, 1)}
+	MOV {local(check, 0)} {T(0)}
+	IAGETik {local(x, 1), 1 Kint(2)} {Tint(0)}
+	IAGETik {local(x, 1), 2 Kint(1)} {Tint(1)}
+	DIVii {Tint(0), Tint(1)} {Tflt(0)}
+	CALL {T(0), Tflt(0), 3.5E0 Kflt(0), 'array elements' Ks(14)} {T(0..), 1 Kint(2)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(r, 2)}
+	MOV {1 Kint(2)} {Tint(1)}
+	MOV {3 Kint(3)} {Tint(2)}
+	MOV {1 Kint(2)} {Tint(3)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L3}
+L3
+	LTii {Tint(2), Tint(1)} {Tbool(4)}
+	CBR {Tbool(4)} {L5, L4}
+L4
+	MOV {Tint(1)} {Tint(0)}
+	DIVii {Tint(0), 2 Kint(1)} {Tflt(0)}
+	PUTik {Tflt(0)} {local(r, 2), Tint(0)}
+	BR {L2}
+L5
+	MOV {local(check, 0)} {T(0)}
+	GETik {local(r, 2), 1 Kint(2)} {T(1)}
+	CALL {T(0), T(1), 5E-1 Kflt(4), 'for index 1' Ks(15)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	GETik {local(r, 2), 2 Kint(1)} {T(1)}
+	CALL {T(0), T(1), 1E0 Kflt(5), 'for index 2' Ks(16)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	GETik {local(r, 2), 3 Kint(3)} {T(1)}
+	CALL {T(0), T(1), 1.5E0 Kflt(6), 'for index 3' Ks(17)} {T(0..), 1 Kint(2)}
+	MOVi {7 Kint(0)} {Tint(0)}
+	MOVi {2 Kint(1)} {Tint(1)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 1)}
+	DIVii {Tint(0), Tint(1)} {Tflt(1)}
+	PUTsk {Tflt(1)} {local(t, 1), 'x' Ks(18)}
+	MOV {local(check, 0)} {T(0)}
+	GETsk {local(t, 1), 'x' Ks(18)} {T(1)}
+	CALL {T(0), T(1), 3.5E0 Kflt(0), 'table field' Ks(19)} {T(0..), 1 Kint(2)}
+	DIVii {Tint(0), Tint(1)} {Tflt(1)}
+	MOV {Tflt(1)} {local(c, 2)}
+	CLOSURE {Proc%3} {T(0)}
+	MOV {T(0)} {local(g, 3)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(g, 3)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(2)}
+	CALL {T(0), T(1), 3.5E0 Kflt(0), 'escaping local' Ks(20)} {T(0..), 1 Kint(2)}
+	DIVii {Tint(0), Tint(1)} {Tflt(1)}
+	MOVf {Tflt(1)} {Tflt(0)}
+	MOV {local(check, 0)} {T(0)}
+	CALL {T(0), Tflt(0), 3.5E0 Kflt(0), 'number local' Ks(21)} {T(0..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(10)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(22)} {T(2)}
+	DIVii {Tint(0), Tint(1)} {Tflt(1)}
+	CALL {T(2), Tflt(1)} {T(2..), 1 Kint(2)}
+	EQ {T(2..), '3.5' Ks(23)} {T(1)}
+	CALL {T(0), T(1), 'argument' Ks(24)} {T(0..), 1 Kint(2)}
+	CLOSE {local(c, 2)}
+	MOVi {1 Kint(2)} {Tint(0)}
+	MOVi {0 Kint(6)} {Tint(1)}
+	MOVi {-1 Kint(7)} {Tint(2)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {Tint(0), Tint(1)} {Tflt(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(11)} {T(1)}
+	GETsk {T(1), 'huge' Ks(25)} {T(1)}
+	CALL {T(0), Tflt(0), T(1), '1 / 0' Ks(26)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {Tint(2), Tint(1)} {Tflt(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(11)} {T(2)}
+	GETsk {T(2), 'huge' Ks(25)} {T(2)}
+	UNM {T(2)} {T(1)}
+	CALL {T(0), Tflt(0), T(1), '-1 / 0' Ks(27)} {T(0..), 1 Kint(2)}
+	MOVi {0 Kint(6)} {Tint(3)}
+	DIVii {Tint(3), Tint(1)} {Tflt(0)}
+	MOV {Tflt(0)} {local(nan, 1)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(10)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(11)} {T(3)}
+	GETsk {T(3), 'type' Ks(12)} {T(3)}
+	MOV {local(nan, 1)} {T(4)}
+	CALL {T(3), T(4)} {T(3..), 1 Kint(2)}
+	EQ {T(3..), 'float' Ks(13)} {T(2)}
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L6, L7}
+L6
+	EQ {local(nan, 1), local(nan, 1)} {T(3)}
+	NOT {T(3)} {T(2)}
+	MOV {T(2)} {T(1)}
+	BR {L7}
+L7
+	CALL {T(0), T(1), '0 / 0' Ks(28)} {T(0..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(11)} {T(0)}
+	GETsk {T(0), 'mininteger' Ks(29)} {T(0)}
+	TOINT {T(0)}
+	MOVi {T(0)} {Tint(4)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {Tint(4), Tint(2)} {Tflt(0)}
+	CALL {T(0), Tflt(0), 9.223372036854776E18 Kflt(7), 'mininteger / -1' Ks(30)} {T(0..), 1 Kint(2)}
+	MOVi {5 Kint(8)} {Tint(5)}
+	MOVi {0 Kint(6)} {Tint(6)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {Tint(5), Tint(6)} {Tflt(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(11)} {T(1)}
+	GETsk {T(1), 'huge' Ks(25)} {T(1)}
+	CALL {T(0), Tflt(0), T(1), 'untyped 5 / 0' Ks(31)} {T(0..), 1 Kint(2)}
+	MOVi {4611686018427387905 Kint(9)} {Tint(0)}
+	MOVi {3 Kint(3)} {Tint(1)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {Tint(0), Tint(1)} {Tflt(0)}
+	CALL {T(0), Tflt(0), 1.5372286728091292E18 Kflt(8), 'large' Ks(32)} {T(0..), 1 Kint(2)}
+	MOVi {9007199254740993 Kint(10)} {Tint(2)}
+	MOVi {1 Kint(2)} {Tint(3)}
+	MOV {local(check, 0)} {T(0)}
+	DIVii {Tint(2), Tint(3)} {Tflt(0)}
+	CALL {T(0), Tflt(0), 9.007199254740992E15 Kflt(9), 'large exact' Ks(33)} {T(0..), 1 Kint(2)}
+	MOVi {7 Kint(0)} {Tint(0)}
+	MOVi {2 Kint(1)} {Tint(1)}
+	IDIV {Tint(0), Tint(1)} {Tint(3)}
+	MOV {Tint(3)} {local(q, 1)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(10)} {T(0)}
+	EQ {local(q, 1), 3 Kint(3)} {T(2)}
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L8, L9}
+L8
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(11)} {T(3)}
+	GETsk {T(3), 'type' Ks(12)} {T(3)}
+	MOV {local(q, 1)} {T(4)}
+	CALL {T(3), T(4)} {T(3..), 1 Kint(2)}
+	EQ {T(3..), 'integer' Ks(34)} {T(2)}
+	MOV {T(2)} {T(1)}
+	BR {L9}
+L9
+	CALL {T(0), T(1), '// stays integer' Ks(35)} {T(0..), 1 Kint(2)}
+	MOVf {7E0 Kflt(10)} {Tflt(0)}
+	MOV {local(check, 0)} {T(0)}
+	DIVfi {Tflt(0), Tint(1)} {Tflt(3)}
+	CALL {T(0), Tflt(3), 3.5E0 Kflt(0), 'number / integer' Ks(36)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	DIVif {Tint(0), 2E0 Kflt(3)} {Tflt(3)}
+	CALL {T(0), Tflt(3), 3.5E0 Kflt(0), 'integer / float constant' Ks(37)} {T(0..), 1 Kint(2)}
+	MOVf {2E0 Kflt(3)} {Tflt(1)}
+	MOV {local(check, 0)} {T(0)}
+	DIVff {Tflt(0), Tflt(1)} {Tflt(3)}
+	CALL {T(0), Tflt(3), 3.5E0 Kflt(0), 'number / number' Ks(38)} {T(0..), 1 Kint(2)}
+	MOVi {7 Kint(0)} {Tint(2)}
+	MOVf {2E0 Kflt(3)} {Tflt(2)}
+	MOV {local(check, 0)} {T(0)}
+	DIVif {Tint(2), Tflt(2)} {Tflt(3)}
+	CALL {T(0), Tflt(3), 3.5E0 Kflt(0), 'untyped mixed' Ks(39)} {T(0..), 1 Kint(2)}
+	MOV {local(check, 0)} {T(0)}
+	CALL {T(0), 3.5E0 Kflt(0), 3.5E0 Kflt(0), 'constant folded' Ks(40)} {T(0..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(41)} {T(0)}
+	CALL {T(0), '86 Ok' Ks(42)} {T(0..), 1 Kint(2)}
+	RET {L1}
+define Proc%2
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(1)} {T(2)}
+	GETsk {T(2), 'type' Ks(2)} {T(2)}
+	MOV {local(got, 0)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'float' Ks(3)} {T(1)}
+	MOV {local(what, 2)} {T(3)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(5)} {T(4)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(1)} {T(5)}
+	GETsk {T(5), 'type' Ks(2)} {T(5)}
+	MOV {local(got, 0)} {T(6)}
+	CALL {T(5), T(6)} {T(5..), -1 Kint(1)}
+	CALL {T(4), T(5..)} {T(4..), 1 Kint(0)}
+	CONCAT {T(3), ': expected a float, got ' Ks(4), T(4..)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	EQ {local(got, 0), local(expected, 1)} {T(1)}
+	MOV {local(what, 2)} {T(3)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(5)} {T(4)}
+	MOV {local(expected, 1)} {T(5)}
+	CALL {T(4), T(5)} {T(4..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(5)} {T(5)}
+	MOV {local(got, 0)} {T(6)}
+	CALL {T(5), T(6)} {T(5..), 1 Kint(0)}
+	CONCAT {T(3), ': expected ' Ks(6), T(4..), ' got ' Ks(7), T(5..)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	MOV {Upval(0, Proc%1, c)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

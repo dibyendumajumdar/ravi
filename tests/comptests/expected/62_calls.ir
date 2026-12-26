@@ -1,0 +1,43 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	NEWTABLE {T(0)}
+	TPUTsk {0 Kint(0)} {T(0), 'x' Ks(0)}
+	MOV {T(0)} {local(a, 0)}
+	CLOSURE {Proc%2} {T(0)}
+	PUTsk {T(0)} {local(a, 0), 'add' Ks(1)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(2)} {T(0)}
+	MOV {local(a, 0)} {T(3)}
+	GETsk {local(a, 0), 'add' Ks(1)} {T(4)}
+	CALL {T(4), T(3), 10 Kint(1)} {T(4), 1 Kint(2)}
+	GETsk {T(4), 'add' Ks(1)} {T(5)}
+	CALL {T(5), T(4), 20 Kint(3)} {T(5), 1 Kint(2)}
+	GETsk {T(5), 'add' Ks(1)} {T(6)}
+	CALL {T(6), T(5), 30 Kint(4)} {T(6), 1 Kint(2)}
+	GETsk {T(6), 'x' Ks(0)} {T(3)}
+	EQ {T(3), 60 Kint(5)} {T(2)}
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L2, L3}
+L1 (exit)
+L2
+	GETsk {local(a, 0), 'y' Ks(3)} {T(3)}
+	EQ {T(3), 20 Kint(3)} {T(2)}
+	MOV {T(2)} {T(1)}
+	BR {L3}
+L3
+	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
+	CLOSE {local(a, 0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(4)} {T(0)}
+	CALL {T(0), '62 Ok' Ks(5)} {T(0..), 1 Kint(2)}
+	RET {L1}
+define Proc%2
+L0 (entry)
+	GETsk {local(self, 0), 'x' Ks(0)} {T(1)}
+	ADD {T(1), local(x, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'x' Ks(0)}
+	PUTsk {20 Kint(0)} {Upval(0, Proc%1, a), 'y' Ks(1)}
+	MOV {local(self, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

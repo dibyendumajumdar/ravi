@@ -1,0 +1,1692 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '231-metatable' Ks(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'require' Ks(2)} {T(0)}
+	CALL {T(0), 'test_assertion' Ks(3)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'require' Ks(2)} {T(0)}
+	CALL {T(0), 'profile' Ks(4)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(profile, 0)}
+	LOADGLOBAL {Upval(_ENV), '_VERSION' Ks(5)} {T(2)}
+	LE {'Lua 5.2' Ks(6), T(2)} {T(1)}
+	MOV {T(1)} {T(0)}
+	CBR {T(0)} {L3, L2}
+L1 (exit)
+L2
+	GETsk {local(profile, 0), 'luajit_compat52' Ks(7)} {T(1)}
+	MOV {T(1)} {T(0)}
+	BR {L3}
+L3
+	MOV {T(0)} {local(has_metamethod52, 1)}
+	LOADGLOBAL {Upval(_ENV), '_VERSION' Ks(5)} {T(3)}
+	EQ {T(3), 'Lua 5.2' Ks(6)} {T(2)}
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L7, L6}
+L4
+	GETsk {local(profile, 0), 'luajit_compat52' Ks(7)} {T(1)}
+	MOV {T(1)} {T(0)}
+	BR {L5}
+L5
+	MOV {T(0)} {local(has_metamethod_ipairs, 2)}
+	LOADGLOBAL {Upval(_ENV), '_VERSION' Ks(5)} {T(2)}
+	LE {T(2), 'Lua 5.3' Ks(9)} {T(1)}
+	MOV {T(1)} {T(0)}
+	CBR {T(0)} {L9, L8}
+L6
+	GETsk {local(profile, 0), 'compat52' Ks(8)} {T(2)}
+	MOV {T(2)} {T(1)}
+	BR {L7}
+L7
+	MOV {T(1)} {T(0)}
+	CBR {T(0)} {L5, L4}
+L8
+	GETsk {local(profile, 0), 'compat53' Ks(10)} {T(1)}
+	MOV {T(1)} {T(0)}
+	BR {L9}
+L9
+	MOV {T(0)} {local(has_metamethod_le_emulated, 3)}
+	LOADGLOBAL {Upval(_ENV), '_VERSION' Ks(5)} {T(2)}
+	LE {'Lua 5.2' Ks(6), T(2)} {T(1)}
+	MOV {T(1)} {T(0)}
+	CBR {T(0)} {L11, L10}
+L10
+	GETsk {local(profile, 0), 'luajit_compat52' Ks(7)} {T(1)}
+	MOV {T(1)} {T(0)}
+	BR {L11}
+L11
+	MOV {T(0)} {local(has_metamethod_pairs, 4)}
+	LOADGLOBAL {Upval(_ENV), '_VERSION' Ks(5)} {T(1)}
+	LE {'Lua 5.3' Ks(9), T(1)} {T(0)}
+	MOV {T(0)} {local(has_metamethod_tostring53, 5)}
+	LOADGLOBAL {Upval(_ENV), '_VERSION' Ks(5)} {T(1)}
+	LE {'Lua 5.4' Ks(11), T(1)} {T(0)}
+	MOV {T(0)} {local(has_metamethod_tostring54, 6)}
+	LOADGLOBAL {Upval(_ENV), '_VERSION' Ks(5)} {T(1)}
+	LE {'Lua 5.4' Ks(11), T(1)} {T(0)}
+	MOV {T(0)} {local(has_anno_toclose, 7)}
+	LOADGLOBAL {Upval(_ENV), 'plan' Ks(12)} {T(0)}
+	CALL {T(0), 'no_plan' Ks(13)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 8)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'getmetatable' Ks(15)} {T(1)}
+	MOV {local(t, 8)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), nil, 'metatable' Ks(16)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t1, 9)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(1)}
+	MOV {local(t, 8)} {T(2)}
+	MOV {local(t1, 9)} {T(3)}
+	CALL {T(1), T(2), T(3)} {T(1), 1 Kint(0)}
+	MOV {local(t, 8)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'getmetatable' Ks(15)} {T(1)}
+	MOV {local(t, 8)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	MOV {local(t1, 9)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(1)}
+	MOV {local(t, 8)} {T(2)}
+	CALL {T(1), T(2), nil} {T(1), 1 Kint(0)}
+	MOV {local(t, 8)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(18)} {T(0)}
+	CLOSURE {Proc%2} {T(1)}
+	CALL {T(0), T(1), 'bad argument #2 to \'%?\' %(nil or table expected' Ks(19)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(mt, 10)}
+	PUTsk {'not your business' Ks(21)} {local(mt, 10), '__metatable' Ks(20)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	MOV {local(mt, 10)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'getmetatable' Ks(15)} {T(1)}
+	MOV {local(t, 8)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 'not your business' Ks(21), 'protected metatable' Ks(22)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(18)} {T(0)}
+	CLOSURE {Proc%3} {T(1)}
+	CALL {T(0), T(1), 'cannot change a protected metatable' Ks(23)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'getmetatable' Ks(15)} {T(1)}
+	CALL {T(1), '' Ks(24)} {T(1), 1 Kint(0)}
+	GETsk {T(1), '__index' Ks(25)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'string' Ks(26)} {T(2)}
+	CALL {T(0), T(1), T(2), 'metatable for string' Ks(27)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'getmetatable' Ks(15)} {T(1)}
+	CALL {T(1), nil} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), nil, 'metatable for nil' Ks(28)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'getmetatable' Ks(15)} {T(1)}
+	CALL {T(1), false} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), nil, 'metatable for boolean' Ks(29)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'getmetatable' Ks(15)} {T(1)}
+	CALL {T(1), 2 Kint(1)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), nil, 'metatable for number' Ks(30)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'getmetatable' Ks(15)} {T(1)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), nil, 'metatable for function' Ks(31)} {T(0..), 1 Kint(0)}
+	CLOSE {local(t, 8)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 8)}
+	NEWTABLE {T(0)}
+	CLOSURE {Proc%4} {T(1)}
+	TPUTsk {T(1)} {T(0), '__tostring' Ks(32)}
+	MOV {T(0)} {local(mt, 9)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	MOV {local(mt, 9)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	MOV {local(t, 8)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '__TABLE__' Ks(34), '__tostring' Ks(32)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 8)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(mt, 9)}
+	MOV {nil} {local(a, 10)}
+	CLOSURE {Proc%5} {T(0)}
+	PUTsk {T(0)} {local(mt, 9), '__tostring' Ks(32)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	MOV {local(mt, 9)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	BR {L12}
+L12
+	CBR {local(has_metamethod_tostring53, 5)} {L13, L14}
+L13
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(18)} {T(0)}
+	CLOSURE {Proc%6} {T(1)}
+	CALL {T(0), T(1), '\'__tostring\' must return a string' Ks(35)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	MOV {local(a, 10)} {T(1)}
+	CALL {T(0), T(1), 'return nothing' Ks(36)} {T(0..), 1 Kint(0)}
+	BR {L16}
+L14
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	MOV {local(t, 8)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), nil, '__tostring no-output' Ks(38)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	MOV {local(a, 10)} {T(1)}
+	CALL {T(0), T(1), 'return nothing' Ks(36)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(18)} {T(0)}
+	CLOSURE {Proc%9} {T(1)}
+	CALL {T(0), T(1), '^.*: \'tostring\' must return a string to \'print\'' Ks(39)} {T(0..), 1 Kint(0)}
+	BR {L15}
+L15
+	CLOSURE {Proc%10} {T(0)}
+	PUTsk {T(0)} {local(mt, 9), '__tostring' Ks(32)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	MOV {local(mt, 9)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	MOV {local(t, 8)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '__FIRST__' Ks(40), '__tostring too-many-output' Ks(41)} {T(0..), 1 Kint(0)}
+	CLOSE {local(t, 8)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 8)}
+	NEWTABLE {T(0)}
+	PUTsk {T(0)} {local(t, 8), 'mt' Ks(42)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	GETsk {local(t, 8), 'mt' Ks(42)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	GETsk {local(t, 8), 'mt' Ks(42)} {T(0)}
+	PUTsk {'not a function' Ks(43)} {T(0), '__tostring' Ks(32)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(18)} {T(0)}
+	CLOSURE {Proc%11} {T(1)}
+	CALL {T(0), T(1), 'attempt to call' Ks(44), '__tostring invalid' Ks(45)} {T(0..), 1 Kint(0)}
+	CLOSE {local(t, 8)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 8)}
+	NEWTABLE {T(0)}
+	CLOSURE {Proc%12} {T(1)}
+	TPUTsk {T(1)} {T(0), '__len' Ks(46)}
+	MOV {T(0)} {local(mt, 9)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	MOV {local(mt, 9)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	BR {L20}
+L16
+	CBR {local(has_metamethod_tostring54, 6)} {L17, L18}
+L17
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(18)} {T(0)}
+	CLOSURE {Proc%7} {T(1)}
+	CALL {T(0), T(1), '\'__tostring\' must return a string' Ks(35)} {T(0..), 1 Kint(0)}
+	BR {L19}
+L18
+	LOADGLOBAL {Upval(_ENV), 'error_equals' Ks(37)} {T(0)}
+	CLOSURE {Proc%8} {T(1)}
+	CALL {T(0), T(1), '\'__tostring\' must return a string' Ks(35)} {T(0..), 1 Kint(0)}
+	BR {L19}
+L19
+	BR {L15}
+L20
+	CBR {local(has_metamethod52, 1)} {L21, L22}
+L21
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LEN {local(t, 8)} {T(1)}
+	CALL {T(0), T(1), 42 Kint(2), '__len' Ks(46)} {T(0..), 1 Kint(0)}
+	BR {L23}
+L22
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LEN {local(t, 8)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(3), '__len 5.1' Ks(47)} {T(0..), 1 Kint(0)}
+	BR {L23}
+L23
+	BR {L24}
+L24
+	CBR {local(has_metamethod52, 1)} {L25, L26}
+L25
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 8)}
+	NEWTABLE {T(0)}
+	CLOSURE {Proc%13} {T(1)}
+	TPUTsk {T(1)} {T(0), '__len' Ks(46)}
+	MOV {T(0)} {local(mt, 9)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	MOV {local(mt, 9)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	BR {L27}
+L26
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 8)}
+	NEWTABLE {T(0)}
+	CLOSURE {Proc%15} {T(1)}
+	TPUTsk {T(1)} {T(0), '__tostring' Ks(32)}
+	CLOSURE {Proc%16} {T(1)}
+	TPUTsk {T(1)} {T(0), '__concat' Ks(53)}
+	MOV {T(0)} {local(mt, 9)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	MOV {local(mt, 9)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	MOV {local(t, 8)} {T(2)}
+	MOV {local(t, 8)} {T(3)}
+	MOV {local(t, 8)} {T(4)}
+	CONCAT {T(2), T(3), T(4), 'end' Ks(54), '.' Ks(55)} {T(1)}
+	CALL {T(0), T(1), 't|t|t|end.' Ks(56), '__concat' Ks(53)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(Cplx, 8)}
+	NEWTABLE {T(0)}
+	PUTsk {T(0)} {local(Cplx, 8), 'mt' Ks(42)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(57)} {T(1)}
+	GETsk {T(1), 'tointeger' Ks(58)} {T(1)}
+	MOV {T(1)} {T(0)}
+	CBR {T(0)} {L31, L30}
+L27
+	LOADGLOBAL {Upval(_ENV), 'jit' Ks(48)} {T(0)}
+	CBR {T(0)} {L28, L29}
+L28
+	LOADGLOBAL {Upval(_ENV), 'todo' Ks(49)} {T(0)}
+	CALL {T(0), 'not with LuaJIT' Ks(50)} {T(0..), 1 Kint(0)}
+	BR {L29}
+L29
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(18)} {T(0)}
+	CLOSURE {Proc%14} {T(1)}
+	CALL {T(0), T(1), 'object length is not a.-er' Ks(51), '__len invalid' Ks(52)} {T(0..), 1 Kint(0)}
+	CLOSE {local(t, 8)}
+	BR {L26}
+L30
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(57)} {T(1)}
+	GETsk {T(1), 'floor' Ks(59)} {T(1)}
+	MOV {T(1)} {T(0)}
+	BR {L31}
+L31
+	MOV {T(0)} {local(tointeger, 9)}
+	CLOSURE {Proc%17} {T(0)}
+	PUTsk {T(0)} {local(Cplx, 8), 'new' Ks(60)}
+	GETsk {local(Cplx, 8), 'mt' Ks(42)} {T(0)}
+	CLOSURE {Proc%18} {T(1)}
+	PUTsk {T(1)} {T(0), '__tostring' Ks(32)}
+	GETsk {local(Cplx, 8), 'mt' Ks(42)} {T(0)}
+	CLOSURE {Proc%19} {T(1)}
+	PUTsk {T(1)} {T(0), '__add' Ks(61)}
+	GETsk {local(Cplx, 8), 'new' Ks(60)} {T(0)}
+	CALL {T(0), 1 Kint(0), 3 Kint(4)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(c1, 10)}
+	GETsk {local(Cplx, 8), 'new' Ks(60)} {T(0)}
+	CALL {T(0), 2 Kint(1), -1 Kint(5)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(c2, 11)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	ADD {local(c1, 10), local(c2, 11)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(3,2)' Ks(62), 'cplx __add' Ks(63)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	ADD {local(c1, 10), 3 Kint(4)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(4,3)' Ks(64)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	ADD {-2 Kint(6), local(c1, 10)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(-1,3)' Ks(65)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	ADD {local(c1, 10), '3' Ks(66)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(4,3)' Ks(64)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	ADD {'-2' Ks(67), local(c1, 10)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(-1,3)' Ks(65)} {T(0..), 1 Kint(0)}
+	GETsk {local(Cplx, 8), 'mt' Ks(42)} {T(0)}
+	CLOSURE {Proc%20} {T(1)}
+	PUTsk {T(1)} {T(0), '__sub' Ks(68)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	SUB {local(c1, 10), local(c2, 11)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(-1,4)' Ks(69), 'cplx __sub' Ks(70)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	SUB {local(c1, 10), 3 Kint(4)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(-2,3)' Ks(71)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	SUB {-2 Kint(6), local(c1, 10)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(-3,-3)' Ks(72)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	SUB {local(c1, 10), '3' Ks(66)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(-2,3)' Ks(71)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	SUB {'-2' Ks(67), local(c1, 10)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(-3,-3)' Ks(72)} {T(0..), 1 Kint(0)}
+	GETsk {local(Cplx, 8), 'mt' Ks(42)} {T(0)}
+	CLOSURE {Proc%21} {T(1)}
+	PUTsk {T(1)} {T(0), '__mul' Ks(73)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	MUL {local(c1, 10), local(c2, 11)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(5,5)' Ks(74), 'cplx __mul' Ks(75)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	MUL {local(c1, 10), 3 Kint(4)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(3,9)' Ks(76)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	MUL {-2 Kint(6), local(c1, 10)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(-2,-6)' Ks(77)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	MUL {local(c1, 10), '3' Ks(66)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(3,9)' Ks(76)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	MUL {'-2' Ks(67), local(c1, 10)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(-2,-6)' Ks(77)} {T(0..), 1 Kint(0)}
+	GETsk {local(Cplx, 8), 'mt' Ks(42)} {T(0)}
+	CLOSURE {Proc%22} {T(1)}
+	PUTsk {T(1)} {T(0), '__div' Ks(78)}
+	GETsk {local(Cplx, 8), 'new' Ks(60)} {T(0)}
+	CALL {T(0), 2 Kint(1), 6 Kint(7)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(c1, 10)}
+	GETsk {local(Cplx, 8), 'new' Ks(60)} {T(0)}
+	CALL {T(0), 2 Kint(1), 0 Kint(3)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(c2, 11)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	DIV {local(c1, 10), local(c2, 11)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(1,3)' Ks(79), 'cplx __div' Ks(80)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	DIV {local(c1, 10), 2 Kint(1)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(1,3)' Ks(79)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	DIV {-4 Kint(8), local(c2, 11)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(-2,0)' Ks(81)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	DIV {local(c1, 10), '2' Ks(82)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(1,3)' Ks(79)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	DIV {'-4' Ks(83), local(c2, 11)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(-2,0)' Ks(81)} {T(0..), 1 Kint(0)}
+	GETsk {local(Cplx, 8), 'mt' Ks(42)} {T(0)}
+	CLOSURE {Proc%23} {T(1)}
+	PUTsk {T(1)} {T(0), '__unm' Ks(84)}
+	GETsk {local(Cplx, 8), 'new' Ks(60)} {T(0)}
+	CALL {T(0), 1 Kint(0), 3 Kint(4)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(c1, 10)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(33)} {T(1)}
+	UNM {local(c1, 10)} {T(2)}
+	CALL {T(1), T(2)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), '(-1,-3)' Ks(85), 'cplx __unm' Ks(86)} {T(0..), 1 Kint(0)}
+	GETsk {local(Cplx, 8), 'mt' Ks(42)} {T(0)}
+	CLOSURE {Proc%24} {T(1)}
+	PUTsk {T(1)} {T(0), '__len' Ks(46)}
+	GETsk {local(Cplx, 8), 'new' Ks(60)} {T(0)}
+	CALL {T(0), 3 Kint(4), 4 Kint(9)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(c1, 10)}
+	BR {L32}
+L32
+	CBR {local(has_metamethod52, 1)} {L33, L34}
+L33
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LEN {local(c1, 10)} {T(1)}
+	CALL {T(0), T(1), 5 Kint(10), 'cplx __len' Ks(87)} {T(0..), 1 Kint(0)}
+	BR {L35}
+L34
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LEN {local(c1, 10)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(3), '__len 5.1' Ks(47)} {T(0..), 1 Kint(0)}
+	BR {L35}
+L35
+	GETsk {local(Cplx, 8), 'mt' Ks(42)} {T(0)}
+	CLOSURE {Proc%25} {T(1)}
+	PUTsk {T(1)} {T(0), '__eq' Ks(88)}
+	GETsk {local(Cplx, 8), 'new' Ks(60)} {T(0)}
+	CALL {T(0), 2 Kint(1), 0 Kint(3)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(c1, 10)}
+	GETsk {local(Cplx, 8), 'new' Ks(60)} {T(0)}
+	CALL {T(0), 1 Kint(0), 3 Kint(4)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(c2, 11)}
+	GETsk {local(Cplx, 8), 'new' Ks(60)} {T(0)}
+	CALL {T(0), 2 Kint(1), 0 Kint(3)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(c3, 12)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	EQ {local(c1, 10), local(c2, 11)} {T(2)}
+	NOT {T(2)} {T(1)}
+	CALL {T(0), T(1), true, 'cplx __eq' Ks(89)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	EQ {local(c1, 10), local(c3, 12)} {T(1)}
+	CALL {T(0), T(1), true} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	EQ {local(c1, 10), 2 Kint(1)} {T(1)}
+	CALL {T(0), T(1), false} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(Cplx, 8), 'mt' Ks(42)} {T(1)}
+	GETsk {T(1), '__eq' Ks(88)} {T(1)}
+	MOV {local(c1, 10)} {T(2)}
+	CALL {T(1), T(2), 2 Kint(1)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), true} {T(0..), 1 Kint(0)}
+	GETsk {local(Cplx, 8), 'mt' Ks(42)} {T(0)}
+	CLOSURE {Proc%26} {T(1)}
+	PUTsk {T(1)} {T(0), '__lt' Ks(90)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LT {local(c1, 10), local(c2, 11)} {T(1)}
+	CALL {T(0), T(1), true, 'cplx __lt' Ks(91)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LT {local(c1, 10), local(c3, 12)} {T(1)}
+	CALL {T(0), T(1), false} {T(0..), 1 Kint(0)}
+	BR {L36}
+L36
+	CBR {local(has_metamethod_le_emulated, 3)} {L37, L38}
+L37
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LE {local(c1, 10), local(c3, 12)} {T(1)}
+	CALL {T(0), T(1), true} {T(0..), 1 Kint(0)}
+	BR {L38}
+L38
+	BR {L39}
+L39
+	CBR {local(has_metamethod52, 1)} {L40, L41}
+L40
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LT {local(c1, 10), 1 Kint(0)} {T(1)}
+	CALL {T(0), T(1), false} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LT {local(c1, 10), 4 Kint(9)} {T(1)}
+	CALL {T(0), T(1), true} {T(0..), 1 Kint(0)}
+	BR {L41}
+L41
+	GETsk {local(Cplx, 8), 'mt' Ks(42)} {T(0)}
+	CLOSURE {Proc%27} {T(1)}
+	PUTsk {T(1)} {T(0), '__le' Ks(92)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LT {local(c1, 10), local(c2, 11)} {T(1)}
+	CALL {T(0), T(1), true, 'cplx __lt __le' Ks(93)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LT {local(c1, 10), local(c3, 12)} {T(1)}
+	CALL {T(0), T(1), false} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LE {local(c1, 10), local(c3, 12)} {T(1)}
+	CALL {T(0), T(1), true} {T(0..), 1 Kint(0)}
+	MOV {nil} {local(a, 13)}
+	GETsk {local(Cplx, 8), 'mt' Ks(42)} {T(0)}
+	CLOSURE {Proc%28} {T(1)}
+	PUTsk {T(1)} {T(0), '__call' Ks(94)}
+	GETsk {local(Cplx, 8), 'new' Ks(60)} {T(0)}
+	CALL {T(0), 2 Kint(1), 0 Kint(3)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(c1, 10)}
+	MOV {local(c1, 10)} {T(0)}
+	CALL {T(0)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(r, 14)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	MOV {local(r, 14)} {T(1)}
+	CALL {T(0), T(1), true, 'cplx __call (without args)' Ks(95)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	MOV {local(a, 13)} {T(1)}
+	CALL {T(0), T(1), 'Cplx.__call (2,0)' Ks(96)} {T(0..), 1 Kint(0)}
+	CLOSE {local(Cplx, 8)}
+	BR {L42}
+L42
+	CBR {local(has_metamethod_pairs, 4)} {L43, L44}
+L43
+	NEWTABLE {T(0)}
+	NEWTABLE {T(1)}
+	TPUTsk {1 Kint(0)} {T(1), 'a' Ks(98)}
+	TPUTsk {'text' Ks(100)} {T(1), 'b' Ks(99)}
+	TPUTsk {true} {T(1), 'c' Ks(101)}
+	TPUTsk {T(1)} {T(0), '_VALUES' Ks(97)}
+	MOV {T(0)} {local(t, 8)}
+	NEWTABLE {T(0)}
+	CLOSURE {Proc%29} {T(1)}
+	TPUTsk {T(1)} {T(0), '__pairs' Ks(102)}
+	MOV {T(0)} {local(mt, 9)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	MOV {local(mt, 9)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(r, 10)}
+	LOADGLOBAL {Upval(_ENV), 'pairs' Ks(103)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 3 Kint(4)}
+	MOV {T(0[0..])} {local((for_f), 11)}
+	MOV {T(1[0..])} {local((for_s), 12)}
+	MOV {T(2[0..])} {local((for_var), 13)}
+	BR {L45}
+L44
+	BR {L52}
+L45
+	CBR {true} {L46, L47}
+L46
+	MOV {local((for_f), 11)} {T(0)}
+	MOV {local((for_s), 12)} {T(1)}
+	MOV {local((for_var), 13)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(k, 14)}
+	BR {L48}
+L47
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(104)} {T(0)}
+	GETsk {T(0), 'sort' Ks(105)} {T(0)}
+	MOV {local(r, 10)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(104)} {T(1)}
+	GETsk {T(1), 'concat' Ks(106)} {T(1)}
+	MOV {local(r, 10)} {T(2)}
+	CALL {T(1), T(2), ',' Ks(107)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 'a,b,c' Ks(108), '__pairs' Ks(102)} {T(0..), 1 Kint(0)}
+	BR {L44}
+L48
+	EQ {local(k, 14), nil} {T(0)}
+	CBR {T(0)} {L49, L50}
+L49
+	BR {L47}
+L50
+	MOV {local(k, 14)} {T(0)}
+	MOV {T(0)} {local((for_var), 13)}
+	LEN {local(r, 10)} {T(1)}
+	ADD {T(1), 1 Kint(0)} {T(0)}
+	MOV {local(k, 14)} {T(1)}
+	PUT {T(1)} {local(r, 10), T(0)}
+	BR {L45}
+L51
+L52
+	CBR {local(has_metamethod_ipairs, 2)} {L53, L54}
+L53
+	NEWTABLE {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {'a' Ks(98)} {T(1), 1 Kint(0)}
+	TPUTik {'b' Ks(99)} {T(1), 2 Kint(1)}
+	TPUTik {'c' Ks(101)} {T(1), 3 Kint(4)}
+	TPUTsk {T(1)} {T(0), '_VALUES' Ks(97)}
+	MOV {T(0)} {local(t, 8)}
+	NEWTABLE {T(0)}
+	CLOSURE {Proc%30} {T(1)}
+	TPUTsk {T(1)} {T(0), '__ipairs' Ks(109)}
+	MOV {T(0)} {local(mt, 9)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	MOV {local(mt, 9)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {'' Ks(24)} {local(r, 10)}
+	LOADGLOBAL {Upval(_ENV), 'ipairs' Ks(110)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 3 Kint(4)}
+	MOV {T(0[0..])} {local((for_f), 11)}
+	MOV {T(1[0..])} {local((for_s), 12)}
+	MOV {T(2[0..])} {local((for_var), 13)}
+	BR {L55}
+L54
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(Window, 8)}
+	NEWTABLE {T(0)}
+	TPUTsk {0 Kint(3)} {T(0), 'x' Ks(113)}
+	TPUTsk {0 Kint(3)} {T(0), 'y' Ks(114)}
+	TPUTsk {100 Kint(11)} {T(0), 'width' Ks(115)}
+	TPUTsk {100 Kint(11)} {T(0), 'heigth' Ks(116)}
+	PUTsk {T(0)} {local(Window, 8), 'prototype' Ks(112)}
+	NEWTABLE {T(0)}
+	PUTsk {T(0)} {local(Window, 8), 'mt' Ks(42)}
+	CLOSURE {Proc%31} {T(0)}
+	PUTsk {T(0)} {local(Window, 8), 'new' Ks(60)}
+	GETsk {local(Window, 8), 'mt' Ks(42)} {T(0)}
+	CLOSURE {Proc%32} {T(1)}
+	PUTsk {T(1)} {T(0), '__index' Ks(25)}
+	GETsk {local(Window, 8), 'new' Ks(60)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTsk {10 Kint(12)} {T(1), 'x' Ks(113)}
+	TPUTsk {20 Kint(13)} {T(1), 'y' Ks(114)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(w, 9)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(w, 9), 'x' Ks(113)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(12), 'table-access' Ks(117)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(w, 9), 'width' Ks(115)} {T(1)}
+	CALL {T(0), T(1), 100 Kint(11)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'rawget' Ks(118)} {T(1)}
+	MOV {local(w, 9)} {T(2)}
+	CALL {T(1), T(2), 'x' Ks(113)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 10 Kint(12)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'rawget' Ks(118)} {T(1)}
+	MOV {local(w, 9)} {T(2)}
+	CALL {T(1), T(2), 'width' Ks(115)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), nil} {T(0..), 1 Kint(0)}
+	GETsk {local(Window, 8), 'mt' Ks(42)} {T(0)}
+	GETsk {local(Window, 8), 'prototype' Ks(112)} {T(1)}
+	PUTsk {T(1)} {T(0), '__index' Ks(25)}
+	GETsk {local(Window, 8), 'new' Ks(60)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTsk {10 Kint(12)} {T(1), 'x' Ks(113)}
+	TPUTsk {20 Kint(13)} {T(1), 'y' Ks(114)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(w, 9)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(w, 9), 'x' Ks(113)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(12), 'table-access' Ks(117)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(w, 9), 'width' Ks(115)} {T(1)}
+	CALL {T(0), T(1), 100 Kint(11)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'rawget' Ks(118)} {T(1)}
+	MOV {local(w, 9)} {T(2)}
+	CALL {T(1), T(2), 'x' Ks(113)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 10 Kint(12)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'rawget' Ks(118)} {T(1)}
+	MOV {local(w, 9)} {T(2)}
+	CALL {T(1), T(2), 'width' Ks(115)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), nil} {T(0..), 1 Kint(0)}
+	CLOSE {local(Window, 8)}
+	CLOSURE {Proc%33} {T(0)}
+	MOV {T(0)} {local(setDefault_1, 8)}
+	NEWTABLE {T(0)}
+	TPUTsk {10 Kint(12)} {T(0), 'x' Ks(113)}
+	TPUTsk {20 Kint(13)} {T(0), 'y' Ks(114)}
+	MOV {T(0)} {local(tab, 9)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(tab, 9), 'x' Ks(113)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(12), 'tables with default values' Ks(119)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(tab, 9), 'z' Ks(120)} {T(1)}
+	CALL {T(0), T(1), nil} {T(0..), 1 Kint(0)}
+	MOV {local(setDefault_1, 8)} {T(0)}
+	MOV {local(tab, 9)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(3)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(tab, 9), 'x' Ks(113)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(12)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(tab, 9), 'z' Ks(120)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(3)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	CLOSURE {Proc%35} {T(1)}
+	TPUTsk {T(1)} {T(0), '__index' Ks(25)}
+	MOV {T(0)} {local(mt, 8)}
+	CLOSURE {Proc%36} {T(0)}
+	MOV {T(0)} {local(setDefault_2, 9)}
+	NEWTABLE {T(0)}
+	TPUTsk {10 Kint(12)} {T(0), 'x' Ks(113)}
+	TPUTsk {20 Kint(13)} {T(0), 'y' Ks(114)}
+	MOV {T(0)} {local(tab, 10)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(tab, 10), 'x' Ks(113)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(12), 'tables with default values' Ks(119)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(tab, 10), 'z' Ks(120)} {T(1)}
+	CALL {T(0), T(1), nil} {T(0..), 1 Kint(0)}
+	MOV {local(setDefault_2, 9)} {T(0)}
+	MOV {local(tab, 10)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(3)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(tab, 10), 'x' Ks(113)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(12)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(tab, 10), 'z' Ks(120)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(3)} {T(0..), 1 Kint(0)}
+	CLOSE {local(mt, 8)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(key, 8)}
+	NEWTABLE {T(0)}
+	CLOSURE {Proc%37} {T(1)}
+	TPUTsk {T(1)} {T(0), '__index' Ks(25)}
+	MOV {T(0)} {local(mt, 9)}
+	CLOSURE {Proc%38} {T(0)}
+	MOV {T(0)} {local(setDefault_3, 10)}
+	NEWTABLE {T(0)}
+	TPUTsk {10 Kint(12)} {T(0), 'x' Ks(113)}
+	TPUTsk {20 Kint(13)} {T(0), 'y' Ks(114)}
+	MOV {T(0)} {local(tab, 11)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(tab, 11), 'x' Ks(113)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(12), 'tables with default values' Ks(119)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(tab, 11), 'z' Ks(120)} {T(1)}
+	CALL {T(0), T(1), nil} {T(0..), 1 Kint(0)}
+	MOV {local(setDefault_3, 10)} {T(0)}
+	MOV {local(tab, 11)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(3)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(tab, 11), 'x' Ks(113)} {T(1)}
+	CALL {T(0), T(1), 10 Kint(12)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETsk {local(tab, 11), 'z' Ks(120)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(3)} {T(0..), 1 Kint(0)}
+	CLOSE {local(key, 8)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 8)}
+	MOV {local(t, 8)} {T(0)}
+	MOV {T(0)} {local(_t, 9)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 8)}
+	MOV {nil} {local(w, 10)}
+	MOV {nil} {local(r, 11)}
+	NEWTABLE {T(0)}
+	CLOSURE {Proc%39} {T(1)}
+	TPUTsk {T(1)} {T(0), '__index' Ks(25)}
+	CLOSURE {Proc%40} {T(1)}
+	TPUTsk {T(1)} {T(0), '__newindex' Ks(121)}
+	MOV {T(0)} {local(mt, 12)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	MOV {local(t, 8)} {T(1)}
+	MOV {local(mt, 12)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	PUTik {'hello' Ks(122)} {local(t, 8), 2 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETik {local(t, 8), 2 Kint(1)} {T(1)}
+	CALL {T(0), T(1), 'hello' Ks(122), 'tracking table accesses' Ks(123)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	MOV {local(w, 10)} {T(1)}
+	CALL {T(0), T(1), '*update of element 2 to hello' Ks(124)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	MOV {local(r, 11)} {T(1)}
+	CALL {T(0), T(1), '*access to element 2' Ks(125)} {T(0..), 1 Kint(0)}
+	CLOSE {local(_t, 9)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(index, 8)}
+	MOV {nil} {local(w, 9)}
+	MOV {nil} {local(r, 10)}
+	NEWTABLE {T(0)}
+	CLOSURE {Proc%41} {T(1)}
+	TPUTsk {T(1)} {T(0), '__index' Ks(25)}
+	CLOSURE {Proc%42} {T(1)}
+	TPUTsk {T(1)} {T(0), '__newindex' Ks(121)}
+	MOV {T(0)} {local(mt, 11)}
+	CLOSURE {Proc%43} {T(0)}
+	MOV {T(0)} {local(track, 12)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 13)}
+	MOV {local(track, 12)} {T(0)}
+	MOV {local(t, 13)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(t, 13)}
+	PUTik {'hello' Ks(122)} {local(t, 13), 2 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETik {local(t, 13), 2 Kint(1)} {T(1)}
+	CALL {T(0), T(1), 'hello' Ks(122), 'tracking table accesses' Ks(123)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	MOV {local(w, 9)} {T(1)}
+	CALL {T(0), T(1), '*update of element 2 to hello' Ks(124)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	MOV {local(r, 10)} {T(1)}
+	CALL {T(0), T(1), '*access to element 2' Ks(125)} {T(0..), 1 Kint(0)}
+	CLOSE {local(index, 8)}
+	CLOSURE {Proc%44} {T(0)}
+	MOV {T(0)} {local(readOnly, 8)}
+	MOV {local(readOnly, 8)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {'Sunday' Ks(126)} {T(1), 1 Kint(0)}
+	TPUTik {'Monday' Ks(127)} {T(1), 2 Kint(1)}
+	TPUTik {'Tuesday' Ks(128)} {T(1), 3 Kint(4)}
+	TPUTik {'Wednesday' Ks(129)} {T(1), 4 Kint(9)}
+	TPUTik {'Thurday' Ks(130)} {T(1), 5 Kint(10)}
+	TPUTik {'Friday' Ks(131)} {T(1), 6 Kint(7)}
+	TPUTik {'Saturday' Ks(132)} {T(1), 7 Kint(14)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(days, 9)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETik {local(days, 9), 1 Kint(0)} {T(1)}
+	CALL {T(0), T(1), 'Sunday' Ks(126), 'read-only tables' Ks(133)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(18)} {T(0)}
+	CLOSURE {Proc%46} {T(1)}
+	CALL {T(0), T(1), 'attempt to update a read%-only table' Ks(134)} {T(0..), 1 Kint(0)}
+	CLOSE {local(days, 9)}
+	CLOSURE {Proc%47} {T(0)}
+	MOV {T(0)} {local(declare, 8)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), '_G' Ks(135)} {T(1)}
+	NEWTABLE {T(2)}
+	CLOSURE {Proc%48} {T(3)}
+	TPUTsk {T(3)} {T(2), '__newindex' Ks(121)}
+	CLOSURE {Proc%49} {T(3)}
+	TPUTsk {T(3)} {T(2), '__index' Ks(25)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(18)} {T(0)}
+	CLOSURE {Proc%50} {T(1)}
+	CALL {T(0), T(1), 'attempt to write to undeclared variable new_a' Ks(136), 'declaring global variables' Ks(137)} {T(0..), 1 Kint(0)}
+	MOV {local(declare, 8)} {T(0)}
+	CALL {T(0), 'new_a' Ks(138)} {T(0..), 1 Kint(0)}
+	STOREGLOBAL {1 Kint(0)} {Upval(_ENV), 'new_a' Ks(138)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'new_a' Ks(138)} {T(1)}
+	CALL {T(0), T(1), 1 Kint(0)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(newindex, 8)}
+	NEWTABLE {T(0)}
+	TPUTsk {local(newindex, 8)} {T(0), '__newindex' Ks(121)}
+	MOV {T(0)} {local(mt, 9)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(17)} {T(0)}
+	NEWTABLE {T(1)}
+	MOV {local(mt, 9)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(t, 10)}
+	PUTik {42 Kint(2)} {local(t, 10), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	GETik {local(newindex, 8), 1 Kint(0)} {T(1)}
+	CALL {T(0), T(1), 42 Kint(2), '__newindex' Ks(121)} {T(0..), 1 Kint(0)}
+	BR {L62}
+L55
+	CBR {true} {L56, L57}
+L56
+	MOV {local((for_f), 11)} {T(0)}
+	MOV {local((for_s), 12)} {T(1)}
+	MOV {local((for_var), 13)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 2 Kint(1)}
+	MOV {T(0[0..])} {local(i, 14)}
+	MOV {T(1[0..])} {local(v, 15)}
+	BR {L58}
+L57
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(14)} {T(0)}
+	MOV {local(r, 10)} {T(1)}
+	CALL {T(0), T(1), 'abc' Ks(111), '__ipairs' Ks(109)} {T(0..), 1 Kint(0)}
+	BR {L54}
+L58
+	EQ {local(i, 14), nil} {T(0)}
+	CBR {T(0)} {L59, L60}
+L59
+	BR {L57}
+L60
+	MOV {local(i, 14)} {T(0)}
+	MOV {T(0)} {local((for_var), 13)}
+	MOV {local(r, 10)} {T(1)}
+	MOV {local(v, 15)} {T(2)}
+	CONCAT {T(1), T(2)} {T(0)}
+	MOV {T(0)} {local(r, 10)}
+	BR {L55}
+L61
+L62
+	CBR {local(has_anno_toclose, 7)} {L63, L64}
+L63
+	LOADGLOBAL {Upval(_ENV), '_dofile' Ks(139)} {T(0)}
+	CALL {T(0), 'lexico54/metatable.t' Ks(140)} {T(0..), 1 Kint(0)}
+	BR {L64}
+L64
+	LOADGLOBAL {Upval(_ENV), 'done_testing' Ks(141)} {T(0)}
+	CALL {T(0)} {T(0..), 1 Kint(0)}
+	RET {L1}
+define Proc%2
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(0)} {T(0)}
+	MOV {Upval(1, Proc%1, t)} {T(1)}
+	CALL {T(0), T(1), true} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(0)} {T(0)}
+	MOV {Upval(1, Proc%1, t)} {T(1)}
+	NEWTABLE {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	RET {'__TABLE__' Ks(0)} {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	MOV {'return nothing' Ks(0)} {Upval(0, Proc%1, a)}
+	RET {L1}
+L1 (exit)
+define Proc%6
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(0)} {T(0)}
+	MOV {Upval(1, Proc%1, t)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%7
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	MOV {Upval(1, Proc%1, t)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%8
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	MOV {Upval(1, Proc%1, t)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%9
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	MOV {Upval(1, Proc%1, t)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%10
+L0 (entry)
+	RET {'__FIRST__' Ks(0), 2 Kint(0)} {L1}
+L1 (exit)
+define Proc%11
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(0)} {T(0)}
+	MOV {Upval(1, Proc%1, t)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%12
+L0 (entry)
+	RET {42 Kint(0)} {L1}
+L1 (exit)
+define Proc%13
+L0 (entry)
+	RET {nil} {L1}
+L1 (exit)
+define Proc%14
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(1)} {T(1)}
+	GETsk {T(1), 'concat' Ks(2)} {T(1)}
+	MOV {Upval(1, Proc%1, t)} {T(2)}
+	CALL {T(1), T(2)} {T(1..), -1 Kint(0)}
+	CALL {T(0), T(1..)} {T(0..), 1 Kint(1)}
+	RET {L1}
+L1 (exit)
+define Proc%15
+L0 (entry)
+	RET {'t' Ks(0)} {L1}
+L1 (exit)
+define Proc%16
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(0)} {T(1)}
+	MOV {local(op1, 0)} {T(2)}
+	CALL {T(1), T(2)} {T(1..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(0)} {T(2)}
+	MOV {local(op2, 1)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	CONCAT {T(1..), '|' Ks(1), T(2..)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%17
+L0 (entry)
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(c, 2)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(0)} {T(0)}
+	MOV {local(c, 2)} {T(1)}
+	GETsk {Upval(1, Proc%1, Cplx), 'mt' Ks(1)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'tonumber' Ks(3)} {T(0)}
+	MOV {local(re, 0)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	PUTsk {T(0[0..])} {local(c, 2), 're' Ks(2)}
+	BR {L2}
+L1 (exit)
+L2
+	EQ {local(im, 1), nil} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	PUTsk {0E0 Kflt(0)} {local(c, 2), 'im' Ks(4)}
+	BR {L5}
+L4
+	LOADGLOBAL {Upval(_ENV), 'tonumber' Ks(3)} {T(0)}
+	MOV {local(im, 1)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	PUTsk {T(0[0..])} {local(c, 2), 'im' Ks(4)}
+	BR {L5}
+L5
+	MOV {local(c, 2)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%18
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(1)} {T(1)}
+	MOV {Upval(1, Proc%1, tointeger)} {T(2)}
+	GETsk {local(c, 0), 're' Ks(2)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), -1 Kint(0)}
+	CALL {T(1), T(2..)} {T(1..), 1 Kint(1)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(1)} {T(2)}
+	MOV {Upval(1, Proc%1, tointeger)} {T(3)}
+	GETsk {local(c, 0), 'im' Ks(4)} {T(4)}
+	CALL {T(3), T(4)} {T(3..), -1 Kint(0)}
+	CALL {T(2), T(3..)} {T(2..), 1 Kint(1)}
+	CONCAT {'(' Ks(0), T(1..), ',' Ks(3), T(2..), ')' Ks(5)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%19
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(a, 0)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(a, 0)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(a, 0)}
+	BR {L4}
+L4
+	BR {L5}
+L5
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(b, 1)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(b, 1)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(b, 1)}
+	BR {L7}
+L7
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	GETsk {local(a, 0), 're' Ks(3)} {T(2)}
+	GETsk {local(b, 1), 're' Ks(3)} {T(3)}
+	ADD {T(2), T(3)} {T(1)}
+	GETsk {local(a, 0), 'im' Ks(4)} {T(3)}
+	GETsk {local(b, 1), 'im' Ks(4)} {T(4)}
+	ADD {T(3), T(4)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(r, 2)}
+	MOV {local(r, 2)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%20
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(a, 0)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(a, 0)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(a, 0)}
+	BR {L4}
+L4
+	BR {L5}
+L5
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(b, 1)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(b, 1)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(b, 1)}
+	BR {L7}
+L7
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	GETsk {local(a, 0), 're' Ks(3)} {T(2)}
+	GETsk {local(b, 1), 're' Ks(3)} {T(3)}
+	SUB {T(2), T(3)} {T(1)}
+	GETsk {local(a, 0), 'im' Ks(4)} {T(3)}
+	GETsk {local(b, 1), 'im' Ks(4)} {T(4)}
+	SUB {T(3), T(4)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(r, 2)}
+	MOV {local(r, 2)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%21
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(a, 0)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(a, 0)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(a, 0)}
+	BR {L4}
+L4
+	BR {L5}
+L5
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(b, 1)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(b, 1)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(b, 1)}
+	BR {L7}
+L7
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	GETsk {local(a, 0), 're' Ks(3)} {T(3)}
+	GETsk {local(b, 1), 're' Ks(3)} {T(4)}
+	MUL {T(3), T(4)} {T(2)}
+	GETsk {local(a, 0), 'im' Ks(4)} {T(4)}
+	GETsk {local(b, 1), 'im' Ks(4)} {T(5)}
+	MUL {T(4), T(5)} {T(3)}
+	SUB {T(2), T(3)} {T(1)}
+	GETsk {local(a, 0), 're' Ks(3)} {T(4)}
+	GETsk {local(b, 1), 'im' Ks(4)} {T(5)}
+	MUL {T(4), T(5)} {T(3)}
+	GETsk {local(a, 0), 'im' Ks(4)} {T(5)}
+	GETsk {local(b, 1), 're' Ks(3)} {T(6)}
+	MUL {T(5), T(6)} {T(4)}
+	ADD {T(3), T(4)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(r, 2)}
+	MOV {local(r, 2)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%22
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(a, 0)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(a, 0)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(a, 0)}
+	BR {L4}
+L4
+	BR {L5}
+L5
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(b, 1)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(b, 1)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(b, 1)}
+	BR {L7}
+L7
+	GETsk {local(b, 1), 're' Ks(3)} {T(2)}
+	GETsk {local(b, 1), 're' Ks(3)} {T(3)}
+	MUL {T(2), T(3)} {T(1)}
+	GETsk {local(b, 1), 'im' Ks(4)} {T(3)}
+	GETsk {local(b, 1), 'im' Ks(4)} {T(4)}
+	MUL {T(3), T(4)} {T(2)}
+	ADD {T(1), T(2)} {T(0)}
+	MOV {T(0)} {local(n, 2)}
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	GETsk {local(b, 1), 're' Ks(3)} {T(2)}
+	DIV {T(2), local(n, 2)} {T(1)}
+	GETsk {local(b, 1), 'im' Ks(4)} {T(3)}
+	DIV {T(3), local(n, 2)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(inv, 3)}
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	GETsk {local(a, 0), 're' Ks(3)} {T(3)}
+	GETsk {local(inv, 3), 're' Ks(3)} {T(4)}
+	MUL {T(3), T(4)} {T(2)}
+	GETsk {local(a, 0), 'im' Ks(4)} {T(4)}
+	GETsk {local(inv, 3), 'im' Ks(4)} {T(5)}
+	MUL {T(4), T(5)} {T(3)}
+	SUB {T(2), T(3)} {T(1)}
+	GETsk {local(a, 0), 're' Ks(3)} {T(4)}
+	GETsk {local(inv, 3), 'im' Ks(4)} {T(5)}
+	MUL {T(4), T(5)} {T(3)}
+	GETsk {local(a, 0), 'im' Ks(4)} {T(5)}
+	GETsk {local(inv, 3), 're' Ks(3)} {T(6)}
+	MUL {T(5), T(6)} {T(4)}
+	ADD {T(3), T(4)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(r, 4)}
+	MOV {local(r, 4)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%23
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(a, 0)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(a, 0)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(a, 0)}
+	BR {L4}
+L4
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	GETsk {local(a, 0), 're' Ks(3)} {T(2)}
+	UNM {T(2)} {T(1)}
+	GETsk {local(a, 0), 'im' Ks(4)} {T(3)}
+	UNM {T(3)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(r, 1)}
+	MOV {local(r, 1)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%24
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(0)} {T(0)}
+	GETsk {T(0), 'sqrt' Ks(1)} {T(0)}
+	GETsk {local(a, 0), 're' Ks(2)} {T(3)}
+	GETsk {local(a, 0), 're' Ks(2)} {T(4)}
+	MUL {T(3), T(4)} {T(2)}
+	GETsk {local(a, 0), 'im' Ks(3)} {T(4)}
+	GETsk {local(a, 0), 'im' Ks(3)} {T(5)}
+	MUL {T(4), T(5)} {T(3)}
+	ADD {T(2), T(3)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), -1 Kint(0)}
+	RET {T(0..)} {L1}
+L1 (exit)
+define Proc%25
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(a, 0)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(a, 0)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(a, 0)}
+	BR {L4}
+L4
+	BR {L5}
+L5
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(b, 1)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(b, 1)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(b, 1)}
+	BR {L7}
+L7
+	GETsk {local(a, 0), 're' Ks(3)} {T(2)}
+	GETsk {local(b, 1), 're' Ks(3)} {T(3)}
+	EQ {T(2), T(3)} {T(1)}
+	MOV {T(1)} {T(0)}
+	CBR {T(0)} {L8, L9}
+L8
+	GETsk {local(b, 1), 'im' Ks(4)} {T(2)}
+	GETsk {local(b, 1), 'im' Ks(4)} {T(3)}
+	EQ {T(2), T(3)} {T(1)}
+	MOV {T(1)} {T(0)}
+	BR {L9}
+L9
+	RET {T(0)} {L1}
+define Proc%26
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(a, 0)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(a, 0)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(a, 0)}
+	BR {L4}
+L4
+	BR {L5}
+L5
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(b, 1)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(b, 1)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(b, 1)}
+	BR {L7}
+L7
+	GETsk {local(a, 0), 're' Ks(3)} {T(2)}
+	GETsk {local(a, 0), 're' Ks(3)} {T(3)}
+	MUL {T(2), T(3)} {T(1)}
+	GETsk {local(a, 0), 'im' Ks(4)} {T(3)}
+	GETsk {local(a, 0), 'im' Ks(4)} {T(4)}
+	MUL {T(3), T(4)} {T(2)}
+	ADD {T(1), T(2)} {T(0)}
+	MOV {T(0)} {local(ra, 2)}
+	GETsk {local(b, 1), 're' Ks(3)} {T(2)}
+	GETsk {local(b, 1), 're' Ks(3)} {T(3)}
+	MUL {T(2), T(3)} {T(1)}
+	GETsk {local(b, 1), 'im' Ks(4)} {T(3)}
+	GETsk {local(b, 1), 'im' Ks(4)} {T(4)}
+	MUL {T(3), T(4)} {T(2)}
+	ADD {T(1), T(2)} {T(0)}
+	MOV {T(0)} {local(rb, 3)}
+	LT {local(ra, 2), local(rb, 3)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%27
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(a, 0)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(a, 0)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(a, 0)}
+	BR {L4}
+L4
+	BR {L5}
+L5
+	LOADGLOBAL {Upval(_ENV), 'type' Ks(0)} {T(2)}
+	MOV {local(b, 1)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'table' Ks(1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	GETsk {Upval(1, Proc%1, Cplx), 'new' Ks(2)} {T(0)}
+	MOV {local(b, 1)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(b, 1)}
+	BR {L7}
+L7
+	GETsk {local(a, 0), 're' Ks(3)} {T(2)}
+	GETsk {local(a, 0), 're' Ks(3)} {T(3)}
+	MUL {T(2), T(3)} {T(1)}
+	GETsk {local(a, 0), 'im' Ks(4)} {T(3)}
+	GETsk {local(a, 0), 'im' Ks(4)} {T(4)}
+	MUL {T(3), T(4)} {T(2)}
+	ADD {T(1), T(2)} {T(0)}
+	MOV {T(0)} {local(ra, 2)}
+	GETsk {local(b, 1), 're' Ks(3)} {T(2)}
+	GETsk {local(b, 1), 're' Ks(3)} {T(3)}
+	MUL {T(2), T(3)} {T(1)}
+	GETsk {local(b, 1), 'im' Ks(4)} {T(3)}
+	GETsk {local(b, 1), 'im' Ks(4)} {T(4)}
+	MUL {T(3), T(4)} {T(2)}
+	ADD {T(1), T(2)} {T(0)}
+	MOV {T(0)} {local(rb, 3)}
+	LE {local(ra, 2), local(rb, 3)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%28
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(1)} {T(1)}
+	MOV {local(obj, 0)} {T(2)}
+	CALL {T(1), T(2)} {T(1..), 1 Kint(0)}
+	CONCAT {'Cplx.__call ' Ks(0), T(1..)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%1, a)}
+	RET {true} {L1}
+L1 (exit)
+define Proc%29
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'next' Ks(0)} {T(0)}
+	GETsk {local(op, 0), '_VALUES' Ks(1)} {T(1)}
+	RET {T(0), T(1)} {L1}
+L1 (exit)
+define Proc%30
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'ipairs' Ks(0)} {T(0)}
+	GETsk {local(op, 0), '_VALUES' Ks(1)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), -1 Kint(0)}
+	RET {T(0..)} {L1}
+L1 (exit)
+define Proc%31
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(0)} {T(0)}
+	MOV {local(o, 0)} {T(1)}
+	GETsk {Upval(1, Proc%1, Window), 'mt' Ks(1)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {local(o, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%32
+L0 (entry)
+	GETsk {Upval(0, Proc%1, Window), 'prototype' Ks(0)} {T(0)}
+	GET {T(0), local(key, 1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%33
+L0 (entry)
+	NEWTABLE {T(0)}
+	CLOSURE {Proc%34} {T(1)}
+	TPUTsk {T(1)} {T(0), '__index' Ks(0)}
+	MOV {T(0)} {local(mt, 2)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(1)} {T(0)}
+	MOV {local(t, 0)} {T(1)}
+	MOV {local(mt, 2)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	CLOSE {local(d, 1)}
+	RET {L1}
+L1 (exit)
+define Proc%34
+L0 (entry)
+	MOV {Upval(0, Proc%33, d)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%35
+L0 (entry)
+	GETsk {local(t, 0), '___' Ks(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%36
+L0 (entry)
+	MOV {local(d, 1)} {T(0)}
+	PUTsk {T(0)} {local(t, 0), '___' Ks(0)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(1)} {T(0)}
+	MOV {local(t, 0)} {T(1)}
+	MOV {Upval(1, Proc%1, mt)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%37
+L0 (entry)
+	GET {local(t, 0), Upval(0, Proc%1, key)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%38
+L0 (entry)
+	MOV {local(d, 1)} {T(0)}
+	PUT {T(0)} {local(t, 0), Upval(0, Proc%1, key)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(0)} {T(0)}
+	MOV {local(t, 0)} {T(1)}
+	MOV {Upval(2, Proc%1, mt)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%39
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(1)} {T(1)}
+	MOV {local(k, 1)} {T(2)}
+	CALL {T(1), T(2)} {T(1..), 1 Kint(0)}
+	CONCAT {'*access to element ' Ks(0), T(1..)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%1, r)}
+	GET {Upval(2, Proc%1, _t), local(k, 1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%40
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(1)} {T(1)}
+	MOV {local(k, 1)} {T(2)}
+	CALL {T(1), T(2)} {T(1..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(1)} {T(2)}
+	MOV {local(v, 2)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	CONCAT {'*update of element ' Ks(0), T(1..), ' to ' Ks(2), T(2..)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%1, w)}
+	MOV {local(v, 2)} {T(0)}
+	PUT {T(0)} {Upval(2, Proc%1, _t), local(k, 1)}
+	RET {L1}
+L1 (exit)
+define Proc%41
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(1)} {T(1)}
+	MOV {local(k, 1)} {T(2)}
+	CALL {T(1), T(2)} {T(1..), 1 Kint(0)}
+	CONCAT {'*access to element ' Ks(0), T(1..)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%1, r)}
+	GET {local(t, 0), Upval(2, Proc%1, index)} {T(0)}
+	GET {T(0), local(k, 1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%42
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(1)} {T(1)}
+	MOV {local(k, 1)} {T(2)}
+	CALL {T(1), T(2)} {T(1..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(1)} {T(2)}
+	MOV {local(v, 2)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	CONCAT {'*update of element ' Ks(0), T(1..), ' to ' Ks(2), T(2..)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%1, w)}
+	GET {local(t, 0), Upval(2, Proc%1, index)} {T(0)}
+	MOV {local(v, 2)} {T(1)}
+	PUT {T(1)} {T(0), local(k, 1)}
+	RET {L1}
+L1 (exit)
+define Proc%43
+L0 (entry)
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(proxy, 1)}
+	MOV {local(t, 0)} {T(0)}
+	PUT {T(0)} {local(proxy, 1), Upval(0, Proc%1, index)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(0)} {T(0)}
+	MOV {local(proxy, 1)} {T(1)}
+	MOV {Upval(2, Proc%1, mt)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {local(proxy, 1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%44
+L0 (entry)
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(proxy, 1)}
+	NEWTABLE {T(0)}
+	TPUTsk {local(t, 0)} {T(0), '__index' Ks(0)}
+	CLOSURE {Proc%45} {T(1)}
+	TPUTsk {T(1)} {T(0), '__newindex' Ks(1)}
+	MOV {T(0)} {local(mt, 2)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(2)} {T(0)}
+	MOV {local(proxy, 1)} {T(1)}
+	MOV {local(mt, 2)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {local(proxy, 1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%45
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'error' Ks(0)} {T(0)}
+	CALL {T(0), 'attempt to update a read-only table' Ks(1), 2 Kint(0)} {T(0..), 1 Kint(1)}
+	RET {L1}
+L1 (exit)
+define Proc%46
+L0 (entry)
+	PUTik {'Noday' Ks(0)} {Upval(0, Proc%1, days), 2 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%47
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'rawset' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), '_G' Ks(1)} {T(1)}
+	MOV {local(name, 0)} {T(2)}
+	MOV {local(initval, 1)} {T(3)}
+	CBR {T(3)} {L3, L2}
+L1 (exit)
+L2
+	MOV {false} {T(3)}
+	BR {L3}
+L3
+	CALL {T(0), T(1), T(2), T(3)} {T(0..), 1 Kint(0)}
+	RET {L1}
+define Proc%48
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'error' Ks(0)} {T(0)}
+	MOV {local(n, 1)} {T(2)}
+	CONCAT {'attempt to write to undeclared variable ' Ks(1), T(2)} {T(1)}
+	CALL {T(0), T(1), 2 Kint(0)} {T(0..), 1 Kint(1)}
+	RET {L1}
+L1 (exit)
+define Proc%49
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'error' Ks(0)} {T(0)}
+	MOV {local(n, 1)} {T(2)}
+	CONCAT {'attempt to read undeclared variable' Ks(1), T(2)} {T(1)}
+	CALL {T(0), T(1), 2 Kint(0)} {T(0..), 1 Kint(1)}
+	RET {L1}
+L1 (exit)
+define Proc%50
+L0 (entry)
+	STOREGLOBAL {1 Kint(0)} {Upval(_ENV), 'new_a' Ks(0)}
+	RET {L1}
+L1 (exit)
+
+==== 1 chunks compiled
