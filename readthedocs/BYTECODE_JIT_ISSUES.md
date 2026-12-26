@@ -13,7 +13,7 @@ result with `ravi.auto(true,1)`. Priorities are as in `COMPILER_ISSUES.md`.
 | Id    | Pri | Issue | Status |
 |-------|---|---|--------|
 | Bug-1 #325 | P2 | Integral floats are rejected when stored in an `integer` local or `integer[]` element | Open   |
-| Bug-2 #326 | P2 | `ravi.jit(false)` does not disable the JIT compiler | Open   |
+| Bug-2 #326 | P2 | `ravi.jit(false)` does not disable the JIT compiler | Fixed  |
 | Bug-3 #327 | P1 | Some negative integer constants are wrong in JIT code | Fixed  |
 
 ## Findings
@@ -80,7 +80,7 @@ non-finite floats, strings and nil.
 
 ### Bug-2 P2 — `ravi.jit(false)` does not disable the JIT compiler
 
-Status: open.
+Status: fixed.
 
 Added 2026-12-25, found at commit `a1ace741` (MIR backend, Windows and Linux Release
 builds) while running the interpreter tests on Windows.
@@ -96,8 +96,8 @@ The three functions are meant to work together as follows:
 - `ravi.compile()` compiles the given function, or table of functions, and takes
   precedence over `ravi.auto()`. It does not take precedence over `ravi.jit()`.
 
-`ravi.jit(false)` changes only the value that `ravi.jit()` returns. Functions are still
-compiled, both explicitly and automatically:
+Before the fix, `ravi.jit(false)` changed only the value that `ravi.jit()` returns. Functions
+were still compiled, both explicitly and automatically:
 
 ```lua
 ravi.jit(false)
@@ -128,14 +128,53 @@ own `raviV_compile`. The MIR backend has not had the check since it was added in
 Effect on tests: automatic compilation is off by default, so a script run with
 `ravi.jit(false)` is interpreted unless it calls `ravi.auto` or `ravi.compile` itself.
 `tests/language/ravi_tests1.ravi` calls both. Its `ravi.jit(false)` entry in
-`tests/run_tests.sh` therefore uses the JIT. On Windows this used to end the script after
+`tests/run_tests.sh` therefore used the JIT. On Windows this used to end the script after
 test 61, because errors could not be raised through JIT-compiled code. That has been fixed
-by generating unwind information in MIR (`patches/mir-win64-unwind.md`), and the script now
-passes there, but it still uses the JIT.
+by generating unwind information in MIR (`patches/mir-win64-unwind.md`), but the
+script still used the JIT until this fix.
 
-To be decided in the fix: whether functions that are already compiled should be
-interpreted while the JIT is off. At present `luaD_precall` (`src/ldo.c`) runs the
-compiled code of any function that has it, without checking the setting.
+Fix: `raviV_compile` now checks the setting, after the existing check that `G->ravi_state`
+is not `NULL`:
+
+```c
+if (!G->ravi_state->enabled_) /* JIT is turned off */
+  return false;
+```
+
+Explicit and automatic compilation both go through this function, so no other check is
+needed. The check comes before the execution count is updated and does not change
+`jit_status`, so a function that was not compiled while the JIT was off can still be
+compiled after `ravi.jit(true)`.
+
+Functions that are already compiled continue to run their compiled code while the JIT is
+off, and `luaD_precall` (`src/ldo.c`) is not changed:
+
+- Functions created by the new compiler have a `jit_function` but no bytecode, so they
+  cannot be interpreted. `luaD_precall` would have to tell them apart from functions
+  compiled from bytecode.
+- The LLVM backend behaved in the same way.
+
+For such a function `ravi.compile()` and `ravi.iscompiled()` still return `true` while the
+JIT is off, as `raviV_compile` checks for a compiled function first. To run a script
+without the JIT, `ravi.jit(false)` must therefore be called before anything is compiled, as
+`tests/run_tests.sh` does.
+
+The new compiler is not affected by the setting. `compiler.load` generates machine code
+through MIR without calling `raviV_compile`, and has no interpreted form to use instead.
+
+The description of `ravi.jit` in `ravi-reference.rst` now says this.
+
+Tests: `tests/language/jit2_disable.lua`, run with `ravi.jit(false)` and with
+`ravi.auto(true,1)`. It sets the JIT and auto options itself, and checks:
+
+- each row of the table above, with `ravi.compile` and `ravi.iscompiled`;
+- `ravi.compile` with a table of functions while the JIT is off;
+- that the same functions can be compiled after `ravi.jit(true)`, and that a function
+  called while the JIT was off can then be compiled automatically;
+- that a function compiled before `ravi.jit(false)` still runs and gives the right result.
+
+The test fails without the fix. With it, all entries in `tests/run_tests.sh` pass in
+Release builds on Windows and Linux.
 
 ### Bug-3 P1 — Some negative integer constants are wrong in JIT code
 

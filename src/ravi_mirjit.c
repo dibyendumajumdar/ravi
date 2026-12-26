@@ -424,6 +424,8 @@ int raviV_compile(struct lua_State *L, struct Proto *p, ravi_compile_options_t *
   global_State *G = G(L);
   if (G->ravi_state == NULL)
     return false;
+  if (!G->ravi_state->enabled_) /* JIT is turned off */
+    return false;
   if (G->ravi_state->jit == NULL)
     return false;
 

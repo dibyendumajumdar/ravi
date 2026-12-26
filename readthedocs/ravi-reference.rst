@@ -503,6 +503,8 @@ A ByteCode JIT api is described below:
 
 ``ravi.jit([b])``
   returns enabled setting of JIT compiler; also enables/disables the JIT compiler; defaults to true
+  When the JIT compiler is disabled, functions are not compiled, either automatically or by ``ravi.compile()``.
+  Functions that are already compiled continue to run as compiled code. The setting does not affect the new compiler.
 ``ravi.jitname()``
   returns an identifier for the JIT
 ``ravi.options()``
