@@ -485,7 +485,7 @@ index 0000000..cbc4f3a
 +}
 +#endif
 diff --git a/mir.c b/mir.c
-index 26d1f6d..b10735b 100644
+index 26d1f6d..6d2795a 100644
 --- a/mir.c
 +++ b/mir.c
 @@ -4409,13 +4409,25 @@ typedef struct code_holder code_holder_t;
@@ -541,14 +541,15 @@ index 26d1f6d..b10735b 100644
    code_reserve_start = code_reserve_free = code_reserve_bound = NULL;
    if (MIR_CODE_RESERVE_SIZE != 0) {
      uint8_t *mem = (uint8_t *) MIR_mem_map (ctx->code_alloc, MIR_CODE_RESERVE_SIZE);
-@@ -4584,6 +4611,12 @@ static void code_init (MIR_context_t ctx) {
+@@ -4584,6 +4611,13 @@ static void code_init (MIR_context_t ctx) {
  }
  
  static void code_finish (MIR_context_t ctx) {
 +#if MIR_WIN64_UNWIND
-+  /* The tables are in the code memory: unregister them before unmapping it. */
-+  while (VARR_LENGTH (unwind_table_t, unwind_tables) != 0)
-+    RtlDeleteFunctionTable (VARR_POP (unwind_table_t, unwind_tables));
++  /* The tables are in the code memory: unregister them before unmapping it.  Do it in the order of
++     registration: the reverse order is very slow when there are a lot of tables. */
++  for (size_t i = 0; i < VARR_LENGTH (unwind_table_t, unwind_tables); i++)
++    RtlDeleteFunctionTable (VARR_GET (unwind_table_t, unwind_tables, i));
 +  VARR_DESTROY (unwind_table_t, unwind_tables);
 +#endif
    while (VARR_LENGTH (code_holder_t, code_holders) != 0) {

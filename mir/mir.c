@@ -4612,9 +4612,10 @@ static void code_init (MIR_context_t ctx) {
 
 static void code_finish (MIR_context_t ctx) {
 #if MIR_WIN64_UNWIND
-  /* The tables are in the code memory: unregister them before unmapping it. */
-  while (VARR_LENGTH (unwind_table_t, unwind_tables) != 0)
-    RtlDeleteFunctionTable (VARR_POP (unwind_table_t, unwind_tables));
+  /* The tables are in the code memory: unregister them before unmapping it.  Do it in the order of
+     registration: the reverse order is very slow when there are a lot of tables. */
+  for (size_t i = 0; i < VARR_LENGTH (unwind_table_t, unwind_tables); i++)
+    RtlDeleteFunctionTable (VARR_GET (unwind_table_t, unwind_tables, i));
   VARR_DESTROY (unwind_table_t, unwind_tables);
 #endif
   while (VARR_LENGTH (code_holder_t, code_holders) != 0) {

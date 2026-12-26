@@ -89,6 +89,9 @@ Functions without a frame pointer keep their layout.
   frame pointer and stack slots.
 - **Code memory:** 12 bytes for the `RUNTIME_FUNCTION`, plus typically a few
   dozen bytes of `UNWIND_INFO` per function.
+- **Registration:** see the table below. For comparison, compiling a small Lua
+  function with Ravi takes about 5000 us. Tables are unregistered oldest first,
+  because the reverse order gets slower as their number grows.
 - **Speed:** no measurable change in three CPU-bound Ravi benchmarks (seconds,
   best of two runs):
 
@@ -97,6 +100,14 @@ Functions without a frame pointer keep their layout.
 | fannkuchen | 4.82 | 4.86 |
 | matmul | 2.68 | 2.66 |
 | mandelbrot | 2.27 | 2.27 |
+
+Cost of the Windows calls, in microseconds per call (Windows 10):
+
+| Registered functions | Register | Look up an address | Unregister, oldest first | Unregister, newest first |
+|---|---|---|---|---|
+| 1,000 | 2.9 | 0.08 | 2.3 | 4.6 |
+| 10,000 | 2.6 | 0.14 | 2.5 | 45 |
+| 50,000 | 2.6 | 0.22 | 2.4 | 207 |
 
 ## Testing
 
@@ -137,6 +148,7 @@ Not tested: MinGW, the `GNUmakefile` target, and hardware-enforced shadow stacks
 
 - Is the fixed 224-byte area acceptable? The alternative is to fix up slot
   offsets after register allocation, which is a larger change.
-- Each function is registered separately. For programs that generate very many
-  functions, one `RtlInstallFunctionTableCallback` per code region might scale
-  better. We have not measured this.
+- Each function is registered separately. One `RtlInstallFunctionTableCallback`
+  per code region would also work, with lookups of about 0.04 us in a simple
+  test, but it needs larger code regions and a sorted list of functions to
+  search. The costs above did not seem to justify that.
