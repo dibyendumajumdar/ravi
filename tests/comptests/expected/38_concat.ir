@@ -1,0 +1,15 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	MOVf {1E0 Kflt(0)} {Tflt(0)}
+	CONCAT {Tflt(0), ' test ' Ks(0), Tflt(0)} {T(0)}
+	MOV {T(0)} {local(y, 0)}
+	MOVf {2E0 Kflt(1)} {Tflt(1)}
+	ADDfi {Tflt(0), 1 Kint(0)} {Tflt(2)}
+	MOV {local(y, 0)} {T(1)}
+	ADDfi {Tflt(1), 2 Kint(1)} {Tflt(3)}
+	CONCAT {Tflt(2), ' ' Ks(1), T(1), ' ' Ks(1), Tflt(3)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

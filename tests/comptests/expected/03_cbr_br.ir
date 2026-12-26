@@ -1,0 +1,15 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	MOVi {1 Kint(0)} {Tint(0)}
+	MOVi {2 Kint(1)} {Tint(1)}
+	MOV {Tint(0)} {T(0)}
+	CBR {T(0)} {L2, L3}
+L1 (exit)
+L2
+	MOV {Tint(1)} {T(0)}
+	BR {L3}
+L3
+	RET {T(0)} {L1}
+
+==== 1 chunks compiled

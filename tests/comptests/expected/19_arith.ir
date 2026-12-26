@@ -1,0 +1,19 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	MOVf {1.1E0 Kflt(0)} {Tflt(0)}
+	MOVf {2.2E0 Kflt(1)} {Tflt(1)}
+	ADDff {Tflt(0), Tflt(1)} {Tflt(2)}
+	RET {Tflt(2)} {L1}
+L1 (exit)
+
+==== chunk 2
+define Proc%1
+L0 (entry)
+	MOVf {1.1E0 Kflt(0)} {Tflt(0)}
+	MOVf {2.2E0 Kflt(1)} {Tflt(1)}
+	MULff {Tflt(0), Tflt(1)} {Tflt(2)}
+	RET {Tflt(2)} {L1}
+L1 (exit)
+
+==== 2 chunks compiled

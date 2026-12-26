@@ -1,0 +1,659 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '232-object' Ks(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'require' Ks(2)} {T(0)}
+	CALL {T(0), 'test_assertion' Ks(3)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'plan' Ks(4)} {T(0)}
+	CALL {T(0), 18 Kint(1)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTsk {0 Kint(2)} {T(0), 'balance' Ks(5)}
+	MOV {T(0)} {local(Account, 0)}
+	CLOSURE {Proc%2} {T(0)}
+	PUTsk {T(0)} {local(Account, 0), 'withdraw' Ks(6)}
+	MOV {local(Account, 0)} {T(0)}
+	MOV {T(0)} {local(a1, 1)}
+	MOV {nil} {local(Account, 0)}
+	GETsk {local(a1, 1), 'withdraw' Ks(6)} {T(0)}
+	MOV {local(a1, 1)} {T(1)}
+	CALL {T(0), T(1), 1E2 Kflt(0)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(a1, 1), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), -100 Kint(3), 'object' Ks(8)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTsk {0 Kint(2)} {T(0), 'balance' Ks(5)}
+	GETsk {local(a1, 1), 'withdraw' Ks(6)} {T(1)}
+	TPUTsk {T(1)} {T(0), 'withdraw' Ks(6)}
+	MOV {T(0)} {local(a2, 2)}
+	GETsk {local(a2, 2), 'withdraw' Ks(6)} {T(0)}
+	MOV {local(a2, 2)} {T(1)}
+	CALL {T(0), T(1), 2.6E2 Kflt(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(a2, 2), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), -260 Kint(4)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTsk {0 Kint(2)} {T(0), 'balance' Ks(5)}
+	MOV {T(0)} {local(Account, 0)}
+	CLOSURE {Proc%3} {T(0)}
+	PUTsk {T(0)} {local(Account, 0), 'withdraw' Ks(6)}
+	MOV {local(Account, 0)} {T(0)}
+	MOV {T(0)} {local(a, 1)}
+	MOV {local(a, 1)} {T(0)}
+	GETsk {local(a, 1), 'withdraw' Ks(6)} {T(1)}
+	CALL {T(1), T(0), 1E2 Kflt(0)} {T(1..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(a, 1), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), -100 Kint(3), 'object' Ks(8)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTsk {0 Kint(2)} {T(0), 'balance' Ks(5)}
+	CLOSURE {Proc%4} {T(1)}
+	TPUTsk {T(1)} {T(0), 'withdraw' Ks(6)}
+	MOV {T(0)} {local(Account, 0)}
+	CLOSURE {Proc%5} {T(0)}
+	PUTsk {T(0)} {local(Account, 0), 'deposit' Ks(9)}
+	GETsk {local(Account, 0), 'deposit' Ks(9)} {T(0)}
+	MOV {local(Account, 0)} {T(1)}
+	CALL {T(0), T(1), 2E2 Kflt(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(Account, 0), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), 200 Kint(5), 'object' Ks(8)} {T(0..), 1 Kint(0)}
+	MOV {local(Account, 0)} {T(0)}
+	GETsk {local(Account, 0), 'withdraw' Ks(6)} {T(1)}
+	CALL {T(1), T(0), 1E2 Kflt(0)} {T(1..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(Account, 0), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), 100 Kint(6)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTsk {0 Kint(2)} {T(0), 'balance' Ks(5)}
+	MOV {T(0)} {local(Account, 0)}
+	CLOSURE {Proc%6} {T(0)}
+	PUTsk {T(0)} {local(Account, 0), 'new' Ks(10)}
+	CLOSURE {Proc%7} {T(0)}
+	PUTsk {T(0)} {local(Account, 0), 'deposit' Ks(9)}
+	CLOSURE {Proc%8} {T(0)}
+	PUTsk {T(0)} {local(Account, 0), 'withdraw' Ks(6)}
+	MOV {local(Account, 0)} {T(0)}
+	GETsk {local(Account, 0), 'new' Ks(10)} {T(1)}
+	NEWTABLE {T(2)}
+	TPUTsk {0 Kint(2)} {T(2), 'balance' Ks(5)}
+	CALL {T(1), T(0), T(2)} {T(1..), 1 Kint(0)}
+	MOV {T(1[1..])} {local(a, 1)}
+	MOV {local(a, 1)} {T(0)}
+	GETsk {local(a, 1), 'deposit' Ks(9)} {T(1)}
+	CALL {T(1), T(0), 1E2 Kflt(0)} {T(1..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(a, 1), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), 100 Kint(6), 'classe' Ks(11)} {T(0..), 1 Kint(0)}
+	MOV {local(Account, 0)} {T(0)}
+	GETsk {local(Account, 0), 'new' Ks(10)} {T(1)}
+	CALL {T(1), T(0)} {T(1..), 1 Kint(0)}
+	MOV {T(1[1..])} {local(b, 2)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(b, 2), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(2)} {T(0..), 1 Kint(0)}
+	MOV {local(b, 2)} {T(0)}
+	GETsk {local(b, 2), 'deposit' Ks(9)} {T(1)}
+	CALL {T(1), T(0), 2E2 Kflt(2)} {T(1..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(b, 2), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), 200 Kint(5)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTsk {0 Kint(2)} {T(0), 'balance' Ks(5)}
+	MOV {T(0)} {local(Account, 0)}
+	CLOSURE {Proc%9} {T(0)}
+	PUTsk {T(0)} {local(Account, 0), 'new' Ks(10)}
+	CLOSURE {Proc%10} {T(0)}
+	PUTsk {T(0)} {local(Account, 0), 'deposit' Ks(9)}
+	CLOSURE {Proc%11} {T(0)}
+	PUTsk {T(0)} {local(Account, 0), 'withdraw' Ks(6)}
+	MOV {local(Account, 0)} {T(0)}
+	GETsk {local(Account, 0), 'new' Ks(10)} {T(1)}
+	CALL {T(1), T(0)} {T(1..), 1 Kint(0)}
+	MOV {T(1[1..])} {local(a, 1)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(a, 1), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(2), 'inheritance' Ks(12)} {T(0..), 1 Kint(0)}
+	MOV {local(Account, 0)} {T(0)}
+	GETsk {local(Account, 0), 'new' Ks(10)} {T(1)}
+	CALL {T(1), T(0)} {T(1..), 1 Kint(0)}
+	MOV {T(1[1..])} {local(SpecialAccount, 2)}
+	CLOSURE {Proc%12} {T(0)}
+	PUTsk {T(0)} {local(SpecialAccount, 2), 'withdraw' Ks(6)}
+	CLOSURE {Proc%13} {T(0)}
+	PUTsk {T(0)} {local(SpecialAccount, 2), 'getLimit' Ks(13)}
+	MOV {local(SpecialAccount, 2)} {T(0)}
+	GETsk {local(SpecialAccount, 2), 'new' Ks(10)} {T(1)}
+	NEWTABLE {T(2)}
+	TPUTsk {1E3 Kflt(3)} {T(2), 'limit' Ks(14)}
+	CALL {T(1), T(0), T(2)} {T(1..), 1 Kint(0)}
+	MOV {T(1[1..])} {local(s, 3)}
+	MOV {local(s, 3)} {T(0)}
+	GETsk {local(s, 3), 'deposit' Ks(9)} {T(1)}
+	CALL {T(1), T(0), 1E2 Kflt(0)} {T(1..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(s, 3), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), 100 Kint(6)} {T(0..), 1 Kint(0)}
+	MOV {local(s, 3)} {T(0)}
+	GETsk {local(s, 3), 'withdraw' Ks(6)} {T(1)}
+	CALL {T(1), T(0), 2E2 Kflt(2)} {T(1..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(s, 3), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), -100 Kint(3)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%14} {T(0)}
+	MOV {T(0)} {local(search, 0)}
+	CLOSURE {Proc%15} {T(0)}
+	MOV {T(0)} {local(createClass, 1)}
+	NEWTABLE {T(0)}
+	TPUTsk {0 Kint(2)} {T(0), 'balance' Ks(5)}
+	MOV {T(0)} {local(Account, 2)}
+	CLOSURE {Proc%18} {T(0)}
+	PUTsk {T(0)} {local(Account, 2), 'deposit' Ks(9)}
+	CLOSURE {Proc%19} {T(0)}
+	PUTsk {T(0)} {local(Account, 2), 'withdraw' Ks(6)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(Named, 3)}
+	CLOSURE {Proc%20} {T(0)}
+	PUTsk {T(0)} {local(Named, 3), 'getname' Ks(15)}
+	CLOSURE {Proc%21} {T(0)}
+	PUTsk {T(0)} {local(Named, 3), 'setname' Ks(16)}
+	MOV {local(createClass, 1)} {T(0)}
+	MOV {local(Account, 2)} {T(1)}
+	MOV {local(Named, 3)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(NamedAccount, 4)}
+	MOV {local(NamedAccount, 4)} {T(0)}
+	GETsk {local(NamedAccount, 4), 'new' Ks(10)} {T(1)}
+	NEWTABLE {T(2)}
+	TPUTsk {'Paul' Ks(18)} {T(2), 'name' Ks(17)}
+	CALL {T(1), T(0), T(2)} {T(1..), 1 Kint(0)}
+	MOV {T(1[1..])} {local(account, 5)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	MOV {local(account, 5)} {T(1)}
+	GETsk {local(account, 5), 'getname' Ks(15)} {T(2)}
+	CALL {T(2), T(1)} {T(2), 1 Kint(0)}
+	CALL {T(0), T(2), 'Paul' Ks(18), 'multiple inheritance' Ks(19)} {T(0..), 1 Kint(0)}
+	MOV {local(account, 5)} {T(0)}
+	GETsk {local(account, 5), 'deposit' Ks(9)} {T(1)}
+	CALL {T(1), T(0), 1E2 Kflt(0)} {T(1..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(account, 5), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), 100 Kint(6)} {T(0..), 1 Kint(0)}
+	CLOSE {local(search, 0)}
+	CLOSURE {Proc%22} {T(0)}
+	MOV {T(0)} {local(search, 0)}
+	CLOSURE {Proc%23} {T(0)}
+	MOV {T(0)} {local(createClass, 1)}
+	NEWTABLE {T(0)}
+	TPUTsk {0 Kint(2)} {T(0), 'balance' Ks(5)}
+	MOV {T(0)} {local(Account, 2)}
+	CLOSURE {Proc%26} {T(0)}
+	PUTsk {T(0)} {local(Account, 2), 'deposit' Ks(9)}
+	CLOSURE {Proc%27} {T(0)}
+	PUTsk {T(0)} {local(Account, 2), 'withdraw' Ks(6)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(Named, 3)}
+	CLOSURE {Proc%28} {T(0)}
+	PUTsk {T(0)} {local(Named, 3), 'getname' Ks(15)}
+	CLOSURE {Proc%29} {T(0)}
+	PUTsk {T(0)} {local(Named, 3), 'setname' Ks(16)}
+	MOV {local(createClass, 1)} {T(0)}
+	MOV {local(Account, 2)} {T(1)}
+	MOV {local(Named, 3)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(NamedAccount, 4)}
+	MOV {local(NamedAccount, 4)} {T(0)}
+	GETsk {local(NamedAccount, 4), 'new' Ks(10)} {T(1)}
+	NEWTABLE {T(2)}
+	TPUTsk {'Paul' Ks(18)} {T(2), 'name' Ks(17)}
+	CALL {T(1), T(0), T(2)} {T(1..), 1 Kint(0)}
+	MOV {T(1[1..])} {local(account, 5)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	MOV {local(account, 5)} {T(1)}
+	GETsk {local(account, 5), 'getname' Ks(15)} {T(2)}
+	CALL {T(2), T(1)} {T(2), 1 Kint(0)}
+	CALL {T(0), T(2), 'Paul' Ks(18), 'multiple inheritance (patched)' Ks(20)} {T(0..), 1 Kint(0)}
+	MOV {local(account, 5)} {T(0)}
+	GETsk {local(account, 5), 'deposit' Ks(9)} {T(1)}
+	CALL {T(1), T(0), 1E2 Kflt(0)} {T(1..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(account, 5), 'balance' Ks(5)} {T(1)}
+	CALL {T(0), T(1), 100 Kint(6)} {T(0..), 1 Kint(0)}
+	CLOSE {local(search, 0)}
+	CLOSURE {Proc%30} {T(0)}
+	MOV {T(0)} {local(newAccount, 0)}
+	MOV {local(newAccount, 0)} {T(0)}
+	CALL {T(0), 1E2 Kflt(0)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(acc1, 1)}
+	GETsk {local(acc1, 1), 'withdraw' Ks(6)} {T(0)}
+	CALL {T(0), 4E1 Kflt(4)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	GETsk {local(acc1, 1), 'getBalance' Ks(21)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 60 Kint(7), 'privacy' Ks(22)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%34} {T(0)}
+	MOV {T(0)} {local(newObject, 0)}
+	MOV {local(newObject, 0)} {T(0)}
+	CALL {T(0), 0 Kint(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(d, 1)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	MOV {local(d, 1)} {T(1)}
+	CALL {T(1), 'get' Ks(23)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 0 Kint(2), 'single-method approach' Ks(24)} {T(0..), 1 Kint(0)}
+	MOV {local(d, 1)} {T(0)}
+	CALL {T(0), 'set' Ks(25), 10 Kint(8)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(7)} {T(0)}
+	MOV {local(d, 1)} {T(1)}
+	CALL {T(1), 'get' Ks(23)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 10 Kint(8)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	SUB {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	SUB {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	SUB {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	ADD {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%6
+L0 (entry)
+	MOV {local(o, 1)} {T(0)}
+	CBR {T(0)} {L3, L2}
+L1 (exit)
+L2
+	NEWTABLE {T(1)}
+	MOV {T(1)} {T(0)}
+	BR {L3}
+L3
+	MOV {T(0)} {local(o, 1)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(0)} {T(0)}
+	MOV {local(o, 1)} {T(1)}
+	MOV {local(self, 0)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {local(self, 0)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), '__index' Ks(1)}
+	MOV {local(o, 1)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%7
+L0 (entry)
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	ADD {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%8
+L0 (entry)
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	SUB {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%9
+L0 (entry)
+	MOV {local(o, 1)} {T(0)}
+	CBR {T(0)} {L3, L2}
+L1 (exit)
+L2
+	NEWTABLE {T(1)}
+	MOV {T(1)} {T(0)}
+	BR {L3}
+L3
+	MOV {T(0)} {local(o, 1)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(0)} {T(0)}
+	MOV {local(o, 1)} {T(1)}
+	MOV {local(self, 0)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {local(self, 0)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), '__index' Ks(1)}
+	MOV {local(o, 1)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%10
+L0 (entry)
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	ADD {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%11
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	LT {T(1), local(v, 1)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	LOADGLOBAL {Upval(_ENV), 'error' Ks(1)} {T(0)}
+	CALL {T(0), 'insuficient funds' Ks(2)} {T(0..), 1 Kint(0)}
+	BR {L4}
+L4
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	SUB {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+define Proc%12
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(2)}
+	SUB {T(2), local(v, 1)} {T(1)}
+	MOV {local(self, 0)} {T(3)}
+	GETsk {local(self, 0), 'getLimit' Ks(1)} {T(4)}
+	CALL {T(4), T(3)} {T(4..), 1 Kint(0)}
+	UNM {T(4..)} {T(2)}
+	LE {T(1), T(2)} {T(0)}
+	CBR {T(0)} {L3, L4}
+L3
+	LOADGLOBAL {Upval(_ENV), 'error' Ks(2)} {T(0)}
+	CALL {T(0), 'insuficient funds' Ks(3)} {T(0..), 1 Kint(0)}
+	BR {L4}
+L4
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	SUB {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+define Proc%13
+L0 (entry)
+	GETsk {local(self, 0), 'limit' Ks(0)} {T(1)}
+	MOV {T(1)} {T(0)}
+	CBR {T(0)} {L3, L2}
+L1 (exit)
+L2
+	MOV {0 Kint(0)} {T(0)}
+	BR {L3}
+L3
+	RET {T(0)} {L1}
+define Proc%14
+L0 (entry)
+	MOV {1 Kint(0)} {Tint(0)}
+	LEN {local(plist, 1)} {T(0)}
+	TOINT {T(0)}
+	MOV {T(0)} {Tint(4)}
+	MOV {Tint(4)} {Tint(1)}
+	MOV {1 Kint(0)} {Tint(2)}
+	SUBii {Tint(0), Tint(2)} {Tint(0)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(0), Tint(2)} {Tint(0)}
+	BR {L3}
+L3
+	LTii {Tint(1), Tint(0)} {Tbool(3)}
+	CBR {Tbool(3)} {L5, L4}
+L4
+	MOV {Tint(0)} {local(i, 2)}
+	GET {local(plist, 1), local(i, 2)} {T(0)}
+	GET {T(0), local(k, 0)} {T(0)}
+	MOV {T(0)} {local(v, 3)}
+	BR {L6}
+L5
+	RET {L1}
+L6
+	CBR {local(v, 3)} {L7, L8}
+L7
+	MOV {local(v, 3)} {T(0)}
+	RET {T(0)} {L1}
+L8
+	BR {L2}
+define Proc%15
+L0 (entry)
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(c, 2)}
+	NEWTABLE {T(0)}
+	TPUTik {local(c1, 0)} {T(0), 1 Kint(0)}
+	TPUTik {local(c2, 1)} {T(0), 2 Kint(1)}
+	MOV {T(0)} {local(arg, 3)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(0)} {T(0)}
+	MOV {local(c, 2)} {T(1)}
+	NEWTABLE {T(2)}
+	CLOSURE {Proc%16} {T(3)}
+	TPUTsk {T(3)} {T(2), '__index' Ks(1)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {local(c, 2)} {T(0)}
+	PUTsk {T(0)} {local(c, 2), '__index' Ks(1)}
+	CLOSURE {Proc%17} {T(0)}
+	PUTsk {T(0)} {local(c, 2), 'new' Ks(2)}
+	MOV {local(c, 2)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%16
+L0 (entry)
+	MOV {Upval(0, Proc%1, search)} {T(0)}
+	MOV {local(k, 1)} {T(1)}
+	MOV {Upval(1, Proc%15, arg)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), -1 Kint(0)}
+	RET {T(0..)} {L1}
+L1 (exit)
+define Proc%17
+L0 (entry)
+	MOV {local(o, 1)} {T(0)}
+	CBR {T(0)} {L3, L2}
+L1 (exit)
+L2
+	NEWTABLE {T(1)}
+	MOV {T(1)} {T(0)}
+	BR {L3}
+L3
+	MOV {T(0)} {local(o, 1)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(0)} {T(0)}
+	MOV {local(o, 1)} {T(1)}
+	MOV {Upval(1, Proc%15, c)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {local(o, 1)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%18
+L0 (entry)
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	ADD {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%19
+L0 (entry)
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	SUB {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%20
+L0 (entry)
+	GETsk {local(self, 0), 'name' Ks(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%21
+L0 (entry)
+	MOV {local(n, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'name' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%22
+L0 (entry)
+	MOV {1 Kint(0)} {Tint(0)}
+	LEN {local(plist, 1)} {T(0)}
+	TOINT {T(0)}
+	MOV {T(0)} {Tint(4)}
+	MOV {Tint(4)} {Tint(1)}
+	MOV {1 Kint(0)} {Tint(2)}
+	SUBii {Tint(0), Tint(2)} {Tint(0)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(0), Tint(2)} {Tint(0)}
+	BR {L3}
+L3
+	LTii {Tint(1), Tint(0)} {Tbool(3)}
+	CBR {Tbool(3)} {L5, L4}
+L4
+	MOV {Tint(0)} {local(i, 2)}
+	GET {local(plist, 1), local(i, 2)} {T(0)}
+	GET {T(0), local(k, 0)} {T(0)}
+	MOV {T(0)} {local(v, 3)}
+	BR {L6}
+L5
+	RET {L1}
+L6
+	CBR {local(v, 3)} {L7, L8}
+L7
+	MOV {local(v, 3)} {T(0)}
+	RET {T(0)} {L1}
+L8
+	BR {L2}
+define Proc%23
+L0 (entry)
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(c, 2)}
+	NEWTABLE {T(0)}
+	TPUTik {local(c1, 0)} {T(0), 1 Kint(0)}
+	TPUTik {local(c2, 1)} {T(0), 2 Kint(1)}
+	MOV {T(0)} {local(arg, 3)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(0)} {T(0)}
+	MOV {local(c, 2)} {T(1)}
+	NEWTABLE {T(2)}
+	CLOSURE {Proc%24} {T(3)}
+	TPUTsk {T(3)} {T(2), '__index' Ks(1)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {local(c, 2)} {T(0)}
+	PUTsk {T(0)} {local(c, 2), '__index' Ks(1)}
+	CLOSURE {Proc%25} {T(0)}
+	PUTsk {T(0)} {local(c, 2), 'new' Ks(2)}
+	MOV {local(c, 2)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%24
+L0 (entry)
+	MOV {Upval(0, Proc%1, search)} {T(0)}
+	MOV {local(k, 1)} {T(1)}
+	MOV {Upval(1, Proc%23, arg)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0), 1 Kint(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%25
+L0 (entry)
+	MOV {local(o, 1)} {T(0)}
+	CBR {T(0)} {L3, L2}
+L1 (exit)
+L2
+	NEWTABLE {T(1)}
+	MOV {T(1)} {T(0)}
+	BR {L3}
+L3
+	MOV {T(0)} {local(o, 1)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(0)} {T(0)}
+	MOV {local(o, 1)} {T(1)}
+	MOV {Upval(1, Proc%23, c)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {local(o, 1)} {T(0)}
+	RET {T(0)} {L1}
+define Proc%26
+L0 (entry)
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	ADD {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%27
+L0 (entry)
+	GETsk {local(self, 0), 'balance' Ks(0)} {T(1)}
+	SUB {T(1), local(v, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%28
+L0 (entry)
+	GETsk {local(self, 0), 'name' Ks(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%29
+L0 (entry)
+	MOV {local(n, 1)} {T(0)}
+	PUTsk {T(0)} {local(self, 0), 'name' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%30
+L0 (entry)
+	NEWTABLE {T(0)}
+	TPUTsk {local(initialBalance, 0)} {T(0), 'balance' Ks(0)}
+	MOV {T(0)} {local(self, 1)}
+	CLOSURE {Proc%31} {T(0)}
+	MOV {T(0)} {local(withdraw, 2)}
+	CLOSURE {Proc%32} {T(0)}
+	MOV {T(0)} {local(deposit, 3)}
+	CLOSURE {Proc%33} {T(0)}
+	MOV {T(0)} {local(getBalance, 4)}
+	NEWTABLE {T(0)}
+	TPUTsk {local(withdraw, 2)} {T(0), 'withdraw' Ks(1)}
+	TPUTsk {local(deposit, 3)} {T(0), 'deposit' Ks(2)}
+	TPUTsk {local(getBalance, 4)} {T(0), 'getBalance' Ks(3)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%31
+L0 (entry)
+	GETsk {Upval(0, Proc%30, self), 'balance' Ks(0)} {T(1)}
+	SUB {T(1), local(v, 0)} {T(0)}
+	PUTsk {T(0)} {Upval(0, Proc%30, self), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%32
+L0 (entry)
+	GETsk {Upval(0, Proc%30, self), 'balance' Ks(0)} {T(1)}
+	ADD {T(1), local(v, 0)} {T(0)}
+	PUTsk {T(0)} {Upval(0, Proc%30, self), 'balance' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%33
+L0 (entry)
+	GETsk {Upval(0, Proc%30, self), 'balance' Ks(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%34
+L0 (entry)
+	CLOSURE {Proc%35} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%35
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	EQ {local(action, 0), 'get' Ks(0)} {T(0)}
+	CBR {T(0)} {L4, L3}
+L3
+	EQ {local(action, 0), 'set' Ks(1)} {T(0)}
+	CBR {T(0)} {L5, L6}
+L4
+	MOV {Upval(0, Proc%34, value)} {T(0)}
+	RET {T(0)} {L1}
+L5
+	MOV {local(v, 1)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%34, value)}
+	BR {L7}
+L6
+	LOADGLOBAL {Upval(_ENV), 'error' Ks(2)} {T(0)}
+	CALL {T(0), 'invalid action' Ks(3)} {T(0..), 1 Kint(0)}
+	BR {L7}
+L7
+	RET {L1}
+
+==== 1 chunks compiled

@@ -1,0 +1,20 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	STOREGLOBAL {T(0)} {Upval(_ENV), 'doit' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	BR {L2}
+L1 (exit)
+L2
+	EQii {1 Kint(0), 2 Kint(1)} {Tbool(0)}
+	CBR {Tbool(0)} {L3, L4}
+L3
+	RET {5E0 Kflt(0)} {L1}
+L4
+	RET {1E0 Kflt(1)} {L1}
+
+==== 1 chunks compiled

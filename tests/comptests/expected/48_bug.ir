@@ -1,0 +1,39 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	INIT {local(y, 0)}
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(z, 1)}
+	MOV {local(z, 1)} {T(0)}
+	CALL {T(0)} {T(0..), 1 Kint(0)}
+	CLOSE {local(y, 0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	CLOSURE {Proc%3} {T(0)}
+	MOV {T(0)} {local(x, 0)}
+	MOV {local(x, 0)} {T(0)}
+	CALL {T(0)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {Upval(0, Proc%1, y)}
+	PUTik {9.967E1 Kflt(0)} {Upval(0, Proc%1, y), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	GETik {Upval(0, Proc%1, y), 1 Kint(0)} {T(1)}
+	CALL {T(0), T(1), 9.967E1 Kflt(0)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	LEN {Upval(0, Proc%1, y)} {T(1)}
+	TOINT {T(1)}
+	MOV {T(1)} {Tint(1)}
+	EQii {Tint(1), 1 Kint(0)} {Tbool(0)}
+	CALL {T(0), Tbool(0)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	NEWFARRAY {T(0)}
+	MOV {T(0)} {local(j, 0)}
+	MOV {local(j, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

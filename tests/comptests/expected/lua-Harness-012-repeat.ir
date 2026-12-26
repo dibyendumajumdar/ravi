@@ -1,0 +1,132 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '012-repeat' Ks(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '1..8' Ks(2)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTik {'ok 1 - repeat' Ks(3)} {T(0), 1 Kint(0)}
+	TPUTik {'ok 2' Ks(4)} {T(0), 2 Kint(1)}
+	TPUTik {'ok 3' Ks(5)} {T(0), 3 Kint(2)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {0 Kint(3)} {local(i, 1)}
+	BR {L3}
+L1 (exit)
+L2
+	GET {local(a, 0), local(i, 1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	NOT {T(0)} {Tbool(0)}
+	CBR {Tbool(0)} {L3, L4}
+L3
+	ADD {local(i, 1), 1 Kint(0)} {T(0)}
+	MOV {T(0)} {local(i, 1)}
+	BR {L5}
+L4
+	BR {L8}
+L5
+	GET {local(a, 0), local(i, 1)} {T(0)}
+	CBR {T(0)} {L6, L7}
+L6
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	GET {local(a, 0), local(i, 1)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	BR {L7}
+L7
+	BR {L2}
+L8
+	EQ {local(i, 1), 4 Kint(4)} {T(0)}
+	CBR {T(0)} {L9, L10}
+L9
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 4' Ks(6)} {T(0..), 1 Kint(0)}
+	BR {L11}
+L10
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	MOV {local(i, 1)} {T(2)}
+	CONCAT {'not ok 4 - ' Ks(7), T(2)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	BR {L11}
+L11
+	NEWTABLE {T(0)}
+	TPUTik {'ok 5 - with break' Ks(8)} {T(0), 1 Kint(0)}
+	TPUTik {'ok 6' Ks(9)} {T(0), 2 Kint(1)}
+	TPUTik {'stop' Ks(10)} {T(0), 3 Kint(2)}
+	TPUTik {'more' Ks(11)} {T(0), 4 Kint(4)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {0 Kint(3)} {local(i, 1)}
+	BR {L13}
+L12
+	GET {local(a, 0), local(i, 1)} {T(1)}
+	NOT {T(1)} {T(0)}
+	NOT {T(0)} {Tbool(0)}
+	CBR {Tbool(0)} {L13, L14}
+L13
+	ADD {local(i, 1), 1 Kint(0)} {T(0)}
+	MOV {T(0)} {local(i, 1)}
+	BR {L15}
+L14
+	BR {L19}
+L15
+	GET {local(a, 0), local(i, 1)} {T(1)}
+	EQ {T(1), 'stop' Ks(10)} {T(0)}
+	CBR {T(0)} {L16, L17}
+L16
+	BR {L14}
+L17
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	GET {local(a, 0), local(i, 1)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	BR {L12}
+L18
+L19
+	GET {local(a, 0), local(i, 1)} {T(1)}
+	EQ {T(1), 'stop' Ks(10)} {T(0)}
+	CBR {T(0)} {L20, L21}
+L20
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 7 - break' Ks(12)} {T(0..), 1 Kint(0)}
+	BR {L22}
+L21
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	GET {local(a, 0), local(i, 1)} {T(2)}
+	CONCAT {'not ok 7 - ' Ks(13), T(2)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	BR {L22}
+L22
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(f, 0)}
+	MOV {1 Kint(0)} {local(i, 1)}
+	BR {L24}
+L23
+	NOT {local(v, 2)} {Tbool(0)}
+	CBR {Tbool(0)} {L24, L25}
+L24
+	MOV {local(f, 0)} {T(0)}
+	CALL {T(0)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(v, 2)}
+	BR {L26}
+L25
+	RET {L1}
+L26
+	EQ {local(i, 1), 1 Kint(0)} {T(0)}
+	CBR {T(0)} {L27, L28}
+L27
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'ok 8 - scope' Ks(14)} {T(0..), 1 Kint(0)}
+	BR {L29}
+L28
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), 'not ok' Ks(15)} {T(0..), 1 Kint(0)}
+	BR {L25}
+L29
+	ADD {local(i, 1), 1 Kint(0)} {T(0)}
+	MOV {T(0)} {local(i, 1)}
+	BR {L23}
+L30
+define Proc%2
+L0 (entry)
+	RET {true} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

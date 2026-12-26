@@ -1,0 +1,156 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(check, 0)}
+	CLOSURE {Proc%3} {T(0)}
+	MOV {T(0)} {local(mul, 1)}
+	CLOSURE {Proc%4} {T(0)}
+	MOV {T(0)} {local(div, 2)}
+	CLOSURE {Proc%5} {T(0)}
+	MOV {T(0)} {local(sub, 3)}
+	CLOSURE {Proc%6} {T(0)}
+	MOV {T(0)} {local(add, 4)}
+	CLOSURE {Proc%7} {T(0)}
+	MOV {T(0)} {local(field, 5)}
+	CLOSURE {Proc%8} {T(0)}
+	MOV {T(0)} {local(constructor, 6)}
+	CLOSURE {Proc%9} {T(0)}
+	MOV {T(0)} {local(nan, 7)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(mul, 1)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 9E0 Kflt(0), 'z * z' Ks(0)} {T(0..), 1 Kint(0)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(div, 2)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 1E0 Kflt(1), 'z / z' Ks(1)} {T(0..), 1 Kint(0)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(sub, 3)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 0E0 Kflt(2), 'z - z' Ks(2)} {T(0..), 1 Kint(0)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(add, 4)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 6E0 Kflt(3), 'z + z' Ks(3)} {T(0..), 1 Kint(0)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(field, 5)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 1E0 Kflt(1), 'field z / z' Ks(4)} {T(0..), 1 Kint(0)}
+	MOV {local(check, 0)} {T(0)}
+	MOV {local(constructor, 6)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(0)}
+	CALL {T(0), T(1), 1E0 Kflt(1), 'constructor z / z' Ks(5)} {T(0..), 1 Kint(0)}
+	MOV {local(nan, 7)} {T(0)}
+	CALL {T(0)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(n, 8)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(6)} {T(0)}
+	EQ {local(n, 8), local(n, 8)} {T(2)}
+	NOT {T(2)} {T(1)}
+	CALL {T(0), T(1), 'constructor 0.0 / 0.0: expected nan' Ks(7)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(8)} {T(0)}
+	CALL {T(0), '88 Ok' Ks(9)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(1)} {T(2)}
+	GETsk {T(2), 'type' Ks(2)} {T(2)}
+	MOV {local(got, 0)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'float' Ks(3)} {T(1)}
+	MOV {local(what, 2)} {T(3)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(5)} {T(4)}
+	LOADGLOBAL {Upval(_ENV), 'math' Ks(1)} {T(5)}
+	GETsk {T(5), 'type' Ks(2)} {T(5)}
+	MOV {local(got, 0)} {T(6)}
+	CALL {T(5), T(6)} {T(5..), -1 Kint(1)}
+	CALL {T(4), T(5..)} {T(4..), 1 Kint(0)}
+	CONCAT {T(3), ': expected a float, got ' Ks(4), T(4..)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	EQ {local(got, 0), local(expected, 1)} {T(1)}
+	MOV {local(what, 2)} {T(3)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(5)} {T(4)}
+	MOV {local(expected, 1)} {T(5)}
+	CALL {T(4), T(5)} {T(4..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(5)} {T(5)}
+	MOV {local(got, 0)} {T(6)}
+	CALL {T(5), T(6)} {T(5..), 1 Kint(0)}
+	CONCAT {T(3), ': expected ' Ks(6), T(4..), ' got ' Ks(7), T(5..)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	MOVf {3E0 Kflt(0)} {Tflt(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 0)}
+	MULff {Tflt(0), Tflt(0)} {Tflt(1)}
+	PUTik {Tflt(1)} {local(t, 0), 1 Kint(0)}
+	GETik {local(t, 0), 1 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	MOVf {3E0 Kflt(0)} {Tflt(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 0)}
+	DIVff {Tflt(0), Tflt(0)} {Tflt(1)}
+	PUTik {Tflt(1)} {local(t, 0), 1 Kint(0)}
+	GETik {local(t, 0), 1 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	MOVf {3E0 Kflt(0)} {Tflt(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 0)}
+	SUBff {Tflt(0), Tflt(0)} {Tflt(1)}
+	PUTik {Tflt(1)} {local(t, 0), 1 Kint(0)}
+	GETik {local(t, 0), 1 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%6
+L0 (entry)
+	MOVf {3E0 Kflt(0)} {Tflt(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 0)}
+	ADDff {Tflt(0), Tflt(0)} {Tflt(1)}
+	PUTik {Tflt(1)} {local(t, 0), 1 Kint(0)}
+	GETik {local(t, 0), 1 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%7
+L0 (entry)
+	MOVf {3E0 Kflt(0)} {Tflt(0)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(t, 0)}
+	DIVff {Tflt(0), Tflt(0)} {Tflt(1)}
+	PUTsk {Tflt(1)} {local(t, 0), 'a' Ks(0)}
+	GETsk {local(t, 0), 'a' Ks(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%8
+L0 (entry)
+	MOVf {3E0 Kflt(0)} {Tflt(0)}
+	NEWTABLE {T(0)}
+	DIVff {Tflt(0), Tflt(0)} {Tflt(1)}
+	TPUTik {Tflt(1)} {T(0), 1 Kint(0)}
+	MOV {T(0)} {local(t, 0)}
+	GETik {local(t, 0), 1 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%9
+L0 (entry)
+	MOVf {0E0 Kflt(0)} {Tflt(0)}
+	NEWTABLE {T(0)}
+	DIVff {Tflt(0), Tflt(0)} {Tflt(1)}
+	TPUTik {Tflt(1)} {T(0), 1 Kint(0)}
+	MOV {T(0)} {local(t, 0)}
+	GETik {local(t, 0), 1 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

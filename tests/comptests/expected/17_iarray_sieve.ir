@@ -1,0 +1,73 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	INIT {Tint(0)}
+	INIT {Tint(1)}
+	INIT {Tint(2)}
+	INIT {Tint(3)}
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(0)} {T(0)}
+	GETsk {T(0), 'intarray' Ks(1)} {T(0)}
+	CALL {T(0), 8190 Kint(0)} {T(0..), 1 Kint(1)}
+	TOIARRAY {T(0[0..])}
+	MOV {T(0[0..])} {local(flags, 0)}
+	MOVi {0 Kint(2)} {Tint(4)}
+	BR {L2}
+L1 (exit)
+L2
+	LEii {Tint(4), 100000 Kint(3)} {Tbool(5)}
+	CBR {Tbool(5)} {L3, L4}
+L3
+	MOVi {0 Kint(2)} {Tint(3)}
+	MOVi {0 Kint(2)} {Tint(0)}
+	BR {L5}
+L4
+	RET {Tint(3)} {L1}
+L5
+	LEii {Tint(0), 8190 Kint(0)} {Tbool(5)}
+	CBR {Tbool(5)} {L6, L7}
+L6
+	IAPUTiv {1 Kint(1)} {local(flags, 0), Tint(0)}
+	ADDii {Tint(0), 1 Kint(1)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(0)}
+	BR {L5}
+L7
+	MOVi {0 Kint(2)} {Tint(0)}
+	BR {L8}
+L8
+	LEii {Tint(0), 8190 Kint(0)} {Tbool(5)}
+	CBR {Tbool(5)} {L9, L10}
+L9
+	BR {L11}
+L10
+	ADDii {Tint(4), 1 Kint(1)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(4)}
+	BR {L2}
+L11
+	IAGETik {local(flags, 0), Tint(0)} {Tint(6)}
+	EQii {Tint(6), 1 Kint(1)} {Tbool(5)}
+	CBR {Tbool(5)} {L12, L13}
+L12
+	ADDii {Tint(0), Tint(0)} {Tint(6)}
+	ADDii {Tint(6), 3 Kint(4)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(2)}
+	ADDii {Tint(0), Tint(2)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(1)}
+	BR {L14}
+L13
+	ADDii {Tint(0), 1 Kint(1)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(0)}
+	BR {L8}
+L14
+	LEii {Tint(1), 8190 Kint(0)} {Tbool(5)}
+	CBR {Tbool(5)} {L15, L16}
+L15
+	IAPUTiv {0 Kint(2)} {local(flags, 0), Tint(1)}
+	ADDii {Tint(1), Tint(2)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(1)}
+	BR {L14}
+L16
+	ADDii {Tint(3), 1 Kint(1)} {Tint(5)}
+	MOVi {Tint(5)} {Tint(3)}
+	BR {L13}
+
+==== 1 chunks compiled

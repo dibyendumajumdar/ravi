@@ -1,0 +1,81 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	STOREGLOBAL {T(0)} {Upval(_ENV), 'doit' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	TOFLT {local(a, 0)}
+	BR {L2}
+L1 (exit)
+L2
+	EQ {local(what, 1), 'add' Ks(0)} {T(0)}
+	CBR {T(0)} {L6, L3}
+L3
+	EQ {local(what, 1), 'sub' Ks(1)} {T(0)}
+	CBR {T(0)} {L7, L4}
+L4
+	EQ {local(what, 1), 'mul' Ks(2)} {T(0)}
+	CBR {T(0)} {L8, L5}
+L5
+	EQ {local(what, 1), 'div' Ks(3)} {T(0)}
+	CBR {T(0)} {L9, L10}
+L6
+	ADDfi {local(a, 0), 5 Kint(0)} {Tflt(0)}
+	RET {Tflt(0)} {L1}
+L7
+	SUBfi {local(a, 0), 5 Kint(0)} {Tflt(0)}
+	RET {Tflt(0)} {L1}
+L8
+	MULfi {local(a, 0), 5 Kint(0)} {Tflt(0)}
+	RET {Tflt(0)} {L1}
+L9
+	DIVfi {local(a, 0), 5 Kint(0)} {Tflt(0)}
+	RET {Tflt(0)} {L1}
+L10
+	RET {0 Kint(1)} {L1}
+L11
+
+==== chunk 2
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	STOREGLOBAL {T(0)} {Upval(_ENV), 'doit' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	TOFLT {local(a, 0)}
+	BR {L2}
+L1 (exit)
+L2
+	EQ {local(what, 1), 'add' Ks(0)} {T(0)}
+	CBR {T(0)} {L6, L3}
+L3
+	EQ {local(what, 1), 'sub' Ks(1)} {T(0)}
+	CBR {T(0)} {L7, L4}
+L4
+	EQ {local(what, 1), 'mul' Ks(2)} {T(0)}
+	CBR {T(0)} {L8, L5}
+L5
+	EQ {local(what, 1), 'div' Ks(3)} {T(0)}
+	CBR {T(0)} {L9, L10}
+L6
+	ADDfi {local(a, 0), 5 Kint(0)} {Tflt(0)}
+	RET {Tflt(0)} {L1}
+L7
+	SUBif {5 Kint(0), local(a, 0)} {Tflt(0)}
+	RET {Tflt(0)} {L1}
+L8
+	MULfi {local(a, 0), 5 Kint(0)} {Tflt(0)}
+	RET {Tflt(0)} {L1}
+L9
+	DIVif {5 Kint(0), local(a, 0)} {Tflt(0)}
+	RET {Tflt(0)} {L1}
+L10
+	RET {0 Kint(1)} {L1}
+L11
+
+==== 2 chunks compiled

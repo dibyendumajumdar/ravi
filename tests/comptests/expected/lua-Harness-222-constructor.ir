@@ -1,0 +1,472 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '222-constructor' Ks(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'require' Ks(2)} {T(0)}
+	CALL {T(0), 'test_assertion' Ks(3)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'plan' Ks(4)} {T(0)}
+	CALL {T(0), 16 Kint(1)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTik {'Sunday' Ks(5)} {T(0), 1 Kint(0)}
+	TPUTik {'Monday' Ks(6)} {T(0), 2 Kint(2)}
+	TPUTik {'Tuesday' Ks(7)} {T(0), 3 Kint(3)}
+	TPUTik {'Wednesday' Ks(8)} {T(0), 4 Kint(4)}
+	TPUTik {'Thursday' Ks(9)} {T(0), 5 Kint(5)}
+	TPUTik {'Friday' Ks(10)} {T(0), 6 Kint(6)}
+	TPUTik {'Saturday' Ks(11)} {T(0), 7 Kint(7)}
+	MOV {T(0)} {local(days, 0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(12)} {T(0)}
+	GETik {local(days, 0), 4 Kint(4)} {T(1)}
+	CALL {T(0), T(1), 'Wednesday' Ks(8), 'list-style init' Ks(13)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(12)} {T(0)}
+	LEN {local(days, 0)} {T(1)}
+	CALL {T(0), T(1), 7 Kint(7)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTik {1 Kint(0)} {T(0), 1 Kint(0)}
+	TPUTik {2 Kint(2)} {T(0), 2 Kint(2)}
+	TPUTik {3 Kint(3)} {T(0), 3 Kint(3)}
+	TPUTik {4 Kint(4)} {T(0), 4 Kint(4)}
+	TPUTik {5 Kint(5)} {T(0), 5 Kint(5)}
+	TPUTik {6 Kint(6)} {T(0), 6 Kint(6)}
+	TPUTik {7 Kint(7)} {T(0), 7 Kint(7)}
+	TPUTik {8 Kint(8)} {T(0), 8 Kint(8)}
+	TPUTik {9 Kint(9)} {T(0), 9 Kint(9)}
+	TPUTik {0 Kint(11)} {T(0), 10 Kint(10)}
+	TPUTik {1 Kint(0)} {T(0), 11 Kint(12)}
+	TPUTik {2 Kint(2)} {T(0), 12 Kint(13)}
+	TPUTik {3 Kint(3)} {T(0), 13 Kint(14)}
+	TPUTik {4 Kint(4)} {T(0), 14 Kint(15)}
+	TPUTik {5 Kint(5)} {T(0), 15 Kint(16)}
+	TPUTik {6 Kint(6)} {T(0), 16 Kint(1)}
+	TPUTik {7 Kint(7)} {T(0), 17 Kint(17)}
+	TPUTik {8 Kint(8)} {T(0), 18 Kint(18)}
+	TPUTik {9 Kint(9)} {T(0), 19 Kint(19)}
+	TPUTik {0 Kint(11)} {T(0), 20 Kint(20)}
+	TPUTik {1 Kint(0)} {T(0), 21 Kint(21)}
+	TPUTik {2 Kint(2)} {T(0), 22 Kint(22)}
+	TPUTik {3 Kint(3)} {T(0), 23 Kint(23)}
+	TPUTik {4 Kint(4)} {T(0), 24 Kint(24)}
+	TPUTik {5 Kint(5)} {T(0), 25 Kint(25)}
+	TPUTik {6 Kint(6)} {T(0), 26 Kint(26)}
+	TPUTik {7 Kint(7)} {T(0), 27 Kint(27)}
+	TPUTik {8 Kint(8)} {T(0), 28 Kint(28)}
+	TPUTik {9 Kint(9)} {T(0), 29 Kint(29)}
+	TPUTik {0 Kint(11)} {T(0), 30 Kint(30)}
+	TPUTik {1 Kint(0)} {T(0), 31 Kint(31)}
+	TPUTik {2 Kint(2)} {T(0), 32 Kint(32)}
+	TPUTik {3 Kint(3)} {T(0), 33 Kint(33)}
+	TPUTik {4 Kint(4)} {T(0), 34 Kint(34)}
+	TPUTik {5 Kint(5)} {T(0), 35 Kint(35)}
+	TPUTik {6 Kint(6)} {T(0), 36 Kint(36)}
+	TPUTik {7 Kint(7)} {T(0), 37 Kint(37)}
+	TPUTik {8 Kint(8)} {T(0), 38 Kint(38)}
+	TPUTik {9 Kint(9)} {T(0), 39 Kint(39)}
+	TPUTik {0 Kint(11)} {T(0), 40 Kint(40)}
+	TPUTik {1 Kint(0)} {T(0), 41 Kint(41)}
+	TPUTik {2 Kint(2)} {T(0), 42 Kint(42)}
+	TPUTik {3 Kint(3)} {T(0), 43 Kint(43)}
+	TPUTik {4 Kint(4)} {T(0), 44 Kint(44)}
+	TPUTik {5 Kint(5)} {T(0), 45 Kint(45)}
+	TPUTik {6 Kint(6)} {T(0), 46 Kint(46)}
+	TPUTik {7 Kint(7)} {T(0), 47 Kint(47)}
+	TPUTik {8 Kint(8)} {T(0), 48 Kint(48)}
+	TPUTik {9 Kint(9)} {T(0), 49 Kint(49)}
+	TPUTik {0 Kint(11)} {T(0), 50 Kint(50)}
+	TPUTik {1 Kint(0)} {T(0), 51 Kint(51)}
+	TPUTik {2 Kint(2)} {T(0), 52 Kint(52)}
+	TPUTik {3 Kint(3)} {T(0), 53 Kint(53)}
+	TPUTik {4 Kint(4)} {T(0), 54 Kint(54)}
+	TPUTik {5 Kint(5)} {T(0), 55 Kint(55)}
+	TPUTik {6 Kint(6)} {T(0), 56 Kint(56)}
+	TPUTik {7 Kint(7)} {T(0), 57 Kint(57)}
+	TPUTik {8 Kint(8)} {T(0), 58 Kint(58)}
+	TPUTik {9 Kint(9)} {T(0), 59 Kint(59)}
+	TPUTik {0 Kint(11)} {T(0), 60 Kint(60)}
+	TPUTik {1 Kint(0)} {T(0), 61 Kint(61)}
+	TPUTik {2 Kint(2)} {T(0), 62 Kint(62)}
+	TPUTik {3 Kint(3)} {T(0), 63 Kint(63)}
+	TPUTik {4 Kint(4)} {T(0), 64 Kint(64)}
+	TPUTik {5 Kint(5)} {T(0), 65 Kint(65)}
+	TPUTik {6 Kint(6)} {T(0), 66 Kint(66)}
+	TPUTik {7 Kint(7)} {T(0), 67 Kint(67)}
+	TPUTik {8 Kint(8)} {T(0), 68 Kint(68)}
+	TPUTik {9 Kint(9)} {T(0), 69 Kint(69)}
+	TPUTik {0 Kint(11)} {T(0), 70 Kint(70)}
+	TPUTik {1 Kint(0)} {T(0), 71 Kint(71)}
+	TPUTik {2 Kint(2)} {T(0), 72 Kint(72)}
+	TPUTik {3 Kint(3)} {T(0), 73 Kint(73)}
+	TPUTik {4 Kint(4)} {T(0), 74 Kint(74)}
+	TPUTik {5 Kint(5)} {T(0), 75 Kint(75)}
+	TPUTik {6 Kint(6)} {T(0), 76 Kint(76)}
+	TPUTik {7 Kint(7)} {T(0), 77 Kint(77)}
+	TPUTik {8 Kint(8)} {T(0), 78 Kint(78)}
+	TPUTik {9 Kint(9)} {T(0), 79 Kint(79)}
+	TPUTik {0 Kint(11)} {T(0), 80 Kint(80)}
+	TPUTik {1 Kint(0)} {T(0), 81 Kint(81)}
+	TPUTik {2 Kint(2)} {T(0), 82 Kint(82)}
+	TPUTik {3 Kint(3)} {T(0), 83 Kint(83)}
+	TPUTik {4 Kint(4)} {T(0), 84 Kint(84)}
+	TPUTik {5 Kint(5)} {T(0), 85 Kint(85)}
+	TPUTik {6 Kint(6)} {T(0), 86 Kint(86)}
+	TPUTik {7 Kint(7)} {T(0), 87 Kint(87)}
+	TPUTik {8 Kint(8)} {T(0), 88 Kint(88)}
+	TPUTik {9 Kint(9)} {T(0), 89 Kint(89)}
+	TPUTik {0 Kint(11)} {T(0), 90 Kint(90)}
+	TPUTik {1 Kint(0)} {T(0), 91 Kint(91)}
+	TPUTik {2 Kint(2)} {T(0), 92 Kint(92)}
+	TPUTik {3 Kint(3)} {T(0), 93 Kint(93)}
+	TPUTik {4 Kint(4)} {T(0), 94 Kint(94)}
+	TPUTik {5 Kint(5)} {T(0), 95 Kint(95)}
+	TPUTik {6 Kint(6)} {T(0), 96 Kint(96)}
+	TPUTik {7 Kint(7)} {T(0), 97 Kint(97)}
+	TPUTik {8 Kint(8)} {T(0), 98 Kint(98)}
+	TPUTik {9 Kint(9)} {T(0), 99 Kint(99)}
+	TPUTik {0 Kint(11)} {T(0), 100 Kint(100)}
+	MOV {T(0)} {local(large, 0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(12)} {T(0)}
+	LEN {local(large, 0)} {T(1)}
+	CALL {T(0), T(1), 100 Kint(100)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTik {1 Kint(0)} {T(0), 1 Kint(0)}
+	TPUTik {2 Kint(2)} {T(0), 2 Kint(2)}
+	TPUTik {3 Kint(3)} {T(0), 3 Kint(3)}
+	TPUTik {4 Kint(4)} {T(0), 4 Kint(4)}
+	TPUTik {5 Kint(5)} {T(0), 5 Kint(5)}
+	TPUTik {6 Kint(6)} {T(0), 6 Kint(6)}
+	TPUTik {7 Kint(7)} {T(0), 7 Kint(7)}
+	TPUTik {8 Kint(8)} {T(0), 8 Kint(8)}
+	TPUTik {9 Kint(9)} {T(0), 9 Kint(9)}
+	TPUTik {0 Kint(11)} {T(0), 10 Kint(10)}
+	TPUTik {1 Kint(0)} {T(0), 11 Kint(12)}
+	TPUTik {2 Kint(2)} {T(0), 12 Kint(13)}
+	TPUTik {3 Kint(3)} {T(0), 13 Kint(14)}
+	TPUTik {4 Kint(4)} {T(0), 14 Kint(15)}
+	TPUTik {5 Kint(5)} {T(0), 15 Kint(16)}
+	TPUTik {6 Kint(6)} {T(0), 16 Kint(1)}
+	TPUTik {7 Kint(7)} {T(0), 17 Kint(17)}
+	TPUTik {8 Kint(8)} {T(0), 18 Kint(18)}
+	TPUTik {9 Kint(9)} {T(0), 19 Kint(19)}
+	TPUTik {0 Kint(11)} {T(0), 20 Kint(20)}
+	TPUTik {1 Kint(0)} {T(0), 21 Kint(21)}
+	TPUTik {2 Kint(2)} {T(0), 22 Kint(22)}
+	TPUTik {3 Kint(3)} {T(0), 23 Kint(23)}
+	TPUTik {4 Kint(4)} {T(0), 24 Kint(24)}
+	TPUTik {5 Kint(5)} {T(0), 25 Kint(25)}
+	TPUTik {6 Kint(6)} {T(0), 26 Kint(26)}
+	TPUTik {7 Kint(7)} {T(0), 27 Kint(27)}
+	TPUTik {8 Kint(8)} {T(0), 28 Kint(28)}
+	TPUTik {9 Kint(9)} {T(0), 29 Kint(29)}
+	TPUTik {0 Kint(11)} {T(0), 30 Kint(30)}
+	TPUTik {1 Kint(0)} {T(0), 31 Kint(31)}
+	TPUTik {2 Kint(2)} {T(0), 32 Kint(32)}
+	TPUTik {3 Kint(3)} {T(0), 33 Kint(33)}
+	TPUTik {4 Kint(4)} {T(0), 34 Kint(34)}
+	TPUTik {5 Kint(5)} {T(0), 35 Kint(35)}
+	TPUTik {6 Kint(6)} {T(0), 36 Kint(36)}
+	TPUTik {7 Kint(7)} {T(0), 37 Kint(37)}
+	TPUTik {8 Kint(8)} {T(0), 38 Kint(38)}
+	TPUTik {9 Kint(9)} {T(0), 39 Kint(39)}
+	TPUTik {0 Kint(11)} {T(0), 40 Kint(40)}
+	TPUTik {1 Kint(0)} {T(0), 41 Kint(41)}
+	TPUTik {2 Kint(2)} {T(0), 42 Kint(42)}
+	TPUTik {3 Kint(3)} {T(0), 43 Kint(43)}
+	TPUTik {4 Kint(4)} {T(0), 44 Kint(44)}
+	TPUTik {5 Kint(5)} {T(0), 45 Kint(45)}
+	TPUTik {6 Kint(6)} {T(0), 46 Kint(46)}
+	TPUTik {7 Kint(7)} {T(0), 47 Kint(47)}
+	TPUTik {8 Kint(8)} {T(0), 48 Kint(48)}
+	TPUTik {9 Kint(9)} {T(0), 49 Kint(49)}
+	TPUTik {0 Kint(11)} {T(0), 50 Kint(50)}
+	TPUTik {1 Kint(0)} {T(0), 51 Kint(51)}
+	TPUTik {2 Kint(2)} {T(0), 52 Kint(52)}
+	TPUTik {3 Kint(3)} {T(0), 53 Kint(53)}
+	TPUTik {4 Kint(4)} {T(0), 54 Kint(54)}
+	TPUTik {5 Kint(5)} {T(0), 55 Kint(55)}
+	TPUTik {6 Kint(6)} {T(0), 56 Kint(56)}
+	TPUTik {7 Kint(7)} {T(0), 57 Kint(57)}
+	TPUTik {8 Kint(8)} {T(0), 58 Kint(58)}
+	TPUTik {9 Kint(9)} {T(0), 59 Kint(59)}
+	TPUTik {0 Kint(11)} {T(0), 60 Kint(60)}
+	TPUTik {1 Kint(0)} {T(0), 61 Kint(61)}
+	TPUTik {2 Kint(2)} {T(0), 62 Kint(62)}
+	TPUTik {3 Kint(3)} {T(0), 63 Kint(63)}
+	TPUTik {4 Kint(4)} {T(0), 64 Kint(64)}
+	TPUTik {5 Kint(5)} {T(0), 65 Kint(65)}
+	TPUTik {6 Kint(6)} {T(0), 66 Kint(66)}
+	TPUTik {7 Kint(7)} {T(0), 67 Kint(67)}
+	TPUTik {8 Kint(8)} {T(0), 68 Kint(68)}
+	TPUTik {9 Kint(9)} {T(0), 69 Kint(69)}
+	TPUTik {0 Kint(11)} {T(0), 70 Kint(70)}
+	TPUTik {1 Kint(0)} {T(0), 71 Kint(71)}
+	TPUTik {2 Kint(2)} {T(0), 72 Kint(72)}
+	TPUTik {3 Kint(3)} {T(0), 73 Kint(73)}
+	TPUTik {4 Kint(4)} {T(0), 74 Kint(74)}
+	TPUTik {5 Kint(5)} {T(0), 75 Kint(75)}
+	TPUTik {6 Kint(6)} {T(0), 76 Kint(76)}
+	TPUTik {7 Kint(7)} {T(0), 77 Kint(77)}
+	TPUTik {8 Kint(8)} {T(0), 78 Kint(78)}
+	TPUTik {9 Kint(9)} {T(0), 79 Kint(79)}
+	TPUTik {0 Kint(11)} {T(0), 80 Kint(80)}
+	TPUTik {1 Kint(0)} {T(0), 81 Kint(81)}
+	TPUTik {2 Kint(2)} {T(0), 82 Kint(82)}
+	TPUTik {3 Kint(3)} {T(0), 83 Kint(83)}
+	TPUTik {4 Kint(4)} {T(0), 84 Kint(84)}
+	TPUTik {5 Kint(5)} {T(0), 85 Kint(85)}
+	TPUTik {6 Kint(6)} {T(0), 86 Kint(86)}
+	TPUTik {7 Kint(7)} {T(0), 87 Kint(87)}
+	TPUTik {8 Kint(8)} {T(0), 88 Kint(88)}
+	TPUTik {9 Kint(9)} {T(0), 89 Kint(89)}
+	TPUTik {0 Kint(11)} {T(0), 90 Kint(90)}
+	TPUTik {1 Kint(0)} {T(0), 91 Kint(91)}
+	TPUTik {2 Kint(2)} {T(0), 92 Kint(92)}
+	TPUTik {3 Kint(3)} {T(0), 93 Kint(93)}
+	TPUTik {4 Kint(4)} {T(0), 94 Kint(94)}
+	TPUTik {5 Kint(5)} {T(0), 95 Kint(95)}
+	TPUTik {6 Kint(6)} {T(0), 96 Kint(96)}
+	TPUTik {7 Kint(7)} {T(0), 97 Kint(97)}
+	TPUTik {8 Kint(8)} {T(0), 98 Kint(98)}
+	TPUTik {9 Kint(9)} {T(0), 99 Kint(99)}
+	TPUTik {0 Kint(11)} {T(0), 100 Kint(100)}
+	TPUTik {1 Kint(0)} {T(0), 101 Kint(101)}
+	TPUTik {2 Kint(2)} {T(0), 102 Kint(102)}
+	TPUTik {3 Kint(3)} {T(0), 103 Kint(103)}
+	TPUTik {4 Kint(4)} {T(0), 104 Kint(104)}
+	TPUTik {5 Kint(5)} {T(0), 105 Kint(105)}
+	TPUTik {6 Kint(6)} {T(0), 106 Kint(106)}
+	TPUTik {7 Kint(7)} {T(0), 107 Kint(107)}
+	TPUTik {8 Kint(8)} {T(0), 108 Kint(108)}
+	TPUTik {9 Kint(9)} {T(0), 109 Kint(109)}
+	TPUTik {0 Kint(11)} {T(0), 110 Kint(110)}
+	TPUTik {1 Kint(0)} {T(0), 111 Kint(111)}
+	TPUTik {2 Kint(2)} {T(0), 112 Kint(112)}
+	TPUTik {3 Kint(3)} {T(0), 113 Kint(113)}
+	TPUTik {4 Kint(4)} {T(0), 114 Kint(114)}
+	TPUTik {5 Kint(5)} {T(0), 115 Kint(115)}
+	TPUTik {6 Kint(6)} {T(0), 116 Kint(116)}
+	TPUTik {7 Kint(7)} {T(0), 117 Kint(117)}
+	TPUTik {8 Kint(8)} {T(0), 118 Kint(118)}
+	TPUTik {9 Kint(9)} {T(0), 119 Kint(119)}
+	TPUTik {0 Kint(11)} {T(0), 120 Kint(120)}
+	TPUTik {1 Kint(0)} {T(0), 121 Kint(121)}
+	TPUTik {2 Kint(2)} {T(0), 122 Kint(122)}
+	TPUTik {3 Kint(3)} {T(0), 123 Kint(123)}
+	TPUTik {4 Kint(4)} {T(0), 124 Kint(124)}
+	TPUTik {5 Kint(5)} {T(0), 125 Kint(125)}
+	TPUTik {6 Kint(6)} {T(0), 126 Kint(126)}
+	TPUTik {7 Kint(7)} {T(0), 127 Kint(127)}
+	TPUTik {8 Kint(8)} {T(0), 128 Kint(128)}
+	TPUTik {9 Kint(9)} {T(0), 129 Kint(129)}
+	TPUTik {0 Kint(11)} {T(0), 130 Kint(130)}
+	TPUTik {1 Kint(0)} {T(0), 131 Kint(131)}
+	TPUTik {2 Kint(2)} {T(0), 132 Kint(132)}
+	TPUTik {3 Kint(3)} {T(0), 133 Kint(133)}
+	TPUTik {4 Kint(4)} {T(0), 134 Kint(134)}
+	TPUTik {5 Kint(5)} {T(0), 135 Kint(135)}
+	TPUTik {6 Kint(6)} {T(0), 136 Kint(136)}
+	TPUTik {7 Kint(7)} {T(0), 137 Kint(137)}
+	TPUTik {8 Kint(8)} {T(0), 138 Kint(138)}
+	TPUTik {9 Kint(9)} {T(0), 139 Kint(139)}
+	TPUTik {0 Kint(11)} {T(0), 140 Kint(140)}
+	TPUTik {1 Kint(0)} {T(0), 141 Kint(141)}
+	TPUTik {2 Kint(2)} {T(0), 142 Kint(142)}
+	TPUTik {3 Kint(3)} {T(0), 143 Kint(143)}
+	TPUTik {4 Kint(4)} {T(0), 144 Kint(144)}
+	TPUTik {5 Kint(5)} {T(0), 145 Kint(145)}
+	TPUTik {6 Kint(6)} {T(0), 146 Kint(146)}
+	TPUTik {7 Kint(7)} {T(0), 147 Kint(147)}
+	TPUTik {8 Kint(8)} {T(0), 148 Kint(148)}
+	TPUTik {9 Kint(9)} {T(0), 149 Kint(149)}
+	TPUTik {0 Kint(11)} {T(0), 150 Kint(150)}
+	TPUTik {1 Kint(0)} {T(0), 151 Kint(151)}
+	TPUTik {2 Kint(2)} {T(0), 152 Kint(152)}
+	TPUTik {3 Kint(3)} {T(0), 153 Kint(153)}
+	TPUTik {4 Kint(4)} {T(0), 154 Kint(154)}
+	TPUTik {5 Kint(5)} {T(0), 155 Kint(155)}
+	TPUTik {6 Kint(6)} {T(0), 156 Kint(156)}
+	TPUTik {7 Kint(7)} {T(0), 157 Kint(157)}
+	TPUTik {8 Kint(8)} {T(0), 158 Kint(158)}
+	TPUTik {9 Kint(9)} {T(0), 159 Kint(159)}
+	TPUTik {0 Kint(11)} {T(0), 160 Kint(160)}
+	TPUTik {1 Kint(0)} {T(0), 161 Kint(161)}
+	TPUTik {2 Kint(2)} {T(0), 162 Kint(162)}
+	TPUTik {3 Kint(3)} {T(0), 163 Kint(163)}
+	TPUTik {4 Kint(4)} {T(0), 164 Kint(164)}
+	TPUTik {5 Kint(5)} {T(0), 165 Kint(165)}
+	TPUTik {6 Kint(6)} {T(0), 166 Kint(166)}
+	TPUTik {7 Kint(7)} {T(0), 167 Kint(167)}
+	TPUTik {8 Kint(8)} {T(0), 168 Kint(168)}
+	TPUTik {9 Kint(9)} {T(0), 169 Kint(169)}
+	TPUTik {0 Kint(11)} {T(0), 170 Kint(170)}
+	TPUTik {1 Kint(0)} {T(0), 171 Kint(171)}
+	TPUTik {2 Kint(2)} {T(0), 172 Kint(172)}
+	TPUTik {3 Kint(3)} {T(0), 173 Kint(173)}
+	TPUTik {4 Kint(4)} {T(0), 174 Kint(174)}
+	TPUTik {5 Kint(5)} {T(0), 175 Kint(175)}
+	TPUTik {6 Kint(6)} {T(0), 176 Kint(176)}
+	TPUTik {7 Kint(7)} {T(0), 177 Kint(177)}
+	TPUTik {8 Kint(8)} {T(0), 178 Kint(178)}
+	TPUTik {9 Kint(9)} {T(0), 179 Kint(179)}
+	TPUTik {0 Kint(11)} {T(0), 180 Kint(180)}
+	TPUTik {1 Kint(0)} {T(0), 181 Kint(181)}
+	TPUTik {2 Kint(2)} {T(0), 182 Kint(182)}
+	TPUTik {3 Kint(3)} {T(0), 183 Kint(183)}
+	TPUTik {4 Kint(4)} {T(0), 184 Kint(184)}
+	TPUTik {5 Kint(5)} {T(0), 185 Kint(185)}
+	TPUTik {6 Kint(6)} {T(0), 186 Kint(186)}
+	TPUTik {7 Kint(7)} {T(0), 187 Kint(187)}
+	TPUTik {8 Kint(8)} {T(0), 188 Kint(188)}
+	TPUTik {9 Kint(9)} {T(0), 189 Kint(189)}
+	TPUTik {0 Kint(11)} {T(0), 190 Kint(190)}
+	TPUTik {1 Kint(0)} {T(0), 191 Kint(191)}
+	TPUTik {2 Kint(2)} {T(0), 192 Kint(192)}
+	TPUTik {3 Kint(3)} {T(0), 193 Kint(193)}
+	TPUTik {4 Kint(4)} {T(0), 194 Kint(194)}
+	TPUTik {5 Kint(5)} {T(0), 195 Kint(195)}
+	TPUTik {6 Kint(6)} {T(0), 196 Kint(196)}
+	TPUTik {7 Kint(7)} {T(0), 197 Kint(197)}
+	TPUTik {8 Kint(8)} {T(0), 198 Kint(198)}
+	TPUTik {9 Kint(9)} {T(0), 199 Kint(199)}
+	TPUTik {0 Kint(11)} {T(0), 200 Kint(200)}
+	MOV {T(0)} {local(large, 0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(12)} {T(0)}
+	LEN {local(large, 0)} {T(1)}
+	CALL {T(0), T(1), 200 Kint(200)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTsk {0 Kint(11)} {T(0), 'x' Ks(14)}
+	TPUTsk {0 Kint(11)} {T(0), 'y' Ks(15)}
+	MOV {T(0)} {local(a, 0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(12)} {T(0)}
+	GETsk {local(a, 0), 'x' Ks(14)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(11), 'record-style init' Ks(16)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(12)} {T(0)}
+	GETsk {local(a, 0), 'y' Ks(15)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(11)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTsk {0 Kint(11)} {T(0), 'x' Ks(14)}
+	TPUTsk {0 Kint(11)} {T(0), 'y' Ks(15)}
+	TPUTsk {'console' Ks(18)} {T(0), 'label' Ks(17)}
+	MOV {T(0)} {local(w, 0)}
+	NEWTABLE {T(0)}
+	TPUTik {0 Kint(11)} {T(0), 1 Kint(0)}
+	TPUTik {1 Kint(0)} {T(0), 2 Kint(2)}
+	TPUTik {2 Kint(2)} {T(0), 3 Kint(3)}
+	MOV {T(0)} {local(x, 1)}
+	PUTik {'another field' Ks(19)} {local(w, 0), 1 Kint(0)}
+	MOV {local(w, 0)} {T(0)}
+	PUTsk {T(0)} {local(x, 1), 'f' Ks(20)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(12)} {T(0)}
+	GETsk {local(w, 0), 'x' Ks(14)} {T(1)}
+	CALL {T(0), T(1), 0 Kint(11), 'ctor' Ks(21)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(12)} {T(0)}
+	GETik {local(w, 0), 1 Kint(0)} {T(1)}
+	CALL {T(0), T(1), 'another field' Ks(19)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(12)} {T(0)}
+	GETsk {local(x, 1), 'f' Ks(20)} {T(1)}
+	GETik {T(1), 1 Kint(0)} {T(1)}
+	CALL {T(0), T(1), 'another field' Ks(19)} {T(0..), 1 Kint(0)}
+	PUTsk {nil} {local(w, 0), 'x' Ks(14)}
+	NEWTABLE {T(0)}
+	TPUTsk {'blue' Ks(23)} {T(0), 'color' Ks(22)}
+	TPUTsk {2 Kint(2)} {T(0), 'thickness' Ks(24)}
+	TPUTsk {4 Kint(4)} {T(0), 'npoints' Ks(25)}
+	NEWTABLE {T(1)}
+	TPUTsk {0 Kint(11)} {T(1), 'x' Ks(14)}
+	TPUTsk {0 Kint(11)} {T(1), 'y' Ks(15)}
+	TPUTik {T(1)} {T(0), 1 Kint(0)}
+	NEWTABLE {T(1)}
+	TPUTsk {-10 Kint(201)} {T(1), 'x' Ks(14)}
+	TPUTsk {0 Kint(11)} {T(1), 'y' Ks(15)}
+	TPUTik {T(1)} {T(0), 2 Kint(2)}
+	NEWTABLE {T(1)}
+	TPUTsk {-10 Kint(201)} {T(1), 'x' Ks(14)}
+	TPUTsk {1 Kint(0)} {T(1), 'y' Ks(15)}
+	TPUTik {T(1)} {T(0), 3 Kint(3)}
+	NEWTABLE {T(1)}
+	TPUTsk {0 Kint(11)} {T(1), 'x' Ks(14)}
+	TPUTsk {1 Kint(0)} {T(1), 'y' Ks(15)}
+	TPUTik {T(1)} {T(0), 4 Kint(4)}
+	MOV {T(0)} {local(polyline, 0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(12)} {T(0)}
+	GETik {local(polyline, 0), 2 Kint(2)} {T(1)}
+	GETsk {T(1), 'x' Ks(14)} {T(1)}
+	CALL {T(0), T(1), -10 Kint(201), 'mix record-style and list-style init' Ks(26)} {T(0..), 1 Kint(0)}
+	NEWTABLE {T(0)}
+	TPUTsk {'add' Ks(28)} {T(0), '+' Ks(27)}
+	TPUTsk {'sub' Ks(30)} {T(0), '-' Ks(29)}
+	TPUTsk {'mul' Ks(32)} {T(0), '*' Ks(31)}
+	TPUTsk {'div' Ks(34)} {T(0), '/' Ks(33)}
+	MOV {T(0)} {local(opnames, 0)}
+	MOVi {20 Kint(20)} {Tint(0)}
+	MOV {'-' Ks(29)} {local(s, 1)}
+	NEWTABLE {T(0)}
+	ADDii {Tint(0), 0 Kint(11)} {Tint(1)}
+	TPUTik {local(s, 1)} {T(0), Tint(1)}
+	ADDii {Tint(0), 1 Kint(0)} {Tint(1)}
+	MOV {local(s, 1)} {T(2)}
+	MOV {local(s, 1)} {T(3)}
+	CONCAT {T(2), T(3)} {T(1)}
+	TPUTik {T(1)} {T(0), Tint(1)}
+	ADDii {Tint(0), 2 Kint(2)} {Tint(1)}
+	MOV {local(s, 1)} {T(2)}
+	MOV {local(s, 1)} {T(3)}
+	MOV {local(s, 1)} {T(4)}
+	CONCAT {T(2), T(3), T(4)} {T(1)}
+	TPUTik {T(1)} {T(0), Tint(1)}
+	MOV {T(0)} {local(a, 2)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(12)} {T(0)}
+	GETsk {local(opnames, 0), local(s, 1)} {T(1)}
+	CALL {T(0), T(1), 'sub' Ks(30), 'ctor' Ks(21)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(12)} {T(0)}
+	GETik {local(a, 2), 22 Kint(22)} {T(1)}
+	CALL {T(0), T(1), '---' Ks(35)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(f, 0)}
+	LOADGLOBAL {Upval(_ENV), 'array_equals' Ks(36)} {T(0)}
+	NEWTABLE {T(1)}
+	MOV {local(f, 0)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(202)}
+	TPUTik {T(2..)} {T(1), 1 Kint(0)}
+	NEWTABLE {T(2)}
+	TPUTik {10 Kint(10)} {T(2), 1 Kint(0)}
+	TPUTik {20 Kint(20)} {T(2), 2 Kint(2)}
+	CALL {T(0), T(1), T(2), 'ctor' Ks(21)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'array_equals' Ks(36)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {'a' Ks(37)} {T(1), 1 Kint(0)}
+	MOV {local(f, 0)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(202)}
+	TPUTik {T(2..)} {T(1), 2 Kint(2)}
+	NEWTABLE {T(2)}
+	TPUTik {'a' Ks(37)} {T(2), 1 Kint(0)}
+	TPUTik {10 Kint(10)} {T(2), 2 Kint(2)}
+	TPUTik {20 Kint(20)} {T(2), 3 Kint(3)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'array_equals' Ks(36)} {T(0)}
+	NEWTABLE {T(1)}
+	MOV {local(f, 0)} {T(2)}
+	CALL {T(2)} {T(2), 1 Kint(0)}
+	TPUTik {T(2)} {T(1), 1 Kint(0)}
+	TPUTik {'b' Ks(38)} {T(1), 2 Kint(2)}
+	NEWTABLE {T(2)}
+	TPUTik {10 Kint(10)} {T(2), 1 Kint(0)}
+	TPUTik {'b' Ks(38)} {T(2), 2 Kint(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'array_equals' Ks(36)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTik {'c' Ks(39)} {T(1), 1 Kint(0)}
+	MOV {local(f, 0)} {T(2)}
+	CALL {T(2)} {T(2), 1 Kint(0)}
+	TPUTik {T(2)} {T(1), 2 Kint(2)}
+	NEWTABLE {T(2)}
+	TPUTik {'c' Ks(39)} {T(2), 1 Kint(0)}
+	TPUTik {10 Kint(10)} {T(2), 2 Kint(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	RET {10 Kint(0), 20 Kint(1)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

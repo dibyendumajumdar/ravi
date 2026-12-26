@@ -1,0 +1,40 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(0)} {T(0)}
+	GETsk {T(0), 'intarray' Ks(1)} {T(0)}
+	MOV {T(0)} {local(intarray, 0)}
+	CLOSURE {Proc%2} {T(0)}
+	STOREGLOBAL {T(0)} {Upval(_ENV), 'testme' Ks(2)}
+	CLOSE {local(intarray, 0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	TOINT {local(n, 0)}
+	MOV {Upval(0, Proc%1, intarray)} {T(0)}
+	MOV {local(n, 0)} {Tint(0)}
+	CALL {T(0), Tint(0)} {T(0..), 1 Kint(0)}
+	TOIARRAY {T(0[0..])}
+	MOV {T(0[0..])} {local(nrow, 1)}
+	MOV {1 Kint(0)} {Tint(1)}
+	MOV {local(n, 0)} {Tint(2)}
+	MOV {1 Kint(0)} {Tint(3)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L3}
+L3
+	LTii {Tint(2), Tint(1)} {Tbool(4)}
+	CBR {Tbool(4)} {L5, L4}
+L4
+	MOV {Tint(1)} {Tint(0)}
+	IAPUTiv {Tint(0)} {local(nrow, 1), Tint(0)}
+	BR {L2}
+L5
+	MOV {local(nrow, 1)} {T(0)}
+	RET {T(0)} {L1}
+
+==== 1 chunks compiled

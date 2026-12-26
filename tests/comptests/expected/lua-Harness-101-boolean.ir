@@ -1,0 +1,198 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(0)} {T(0)}
+	CALL {T(0), '101-boolean' Ks(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'require' Ks(2)} {T(0)}
+	CALL {T(0), 'test_assertion' Ks(3)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), '_VERSION' Ks(4)} {T(1)}
+	LE {'Lua 5.3' Ks(5), T(1)} {T(0)}
+	MOV {T(0)} {local(has_op53, 0)}
+	LOADGLOBAL {Upval(_ENV), 'plan' Ks(6)} {T(0)}
+	CALL {T(0), 'no_plan' Ks(7)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%2} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a %w+ value' Ks(9), '-true' Ks(10)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%3} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to get length of a boolean value' Ks(11), '#true' Ks(12)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(13)} {T(0)}
+	NOT {false} {T(1)}
+	CALL {T(0), T(1), true, 'not false' Ks(14)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%4} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a boolean value' Ks(15), 'true + 10' Ks(16)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%5} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a boolean value' Ks(15), 'true - 2' Ks(17)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%6} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a boolean value' Ks(15), 'true * 3.14' Ks(18)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%7} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a boolean value' Ks(15), 'true / -7' Ks(19)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%8} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a boolean value' Ks(15), 'true % 4' Ks(20)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%9} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to perform arithmetic on a boolean value' Ks(15), 'true ^ 3' Ks(21)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%10} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to concatenate a boolean value' Ks(22), 'true .. \'end\'' Ks(23)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(13)} {T(0)}
+	EQ {true, true} {Tbool(0)}
+	CALL {T(0), Tbool(0), true, 'true == true' Ks(24)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(13)} {T(0)}
+	EQ {true, false} {Tbool(1)}
+	NOT {Tbool(1)} {Tbool(0)}
+	CALL {T(0), Tbool(0), true, 'true ~= false' Ks(25)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(13)} {T(0)}
+	EQ {true, 1 Kint(0)} {Tbool(0)}
+	CALL {T(0), Tbool(0), false, 'true == 1' Ks(26)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'equals' Ks(13)} {T(0)}
+	EQ {true, 1 Kint(0)} {Tbool(1)}
+	NOT {Tbool(1)} {Tbool(0)}
+	CALL {T(0), Tbool(0), true, 'true ~= 1' Ks(27)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%11} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare two boolean values' Ks(28), 'true < false' Ks(29)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%12} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare two boolean values' Ks(28), 'true <= false' Ks(30)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%13} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare two boolean values' Ks(28), 'true > false' Ks(31)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%14} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare two boolean values' Ks(28), 'true >= false' Ks(32)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%15} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare %w+ with %w+' Ks(33), 'true < 0' Ks(34)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%16} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare %w+ with %w+' Ks(33), 'true <= 0' Ks(35)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%17} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare %w+ with %w+' Ks(33), 'true > 0' Ks(36)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%18} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to compare %w+ with %w+' Ks(33), 'true >= 0' Ks(37)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%19} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to index' Ks(38), 'index' Ks(39)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'error_matches' Ks(8)} {T(0)}
+	CLOSURE {Proc%20} {T(1)}
+	CALL {T(0), T(1), '^.*: attempt to index' Ks(38), 'index' Ks(39)} {T(0..), 1 Kint(0)}
+	BR {L2}
+L1 (exit)
+L2
+	CBR {local(has_op53, 0)} {L3, L4}
+L3
+	LOADGLOBAL {Upval(_ENV), '_dofile' Ks(40)} {T(0)}
+	CALL {T(0), 'inputs/lexico53/boolean.t' Ks(41)} {T(0..), 1 Kint(0)}
+	BR {L4}
+L4
+	LOADGLOBAL {Upval(_ENV), 'done_testing' Ks(42)} {T(0)}
+	CALL {T(0)} {T(0..), 1 Kint(0)}
+	RET {L1}
+define Proc%2
+L0 (entry)
+	UNM {true} {Tbool(0)}
+	RET {Tbool(0)} {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	LEN {true} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	ADD {true, 10 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	SUB {true, 2 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%6
+L0 (entry)
+	MUL {true, 3.14E0 Kflt(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%7
+L0 (entry)
+	DIV {true, -7 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%8
+L0 (entry)
+	MOD {true, 4 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%9
+L0 (entry)
+	POW {true, 3 Kint(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%10
+L0 (entry)
+	CONCAT {true, 'end' Ks(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%11
+L0 (entry)
+	LT {true, false} {Tbool(0)}
+	RET {Tbool(0)} {L1}
+L1 (exit)
+define Proc%12
+L0 (entry)
+	LE {true, false} {Tbool(0)}
+	RET {Tbool(0)} {L1}
+L1 (exit)
+define Proc%13
+L0 (entry)
+	LT {false, true} {Tbool(0)}
+	RET {Tbool(0)} {L1}
+L1 (exit)
+define Proc%14
+L0 (entry)
+	LE {false, true} {Tbool(0)}
+	RET {Tbool(0)} {L1}
+L1 (exit)
+define Proc%15
+L0 (entry)
+	LT {true, 0 Kint(0)} {Tbool(0)}
+	RET {Tbool(0)} {L1}
+L1 (exit)
+define Proc%16
+L0 (entry)
+	LE {true, 0 Kint(0)} {Tbool(0)}
+	RET {Tbool(0)} {L1}
+L1 (exit)
+define Proc%17
+L0 (entry)
+	LT {0 Kint(0), true} {Tbool(0)}
+	RET {Tbool(0)} {L1}
+L1 (exit)
+define Proc%18
+L0 (entry)
+	LE {0 Kint(0), true} {Tbool(0)}
+	RET {Tbool(0)} {L1}
+L1 (exit)
+define Proc%19
+L0 (entry)
+	MOV {true} {local(a, 0)}
+	GETik {local(a, 0), 1 Kint(0)} {T(0)}
+	MOV {T(0)} {local(b, 1)}
+	RET {L1}
+L1 (exit)
+define Proc%20
+L0 (entry)
+	MOV {true} {local(a, 0)}
+	PUTik {1 Kint(0)} {local(a, 0), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+
+==== 1 chunks compiled

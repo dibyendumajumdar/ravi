@@ -1,0 +1,15 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {10 Kint(0)} {local(b, 1)}
+	MOV {local(b, 1)} {T(0)}
+	PUT {20 Kint(1)} {local(a, 0), T(0)}
+	MOV {30 Kint(2)} {local(b, 1)}
+	GETik {local(a, 0), 10 Kint(0)} {T(0)}
+	GETik {local(a, 0), 30 Kint(2)} {T(1)}
+	RET {T(0), T(1)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

@@ -1,7 +1,9 @@
 # Design: testing the output of the Ravi compiler
 
-Status: proposed, not implemented. Measurements were made on 2026-12-26 with a
-prototype that is not in the repository.
+Status: partly implemented. The IR is checked by `tests/comptests/test_codegen.lua`.
+Checking the C, and running the script from `run_tests.sh`, are still to be done; see
+[Implementation steps](#implementation-steps). Unless stated otherwise, measurements
+were made on 2026-12-26 with a prototype that is not in the repository.
 
 ## Problem
 
@@ -19,8 +21,8 @@ Most of that is not spent running the tests. In a profiled run:
 One file, `77_luajit_andor_mult.lua`, compiles about 13,000 small chunks and takes
 about 73% of the total.
 
-`tests/comptests/expected` holds an earlier attempt at checking the generated code.
-It covers 47 tests, dates from 2021, no longer matches the compiler, and is not used
+`tests/comptests/expected` held an earlier attempt at checking the generated code.
+It covered 47 tests, dated from 2021, no longer matched the compiler, and was not used
 by any script.
 
 ## Goals
@@ -76,19 +78,20 @@ declarations straight after the header, so these stay in the C part.
 
 ### Expected files
 
-These replace the current contents of `tests/comptests/expected`:
+These replace the earlier contents of `tests/comptests/expected`:
 
 | File | Contents | Tests | Size |
 |---|---|---|---|
 | `header.c` | Runtime header | one copy | 23 KB |
-| `<test>.ir` | IR | all | 1.2 MB |
+| `<test>.ir` | IR | all | 1.3 MB |
 | `<test>.c` | Generated C | the C set, below | about 0.7 MB |
 
-The files being replaced total 1.6 MB. Storing the C for every test would need
+The files replaced totalled 1.6 MB. Storing the C for every test would need
 about 10 MB, and every code generator change would rewrite most of it.
 
 A test may compile several chunks. They go in one file, in order, each starting with a
-line such as `==== chunk 3`. Test 77 stores every 20th chunk.
+line such as `==== chunk 3`. The last line gives the number of chunks compiled. Test 77
+stores every 20th chunk.
 
 Files are read and written in binary mode with LF line endings. `.gitattributes` needs
 `tests/comptests/expected/* -text`, so that git does not convert them on Windows.
@@ -129,7 +132,7 @@ files this way in 0.66 seconds, with no compile failures. Two cases need care:
 - **`83_string_constants`** uses embedded C, which the interpreter cannot run. The test
   stops with an error at that point, after all its chunks have been recorded.
 
-These four are listed in the harness. An error from any other test is a failure. The
+These four are marked in the list of tests. An error from any other test is a failure. The
 harness also fails if the number of chunks differs from the expected file, so a test
 that stops early cannot pass unnoticed.
 
@@ -150,8 +153,8 @@ exits with an error. For the full change, run `--update` and use `git diff`.
 
 `--update` is never run by `run_tests.sh` or CI.
 
-The list of tests moves out of `test.lua` into a small file that both scripts load, so
-that a new test cannot be added to one and missed in the other.
+The list of tests is in `tests.lua`, which both scripts load, so that a new test cannot
+be added to one and missed in the other. To add a test, add it to `tests.lua`.
 
 `run_tests.sh` runs `test_codegen.lua` just before `test.lua`. The script needs only
 `compiler.compile`, not the JIT.
@@ -204,7 +207,7 @@ Each step can be reviewed and committed separately.
 
 1. Fix the `LIii` name (done).
 2. Add the shared test list and `test_codegen.lua`. Replace the old expected files with
-   the IR files and `header.c`.
+   the IR files and `header.c` (done). The script takes 0.7 seconds on Windows.
 3. Add `codegen_ops.lua` and the C files.
 4. Add the script to `run_tests.sh` and check the CI results, including macOS.
 5. Optional: raise the message for compile errors.

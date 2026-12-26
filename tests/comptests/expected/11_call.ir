@@ -1,0 +1,9 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'g' Ks(0)} {T(0)}
+	CALL {T(0)} {T(0), 1 Kint(0)}
+	RET {T(0), 1 Kint(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

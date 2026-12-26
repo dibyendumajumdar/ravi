@@ -1,0 +1,471 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(make, 0)}
+	CLOSURE {Proc%5} {T(0)}
+	MOV {T(0)} {local(local_receiver, 1)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	MOV {local(local_receiver, 1)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'o1' Ks(1)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%7} {T(0)}
+	MOV {T(0)} {local(local_receiver_then_again, 2)}
+	MOV {local(local_receiver_then_again, 2)} {T(0)}
+	CALL {T(0)} {T(0..), 2 Kint(1)}
+	MOV {T(0[0..])} {local(a, 13)}
+	MOV {T(1[0..])} {local(b, 14)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	EQ {local(a, 13), 'o1' Ks(1)} {T(2)}
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L2, L3}
+L1 (exit)
+L2
+	EQ {local(b, 14), 'o2' Ks(2)} {T(2)}
+	MOV {T(2)} {T(1)}
+	BR {L3}
+L3
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%9} {T(0)}
+	MOV {T(0)} {local(param_receiver, 3)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	MOV {local(param_receiver, 3)} {T(2)}
+	MOV {local(make, 0)} {T(3)}
+	CALL {T(3), 'p1' Ks(3)} {T(3), 1 Kint(0)}
+	MOV {local(make, 0)} {T(4)}
+	CALL {T(4), 'p2' Ks(4)} {T(4..), -1 Kint(2)}
+	CALL {T(2), T(3), T(4..)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'p1' Ks(3)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%11} {T(0)}
+	MOV {T(0)} {local(upvalue_receiver, 4)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	MOV {local(upvalue_receiver, 4)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'o1' Ks(1)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%14} {T(0)}
+	MOV {T(0)} {local(several_args, 5)}
+	MOV {local(several_args, 5)} {T(0)}
+	CALL {T(0)} {T(0..), 3 Kint(3)}
+	MOV {T(0[0..])} {local(n, 13)}
+	MOV {T(1[0..])} {local(x, 14)}
+	MOV {T(2[0..])} {local(y, 15)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	EQ {local(n, 13), 'o1' Ks(1)} {T(3)}
+	MOV {T(3)} {T(2)}
+	CBR {T(2)} {L6, L7}
+L4
+	EQ {local(y, 15), 'c' Ks(6)} {T(2)}
+	MOV {T(2)} {T(1)}
+	BR {L5}
+L5
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%16} {T(0)}
+	MOV {T(0)} {local(string_receiver, 6)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	MOV {local(string_receiver, 6)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'bc' Ks(7)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%18} {T(0)}
+	MOV {T(0)} {local(via_metamethod, 7)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	MOV {local(via_metamethod, 7)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'o1' Ks(1)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%20} {T(0)}
+	MOV {T(0)} {local(chained, 8)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	MOV {local(chained, 8)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'o2' Ks(2)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%23} {T(0)}
+	MOV {T(0)} {local(field_receiver, 9)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	MOV {local(field_receiver, 9)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'o1' Ks(1)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	MOV {local(make, 0)} {T(0)}
+	CALL {T(0), 'g1' Ks(9)} {T(0..), 1 Kint(0)}
+	STOREGLOBAL {T(0[0..])} {Upval(_ENV), 'gv82' Ks(8)}
+	CLOSURE {Proc%25} {T(0)}
+	MOV {T(0)} {local(global_receiver, 10)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	MOV {local(global_receiver, 10)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'g1' Ks(9)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	STOREGLOBAL {nil} {Upval(_ENV), 'gv82' Ks(8)}
+	CLOSURE {Proc%27} {T(0)}
+	MOV {T(0)} {local(call_receiver, 11)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	MOV {local(call_receiver, 11)} {T(2)}
+	CALL {T(2)} {T(2..), 1 Kint(0)}
+	EQ {T(2..), 'o1' Ks(1)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	CLOSURE {Proc%30} {T(0)}
+	MOV {T(0)} {local(plain, 12)}
+	MOV {local(plain, 12)} {T(0)}
+	CALL {T(0)} {T(0..), 2 Kint(1)}
+	MOV {T(0[0..])} {local(a, 13)}
+	MOV {T(1[0..])} {local(b, 14)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	EQ {local(a, 13), 'o' Ks(10)} {T(2)}
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L8, L9}
+L6
+	EQ {local(x, 14), 'a' Ks(5)} {T(3)}
+	MOV {T(3)} {T(2)}
+	BR {L7}
+L7
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L4, L5}
+L8
+	EQ {local(b, 14), 'o' Ks(10)} {T(2)}
+	MOV {T(2)} {T(1)}
+	BR {L9}
+L9
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(11)} {T(0)}
+	CALL {T(0), '82 Ok' Ks(12)} {T(0..), 1 Kint(0)}
+	CLOSE {local(make, 0)}
+	RET {L1}
+define Proc%2
+L0 (entry)
+	NEWTABLE {T(0)}
+	TPUTsk {local(name, 0)} {T(0), 'n' Ks(0)}
+	MOV {T(0)} {local(o, 1)}
+	CLOSURE {Proc%3} {T(0)}
+	PUTsk {T(0)} {local(o, 1), 'm' Ks(1)}
+	CLOSURE {Proc%4} {T(0)}
+	PUTsk {T(0)} {local(o, 1), 'two' Ks(2)}
+	MOV {local(o, 1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	GETsk {local(self, 0), 'n' Ks(0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	GETsk {local(self, 0), 'n' Ks(0)} {T(0)}
+	MOV {local(x, 1)} {T(1)}
+	MOV {local(y, 2)} {T(2)}
+	RET {T(0), T(1), T(2)} {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	MOV {Upval(0, Proc%1, make)} {T(0)}
+	CALL {T(0), 'o1' Ks(0)} {T(0), 1 Kint(0)}
+	MOV {Upval(0, Proc%1, make)} {T(1)}
+	CALL {T(1), 'o2' Ks(1)} {T(1..), 1 Kint(0)}
+	MOV {T(0)} {local(o1, 0)}
+	MOV {T(1[1..])} {local(o2, 1)}
+	MOV {local(o1, 0)} {T(0)}
+	MOV {T(0)} {local(o, 2)}
+	CLOSURE {Proc%6} {T(0)}
+	MOV {T(0)} {local(change, 3)}
+	MOV {local(o, 2)} {T(0)}
+	GETsk {local(o, 2), 'm' Ks(2)} {T(1)}
+	MOV {local(change, 3)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(1)}
+	CALL {T(1), T(0), T(2..)} {T(1..), -1 Kint(1)}
+	RET {T(1..)} {L1}
+L1 (exit)
+define Proc%6
+L0 (entry)
+	MOV {Upval(1, Proc%5, o2)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%5, o)}
+	RET {0 Kint(0)} {L1}
+L1 (exit)
+define Proc%7
+L0 (entry)
+	MOV {Upval(0, Proc%1, make)} {T(0)}
+	CALL {T(0), 'o1' Ks(0)} {T(0), 1 Kint(0)}
+	MOV {Upval(0, Proc%1, make)} {T(1)}
+	CALL {T(1), 'o2' Ks(1)} {T(1..), 1 Kint(0)}
+	MOV {T(0)} {local(o1, 0)}
+	MOV {T(1[1..])} {local(o2, 1)}
+	MOV {local(o1, 0)} {T(0)}
+	MOV {T(0)} {local(o, 2)}
+	CLOSURE {Proc%8} {T(0)}
+	MOV {T(0)} {local(change, 3)}
+	MOV {local(o, 2)} {T(0)}
+	GETsk {local(o, 2), 'm' Ks(2)} {T(1)}
+	MOV {local(change, 3)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(1)}
+	CALL {T(1), T(0), T(2..)} {T(1..), 1 Kint(0)}
+	MOV {T(1[1..])} {local(a, 4)}
+	MOV {local(o, 2)} {T(0)}
+	GETsk {local(o, 2), 'm' Ks(2)} {T(1)}
+	CALL {T(1), T(0), 0 Kint(2)} {T(1..), 1 Kint(0)}
+	MOV {T(1[1..])} {local(b, 5)}
+	MOV {local(a, 4)} {T(0)}
+	MOV {local(b, 5)} {T(1)}
+	RET {T(0), T(1)} {L1}
+L1 (exit)
+define Proc%8
+L0 (entry)
+	MOV {Upval(1, Proc%7, o2)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%7, o)}
+	RET {0 Kint(0)} {L1}
+L1 (exit)
+define Proc%9
+L0 (entry)
+	CLOSURE {Proc%10} {T(0)}
+	MOV {T(0)} {local(change, 2)}
+	MOV {local(o, 0)} {T(0)}
+	GETsk {local(o, 0), 'm' Ks(0)} {T(1)}
+	MOV {local(change, 2)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(0)}
+	CALL {T(1), T(0), T(2..)} {T(1..), -1 Kint(0)}
+	RET {T(1..)} {L1}
+L1 (exit)
+define Proc%10
+L0 (entry)
+	MOV {Upval(1, Proc%9, other)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%9, o)}
+	RET {0 Kint(0)} {L1}
+L1 (exit)
+define Proc%11
+L0 (entry)
+	MOV {Upval(0, Proc%1, make)} {T(0)}
+	CALL {T(0), 'o1' Ks(0)} {T(0), 1 Kint(0)}
+	MOV {Upval(0, Proc%1, make)} {T(1)}
+	CALL {T(1), 'o2' Ks(1)} {T(1..), 1 Kint(0)}
+	MOV {T(0)} {local(o1, 0)}
+	MOV {T(1[1..])} {local(o2, 1)}
+	MOV {local(o1, 0)} {T(0)}
+	MOV {T(0)} {local(o, 2)}
+	CLOSURE {Proc%12} {T(0)}
+	MOV {T(0)} {local(change, 3)}
+	CLOSURE {Proc%13} {T(0)}
+	MOV {T(0)} {local(f, 4)}
+	MOV {local(f, 4)} {T(0)}
+	CALL {T(0)} {T(0..), -1 Kint(1)}
+	RET {T(0..)} {L1}
+L1 (exit)
+define Proc%12
+L0 (entry)
+	MOV {Upval(1, Proc%11, o2)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%11, o)}
+	RET {0 Kint(0)} {L1}
+L1 (exit)
+define Proc%13
+L0 (entry)
+	MOV {Upval(0, Proc%11, o)} {T(0)}
+	GETsk {Upval(0, Proc%11, o), 'm' Ks(0)} {T(1)}
+	MOV {Upval(1, Proc%11, change)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(0)}
+	CALL {T(1), T(0), T(2..)} {T(1..), -1 Kint(0)}
+	RET {T(1..)} {L1}
+L1 (exit)
+define Proc%14
+L0 (entry)
+	MOV {Upval(0, Proc%1, make)} {T(0)}
+	CALL {T(0), 'o1' Ks(0)} {T(0), 1 Kint(0)}
+	MOV {Upval(0, Proc%1, make)} {T(1)}
+	CALL {T(1), 'o2' Ks(1)} {T(1..), 1 Kint(0)}
+	MOV {T(0)} {local(o1, 0)}
+	MOV {T(1[1..])} {local(o2, 1)}
+	MOV {local(o1, 0)} {T(0)}
+	MOV {T(0)} {local(o, 2)}
+	CLOSURE {Proc%15} {T(0)}
+	MOV {T(0)} {local(change, 3)}
+	MOV {local(o, 2)} {T(0)}
+	GETsk {local(o, 2), 'two' Ks(2)} {T(1)}
+	MOV {local(change, 3)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(1)}
+	CALL {T(1), T(0), 'a' Ks(3), T(2..)} {T(1..), 3 Kint(2)}
+	MOV {T(1[1..])} {local(n, 4)}
+	MOV {T(2[1..])} {local(x, 5)}
+	MOV {T(3[1..])} {local(y, 6)}
+	MOV {local(n, 4)} {T(0)}
+	MOV {local(x, 5)} {T(1)}
+	MOV {local(y, 6)} {T(2)}
+	RET {T(0), T(1), T(2)} {L1}
+L1 (exit)
+define Proc%15
+L0 (entry)
+	MOV {Upval(1, Proc%14, o2)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%14, o)}
+	RET {'c' Ks(0)} {L1}
+L1 (exit)
+define Proc%16
+L0 (entry)
+	MOV {'abc' Ks(0)} {local(s, 0)}
+	CLOSURE {Proc%17} {T(0)}
+	MOV {T(0)} {local(change, 1)}
+	MOV {local(s, 0)} {T(0)}
+	GETsk {local(s, 0), 'sub' Ks(1)} {T(1)}
+	MOV {local(change, 1)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(0)}
+	CALL {T(1), T(0), T(2..)} {T(1..), -1 Kint(0)}
+	RET {T(1..)} {L1}
+L1 (exit)
+define Proc%17
+L0 (entry)
+	MOV {'xyz' Ks(0)} {Upval(0, Proc%16, s)}
+	RET {2 Kint(0)} {L1}
+L1 (exit)
+define Proc%18
+L0 (entry)
+	MOV {Upval(0, Proc%1, make)} {T(0)}
+	CALL {T(0), 'o1' Ks(0)} {T(0), 1 Kint(0)}
+	MOV {Upval(0, Proc%1, make)} {T(1)}
+	CALL {T(1), 'o2' Ks(1)} {T(1..), 1 Kint(0)}
+	MOV {T(0)} {local(o1, 0)}
+	MOV {T(1[1..])} {local(o2, 1)}
+	MOV {local(o1, 0)} {T(0)}
+	MOV {T(0)} {local(o, 2)}
+	LOADGLOBAL {Upval(_ENV), 'setmetatable' Ks(2)} {T(0)}
+	NEWTABLE {T(1)}
+	NEWTABLE {T(2)}
+	CLOSURE {Proc%19} {T(3)}
+	TPUTsk {T(3)} {T(2), '__index' Ks(3)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(t, 3)}
+	MOV {local(o, 2)} {T(0)}
+	GETsk {local(o, 2), 'm' Ks(4)} {T(1)}
+	GETsk {local(t, 3), 'x' Ks(5)} {T(2)}
+	CALL {T(1), T(0), T(2)} {T(1..), -1 Kint(1)}
+	RET {T(1..)} {L1}
+L1 (exit)
+define Proc%19
+L0 (entry)
+	MOV {Upval(1, Proc%18, o2)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%18, o)}
+	RET {0 Kint(0)} {L1}
+L1 (exit)
+define Proc%20
+L0 (entry)
+	MOV {Upval(0, Proc%1, make)} {T(0)}
+	CALL {T(0), 'o1' Ks(0)} {T(0), 1 Kint(0)}
+	MOV {Upval(0, Proc%1, make)} {T(1)}
+	CALL {T(1), 'o2' Ks(1)} {T(1..), 1 Kint(0)}
+	MOV {T(0)} {local(o1, 0)}
+	MOV {T(1[1..])} {local(o2, 1)}
+	CLOSURE {Proc%21} {T(0)}
+	PUTsk {T(0)} {local(o1, 0), 'next' Ks(2)}
+	MOV {local(o1, 0)} {T(0)}
+	MOV {T(0)} {local(o, 2)}
+	CLOSURE {Proc%22} {T(0)}
+	MOV {T(0)} {local(change, 3)}
+	MOV {local(o, 2)} {T(0)}
+	GETsk {local(o, 2), 'next' Ks(2)} {T(1)}
+	MOV {local(change, 3)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(1)}
+	CALL {T(1), T(0), T(2..)} {T(1), 1 Kint(0)}
+	GETsk {T(1), 'm' Ks(3)} {T(2)}
+	CALL {T(2), T(1), 0 Kint(2)} {T(2..), -1 Kint(1)}
+	RET {T(2..)} {L1}
+L1 (exit)
+define Proc%21
+L0 (entry)
+	MOV {Upval(0, Proc%20, o2)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%22
+L0 (entry)
+	MOV {Upval(1, Proc%20, o2)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%20, o)}
+	RET {0 Kint(0)} {L1}
+L1 (exit)
+define Proc%23
+L0 (entry)
+	MOV {Upval(0, Proc%1, make)} {T(0)}
+	CALL {T(0), 'o1' Ks(0)} {T(0), 1 Kint(0)}
+	MOV {Upval(0, Proc%1, make)} {T(1)}
+	CALL {T(1), 'o2' Ks(1)} {T(1..), 1 Kint(0)}
+	MOV {T(0)} {local(o1, 0)}
+	MOV {T(1[1..])} {local(o2, 1)}
+	NEWTABLE {T(0)}
+	TPUTsk {local(o1, 0)} {T(0), 'o' Ks(2)}
+	MOV {T(0)} {local(h, 2)}
+	CLOSURE {Proc%24} {T(0)}
+	MOV {T(0)} {local(change, 3)}
+	GETsk {local(h, 2), 'o' Ks(2)} {T(0)}
+	GETsk {T(0), 'm' Ks(3)} {T(1)}
+	MOV {local(change, 3)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(1)}
+	CALL {T(1), T(0), T(2..)} {T(1..), -1 Kint(1)}
+	RET {T(1..)} {L1}
+L1 (exit)
+define Proc%24
+L0 (entry)
+	MOV {Upval(1, Proc%23, o2)} {T(0)}
+	PUTsk {T(0)} {Upval(0, Proc%23, h), 'o' Ks(0)}
+	RET {0 Kint(0)} {L1}
+L1 (exit)
+define Proc%25
+L0 (entry)
+	CLOSURE {Proc%26} {T(0)}
+	MOV {T(0)} {local(change, 0)}
+	LOADGLOBAL {Upval(_ENV), 'gv82' Ks(0)} {T(0)}
+	GETsk {T(0), 'm' Ks(1)} {T(1)}
+	MOV {local(change, 0)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(0)}
+	CALL {T(1), T(0), T(2..)} {T(1..), -1 Kint(0)}
+	RET {T(1..)} {L1}
+L1 (exit)
+define Proc%26
+L0 (entry)
+	MOV {Upval(1, Proc%1, make)} {T(0)}
+	CALL {T(0), 'g2' Ks(1)} {T(0..), 1 Kint(0)}
+	STOREGLOBAL {T(0[0..])} {Upval(_ENV), 'gv82' Ks(0)}
+	RET {0 Kint(1)} {L1}
+L1 (exit)
+define Proc%27
+L0 (entry)
+	MOV {Upval(0, Proc%1, make)} {T(0)}
+	CALL {T(0), 'o1' Ks(0)} {T(0), 1 Kint(0)}
+	MOV {Upval(0, Proc%1, make)} {T(1)}
+	CALL {T(1), 'o2' Ks(1)} {T(1..), 1 Kint(0)}
+	MOV {T(0)} {local(o1, 0)}
+	MOV {T(1[1..])} {local(o2, 1)}
+	MOV {local(o1, 0)} {T(0)}
+	MOV {T(0)} {local(cur, 2)}
+	CLOSURE {Proc%28} {T(0)}
+	MOV {T(0)} {local(get, 3)}
+	CLOSURE {Proc%29} {T(0)}
+	MOV {T(0)} {local(change, 4)}
+	MOV {local(get, 3)} {T(0)}
+	CALL {T(0)} {T(0), 1 Kint(0)}
+	GETsk {T(0), 'm' Ks(2)} {T(1)}
+	MOV {local(change, 4)} {T(2)}
+	CALL {T(2)} {T(2..), -1 Kint(1)}
+	CALL {T(1), T(0), T(2..)} {T(1..), -1 Kint(1)}
+	RET {T(1..)} {L1}
+L1 (exit)
+define Proc%28
+L0 (entry)
+	MOV {Upval(0, Proc%27, cur)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%29
+L0 (entry)
+	MOV {Upval(1, Proc%27, o2)} {T(0)}
+	MOV {T(0)} {Upval(0, Proc%27, cur)}
+	RET {0 Kint(0)} {L1}
+L1 (exit)
+define Proc%30
+L0 (entry)
+	MOV {Upval(0, Proc%1, make)} {T(0)}
+	CALL {T(0), 'o' Ks(0)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(o, 0)}
+	MOV {local(o, 0)} {T(0)}
+	GETsk {local(o, 0), 'm' Ks(1)} {T(1)}
+	CALL {T(1), T(0), 1 Kint(0)} {T(1), 1 Kint(0)}
+	MOV {local(o, 0)} {T(2)}
+	GETsk {local(o, 0), 'm' Ks(1)} {T(3)}
+	CALL {T(3), T(2)} {T(3..), -1 Kint(1)}
+	RET {T(1), T(3..)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

@@ -1,0 +1,63 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	NEWTABLE {T(0)}
+	TPUTsk {10 Kint(0)} {T(0), 'i' Ks(1)}
+	STOREGLOBAL {T(0)} {Upval(_ENV), 'a' Ks(0)}
+	STOREGLOBAL {20 Kint(1)} {Upval(_ENV), 'self' Ks(2)}
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(0)} {T(0)}
+	CLOSURE {Proc%2} {T(1)}
+	PUTsk {T(1)} {T(0), 'x' Ks(3)}
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(0)} {T(0)}
+	CLOSURE {Proc%3} {T(1)}
+	PUTsk {T(1)} {T(0), 'y' Ks(4)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(5)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(0)} {T(3)}
+	GETsk {T(3), 'x' Ks(3)} {T(4)}
+	CALL {T(4), T(3), 1 Kint(2)} {T(4..), 1 Kint(2)}
+	ADD {T(4..), 10 Kint(0)} {T(2)}
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(0)} {T(3)}
+	GETsk {T(3), 'y' Ks(4)} {T(3)}
+	CALL {T(3), 1 Kint(2)} {T(3..), 1 Kint(2)}
+	EQ {T(2), T(3..)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(0)} {T(0)}
+	NEWTABLE {T(1)}
+	TPUTsk {-100 Kint(3)} {T(1), 'i' Ks(1)}
+	PUTsk {T(1)} {T(0), 't' Ks(6)}
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(0)} {T(0)}
+	GETsk {T(0), 't' Ks(6)} {T(0)}
+	CLOSURE {Proc%4} {T(1)}
+	PUTsk {T(1)} {T(0), 'x' Ks(3)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(5)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'a' Ks(0)} {T(2)}
+	GETsk {T(2), 't' Ks(6)} {T(2)}
+	GETsk {T(2), 'x' Ks(3)} {T(3)}
+	CALL {T(3), T(2), 2 Kint(4), 3 Kint(5)} {T(3..), 1 Kint(2)}
+	EQ {T(3..), -95 Kint(6)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(7)} {T(0)}
+	CALL {T(0), '61 Ok' Ks(8)} {T(0..), 1 Kint(2)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	GETsk {local(self, 0), 'i' Ks(0)} {T(1)}
+	ADD {local(x, 1), T(1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'self' Ks(0)} {T(1)}
+	ADD {local(x, 0), T(1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	GETsk {local(self, 0), 'i' Ks(0)} {T(2)}
+	ADD {T(2), local(a, 1)} {T(1)}
+	ADD {T(1), local(b, 2)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

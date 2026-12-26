@@ -1,0 +1,26 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	INIT {local(y, 0)}
+	MOV {1 Kint(0)} {Tint(1)}
+	MOV {100 Kint(1)} {Tint(2)}
+	MOV {1 Kint(0)} {Tint(3)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L3}
+L3
+	LTii {Tint(2), Tint(1)} {Tbool(4)}
+	CBR {Tbool(4)} {L5, L4}
+L4
+	MOV {Tint(1)} {Tint(0)}
+	CONCAT {'a' Ks(0), 'b' Ks(1)} {T(0)}
+	MOV {T(0)} {local(y, 0)}
+	BR {L2}
+L5
+	MOV {local(y, 0)} {T(0)}
+	RET {T(0)} {L1}
+
+==== 1 chunks compiled

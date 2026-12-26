@@ -1,0 +1,50 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(0)} {T(0)}
+	GETsk {T(0), 'slice' Ks(1)} {T(0)}
+	MOV {T(0)} {local(slice, 0)}
+	CLOSURE {Proc%2} {T(0)}
+	STOREGLOBAL {T(0)} {Upval(_ENV), 'buildtable' Ks(2)}
+	CLOSE {local(slice, 0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	TOFARRAY {local(A, 0)}
+	TOFARRAY {local(b, 1)}
+	TOINT {local(m, 2)}
+	TOINT {local(n, 3)}
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(columns, 4)}
+	MOV {1 Kint(0)} {Tint(1)}
+	MOV {local(n, 3)} {Tint(2)}
+	MOV {1 Kint(0)} {Tint(3)}
+	SUBii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(1), Tint(3)} {Tint(1)}
+	BR {L3}
+L3
+	LTii {Tint(2), Tint(1)} {Tbool(4)}
+	CBR {Tbool(4)} {L5, L4}
+L4
+	MOV {Tint(1)} {Tint(0)}
+	MOV {Upval(0, Proc%1, slice)} {T(0)}
+	MOV {local(A, 0)} {T(1)}
+	SUBii {Tint(0), 1 Kint(0)} {Tint(7)}
+	MULii {Tint(7), local(m, 2)} {Tint(6)}
+	ADDii {Tint(6), 1 Kint(0)} {Tint(5)}
+	MOV {local(m, 2)} {Tint(6)}
+	CALL {T(0), T(1), Tint(5), Tint(6)} {T(0..), 1 Kint(0)}
+	TPUTik {T(0[0..])} {local(columns, 4), Tint(0)}
+	BR {L2}
+L5
+	ADDii {local(n, 3), 1 Kint(0)} {Tint(0)}
+	MOV {local(b, 1)} {T(0)}
+	TPUTik {T(0)} {local(columns, 4), Tint(0)}
+	MOV {local(columns, 4)} {T(0)}
+	RET {T(0)} {L1}
+
+==== 1 chunks compiled

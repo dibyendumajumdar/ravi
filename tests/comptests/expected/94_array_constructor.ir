@@ -1,0 +1,523 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(show, 0)}
+	CLOSURE {Proc%3} {T(0)}
+	MOV {T(0)} {local(nums, 1)}
+	CLOSURE {Proc%4} {T(0)}
+	MOV {T(0)} {local(ints, 2)}
+	CLOSURE {Proc%5} {T(0)}
+	MOV {T(0)} {local(fails, 3)}
+	MOVi {3 Kint(0)} {local(x, 4)}
+	MOVi {4 Kint(1)} {local(i, 5)}
+	MOVf {2E0 Kflt(0)} {local(n, 6)}
+	MOV {'abc' Ks(0)} {local(str, 7)}
+	NEWTABLE {T(0)}
+	TPUTik {7 Kint(3)} {T(0), 1 Kint(2)}
+	TPUTik {8E0 Kflt(1)} {T(0), 2 Kint(4)}
+	MOV {T(0)} {local(t, 8)}
+	CLOSURE {Proc%6} {T(0)}
+	MOV {T(0)} {local(one, 9)}
+	CLOSURE {Proc%7} {T(0)}
+	MOV {T(0)} {local(three, 10)}
+	CLOSURE {Proc%8} {T(0)}
+	MOV {T(0)} {local(none, 11)}
+	NEWFARRAY {T(0)}
+	FAPUT {1 Kint(2)} {T(0), 1 Kint(2)}
+	FAPUT {2 Kint(4)} {T(0), 2 Kint(4)}
+	FAPUT {3 Kint(0)} {T(0), 3 Kint(0)}
+	MOV {T(0)} {local(a, 12)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(a, 12)} {T(1)}
+	CALL {T(0), T(1), '1.0 2.0 3.0' Ks(1), 'integer constants' Ks(2)} {T(0..), 1 Kint(2)}
+	NEWFARRAY {T(0)}
+	FAPUT {1 Kint(2)} {T(0), 1 Kint(2)}
+	FAPUTfv {2.5E0 Kflt(2)} {T(0), 2 Kint(4)}
+	FAPUT {-7 Kint(5)} {T(0), 3 Kint(0)}
+	MOV {T(0)} {local(b, 13)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(b, 13)} {T(1)}
+	CALL {T(0), T(1), '1.0 2.5 -7.0' Ks(3), 'mixed constants' Ks(4)} {T(0..), 1 Kint(2)}
+	NEWIARRAY {T(0)}
+	IAPUT {3E0 Kflt(3)} {T(0), 1 Kint(2)}
+	IAPUTiv {4 Kint(1)} {T(0), 2 Kint(4)}
+	IAPUT {-5E0 Kflt(4)} {T(0), 3 Kint(0)}
+	MOV {T(0)} {local(c, 14)}
+	MOV {local(ints, 2)} {T(0)}
+	MOV {local(c, 14)} {T(1)}
+	CALL {T(0), T(1), '3 4 -5' Ks(5), 'mixed constants' Ks(4)} {T(0..), 1 Kint(2)}
+	NEWFARRAY {T(0)}
+	FAPUT {local(x, 4)} {T(0), 1 Kint(2)}
+	FAPUT {local(i, 5)} {T(0), 2 Kint(4)}
+	FAPUTfv {local(n, 6)} {T(0), 3 Kint(0)}
+	ADDii {local(i, 5), 1 Kint(2)} {Tint(0)}
+	FAPUT {Tint(0)} {T(0), 4 Kint(1)}
+	MULii {local(x, 4), 2 Kint(4)} {Tint(0)}
+	FAPUT {Tint(0)} {T(0), 5 Kint(6)}
+	LEN {local(str, 7)} {T(1)}
+	FAPUT {T(1)} {T(0), 6 Kint(7)}
+	GETik {local(t, 8), 1 Kint(2)} {T(1)}
+	FAPUT {T(1)} {T(0), 7 Kint(3)}
+	MOV {local(x, 4)} {T(2)}
+	CBR {T(2)} {L4, L5}
+L1 (exit)
+L2
+	MOV {2 Kint(4)} {T(1)}
+	BR {L3}
+L3
+	FAPUT {T(1)} {T(0), 8 Kint(8)}
+	MOV {T(0)} {local(a, 12)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(a, 12)} {T(1)}
+	CALL {T(0), T(1), '3.0 4.0 2.0 5.0 6.0 3.0 7.0 1.0' Ks(6), 'expressions' Ks(7)} {T(0..), 1 Kint(2)}
+	NEWIARRAY {T(0)}
+	IAPUTiv {local(x, 4)} {T(0), 1 Kint(2)}
+	IAPUTiv {local(i, 5)} {T(0), 2 Kint(4)}
+	IAPUT {local(n, 6)} {T(0), 3 Kint(0)}
+	ADDii {local(i, 5), 1 Kint(2)} {Tint(0)}
+	IAPUTiv {Tint(0)} {T(0), 4 Kint(1)}
+	MULii {local(x, 4), 2 Kint(4)} {Tint(0)}
+	IAPUTiv {Tint(0)} {T(0), 5 Kint(6)}
+	LEN {local(str, 7)} {T(1)}
+	IAPUT {T(1)} {T(0), 6 Kint(7)}
+	GETik {local(t, 8), 2 Kint(4)} {T(1)}
+	IAPUT {T(1)} {T(0), 7 Kint(3)}
+	DIVii {local(i, 5), 2 Kint(4)} {Tflt(0)}
+	IAPUT {Tflt(0)} {T(0), 8 Kint(8)}
+	MOV {T(0)} {local(b, 13)}
+	MOV {local(ints, 2)} {T(0)}
+	MOV {local(b, 13)} {T(1)}
+	CALL {T(0), T(1), '3 4 2 5 6 3 8 2' Ks(8), 'expressions' Ks(7)} {T(0..), 1 Kint(2)}
+	NEWFARRAY {T(0)}
+	MOV {local(one, 9)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(2)}
+	FAPUT {T(1)} {T(0), 1 Kint(2)}
+	FAPUT {1 Kint(2)} {T(0), 2 Kint(4)}
+	MOV {T(0)} {local(a, 12)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(a, 12)} {T(1)}
+	CALL {T(0), T(1), '5.0 1.0' Ks(9), 'call' Ks(10)} {T(0..), 1 Kint(2)}
+	NEWFARRAY {T(0)}
+	MOV {local(three, 10)} {T(1)}
+	CALL {T(1)} {T(1..), -1 Kint(9)}
+	FAPUT {T(1..)} {T(0), 1 Kint(2)}
+	MOV {T(0)} {local(b, 13)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(b, 13)} {T(1)}
+	CALL {T(0), T(1), '6.0 7.0 8.0' Ks(11), 'multiple values' Ks(12)} {T(0..), 1 Kint(2)}
+	NEWFARRAY {T(0)}
+	FAPUT {1 Kint(2)} {T(0), 1 Kint(2)}
+	FAPUT {local(x, 4)} {T(0), 2 Kint(4)}
+	MOV {local(three, 10)} {T(1)}
+	CALL {T(1)} {T(1..), -1 Kint(9)}
+	FAPUT {T(1..)} {T(0), 3 Kint(0)}
+	MOV {T(0)} {local(c, 14)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(c, 14)} {T(1)}
+	CALL {T(0), T(1), '1.0 3.0 6.0 7.0 8.0' Ks(13), 'multiple values at the end' Ks(14)} {T(0..), 1 Kint(2)}
+	NEWFARRAY {T(0)}
+	MOV {local(three, 10)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(2)}
+	FAPUT {T(1)} {T(0), 1 Kint(2)}
+	MOV {local(three, 10)} {T(1)}
+	CALL {T(1)} {T(1..), -1 Kint(9)}
+	FAPUT {T(1..)} {T(0), 2 Kint(4)}
+	MOV {T(0)} {local(d, 15)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(d, 15)} {T(1)}
+	CALL {T(0), T(1), '6.0 6.0 7.0 8.0' Ks(15), 'multiple values twice' Ks(16)} {T(0..), 1 Kint(2)}
+	NEWFARRAY {T(0)}
+	FAPUT {1 Kint(2)} {T(0), 1 Kint(2)}
+	MOV {local(three, 10)} {T(1)}
+	CALL {T(1)} {T(1), 1 Kint(2)}
+	FAPUT {T(1)} {T(0), 2 Kint(4)}
+	MOV {T(0)} {local(e, 16)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(e, 16)} {T(1)}
+	CALL {T(0), T(1), '1.0 6.0' Ks(17), 'multiple values in parentheses' Ks(18)} {T(0..), 1 Kint(2)}
+	NEWFARRAY {T(0)}
+	FAPUT {1 Kint(2)} {T(0), 1 Kint(2)}
+	MOV {local(none, 11)} {T(1)}
+	CALL {T(1)} {T(1..), -1 Kint(9)}
+	FAPUT {T(1..)} {T(0), 2 Kint(4)}
+	MOV {T(0)} {local(f, 17)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(f, 17)} {T(1)}
+	CALL {T(0), T(1), '1.0' Ks(19), 'no values' Ks(20)} {T(0..), 1 Kint(2)}
+	NEWIARRAY {T(0)}
+	MOV {local(three, 10)} {T(1)}
+	CALL {T(1)} {T(1..), -1 Kint(9)}
+	IAPUT {T(1..)} {T(0), 1 Kint(2)}
+	MOV {T(0)} {local(g, 18)}
+	MOV {local(ints, 2)} {T(0)}
+	MOV {local(g, 18)} {T(1)}
+	CALL {T(0), T(1), '6 7 8' Ks(21), 'multiple values' Ks(12)} {T(0..), 1 Kint(2)}
+	NEWIARRAY {T(0)}
+	IAPUTiv {1 Kint(2)} {T(0), 1 Kint(2)}
+	IAPUTiv {local(x, 4)} {T(0), 2 Kint(4)}
+	MOV {local(three, 10)} {T(1)}
+	CALL {T(1)} {T(1..), -1 Kint(9)}
+	IAPUT {T(1..)} {T(0), 3 Kint(0)}
+	MOV {T(0)} {local(h, 19)}
+	MOV {local(ints, 2)} {T(0)}
+	MOV {local(h, 19)} {T(1)}
+	CALL {T(0), T(1), '1 3 6 7 8' Ks(22), 'multiple values at the end' Ks(14)} {T(0..), 1 Kint(2)}
+	NEWIARRAY {T(0)}
+	IAPUTiv {1 Kint(2)} {T(0), 1 Kint(2)}
+	MOV {local(none, 11)} {T(1)}
+	CALL {T(1)} {T(1..), -1 Kint(9)}
+	IAPUT {T(1..)} {T(0), 2 Kint(4)}
+	MOV {T(0)} {local(j, 20)}
+	MOV {local(ints, 2)} {T(0)}
+	MOV {local(j, 20)} {T(1)}
+	CALL {T(0), T(1), '1' Ks(23), 'no values' Ks(20)} {T(0..), 1 Kint(2)}
+	NEWFARRAY {T(0)}
+	FAPUT {5 Kint(6)} {T(0), 1 Kint(2)}
+	FAPUTfv {6.5E0 Kflt(5)} {T(0), 2 Kint(4)}
+	MOV {T(0)} {local(a, 12)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(a, 12)} {T(1)}
+	CALL {T(0), T(1), '5.0 6.5' Ks(24), 'constant keys' Ks(25)} {T(0..), 1 Kint(2)}
+	NEWIARRAY {T(0)}
+	IAPUTiv {5 Kint(6)} {T(0), 1 Kint(2)}
+	IAPUT {6E0 Kflt(6)} {T(0), 2 Kint(4)}
+	MOV {T(0)} {local(b, 13)}
+	MOV {local(ints, 2)} {T(0)}
+	MOV {local(b, 13)} {T(1)}
+	CALL {T(0), T(1), '5 6' Ks(26), 'constant keys' Ks(25)} {T(0..), 1 Kint(2)}
+	MOVi {1 Kint(2)} {Tint(0)}
+	MOVi {2 Kint(4)} {Tint(1)}
+	NEWIARRAY {T(0)}
+	IAPUTiv {5 Kint(6)} {T(0), Tint(0)}
+	IAPUTiv {local(x, 4)} {T(0), Tint(1)}
+	MOV {T(0)} {local(c, 14)}
+	MOV {local(ints, 2)} {T(0)}
+	MOV {local(c, 14)} {T(1)}
+	CALL {T(0), T(1), '5 3' Ks(27), 'variable keys' Ks(28)} {T(0..), 1 Kint(2)}
+	MOV {local(nums, 1)} {T(0)}
+	NEWFARRAY {T(1)}
+	FAPUT {1 Kint(2)} {T(1), 1 Kint(2)}
+	FAPUT {local(x, 4)} {T(1), 2 Kint(4)}
+	CALL {T(0), T(1), '1.0 3.0' Ks(29), 'cast' Ks(30)} {T(0..), 1 Kint(2)}
+	MOV {local(ints, 2)} {T(0)}
+	NEWIARRAY {T(1)}
+	IAPUT {1E0 Kflt(7)} {T(1), 1 Kint(2)}
+	IAPUTiv {local(x, 4)} {T(1), 2 Kint(4)}
+	CALL {T(0), T(1), '1 3' Ks(31), 'cast' Ks(30)} {T(0..), 1 Kint(2)}
+	NEWFARRAY {T(0)}
+	FAPUT {1 Kint(2)} {T(0), 1 Kint(2)}
+	FAPUT {local(x, 4)} {T(0), 2 Kint(4)}
+	NEWIARRAY {T(1)}
+	IAPUT {2E0 Kflt(0)} {T(1), 1 Kint(2)}
+	IAPUTiv {local(x, 4)} {T(1), 2 Kint(4)}
+	MOV {T(0)} {local(a, 12)}
+	MOV {T(1)} {local(b, 13)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(a, 12)} {T(1)}
+	CALL {T(0), T(1), '1.0 3.0' Ks(29), 'first of two variables' Ks(32)} {T(0..), 1 Kint(2)}
+	MOV {local(ints, 2)} {T(0)}
+	MOV {local(b, 13)} {T(1)}
+	CALL {T(0), T(1), '2 3' Ks(33), 'second of two variables' Ks(34)} {T(0..), 1 Kint(2)}
+	CLOSURE {Proc%9} {T(0)}
+	MOV {T(0)} {local(make, 14)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(make, 14)} {T(1)}
+	CALL {T(1), 1 Kint(2), 2.5E0 Kflt(2)} {T(1), 1 Kint(2)}
+	CALL {T(0), T(1), '1.0 2.5 3.0' Ks(35), 'parameters and an upvalue' Ks(36)} {T(0..), 1 Kint(2)}
+	FAPUT {4 Kint(1)} {local(a, 12), 3 Kint(0)}
+	MOV {local(nums, 1)} {T(0)}
+	MOV {local(a, 12)} {T(1)}
+	CALL {T(0), T(1), '1.0 3.0 4.0' Ks(37), 'append' Ks(38)} {T(0..), 1 Kint(2)}
+	NEWTABLE {T(0)}
+	TPUTik {1 Kint(2)} {T(0), 1 Kint(2)}
+	TPUTik {2 Kint(4)} {T(0), 2 Kint(4)}
+	MOV {T(0)} {local(u, 12)}
+	NEWTABLE {T(0)}
+	TPUTik {1.5E0 Kflt(8)} {T(0), 1 Kint(2)}
+	TPUTik {2.5E0 Kflt(2)} {T(0), 2 Kint(4)}
+	MOV {T(0)} {local(v, 13)}
+	PUTsk {'u' Ks(40)} {local(u, 12), 'name' Ks(39)}
+	TPUTsk {'v' Ks(41)} {local(v, 13), 'name' Ks(39)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(42)} {T(0)}
+	GETik {local(u, 12), 2 Kint(4)} {T(5)}
+	EQ {T(5), 2 Kint(4)} {T(4)}
+	MOV {T(4)} {T(3)}
+	CBR {T(3)} {L10, L11}
+L4
+	MOV {1 Kint(2)} {T(2)}
+	BR {L5}
+L5
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L3, L2}
+L6
+	TGETsk {local(v, 13), 'name' Ks(39)} {T(3)}
+	EQ {T(3), 'v' Ks(41)} {T(2)}
+	MOV {T(2)} {T(1)}
+	BR {L7}
+L7
+	CALL {T(0), T(1), 'plain tables' Ks(43)} {T(0..), 1 Kint(2)}
+	MOV {local(fails, 3)} {T(0)}
+	CLOSURE {Proc%10} {T(1)}
+	CALL {T(0), 'fraction in integer[]' Ks(44), T(1)} {T(0..), 1 Kint(2)}
+	MOV {local(fails, 3)} {T(0)}
+	CLOSURE {Proc%11} {T(1)}
+	CALL {T(0), 'constant fraction in integer[]' Ks(45), T(1)} {T(0..), 1 Kint(2)}
+	MOV {local(fails, 3)} {T(0)}
+	CLOSURE {Proc%12} {T(1)}
+	CALL {T(0), 'string in integer[]' Ks(46), T(1)} {T(0..), 1 Kint(2)}
+	MOV {local(fails, 3)} {T(0)}
+	CLOSURE {Proc%13} {T(1)}
+	CALL {T(0), 'string in number[]' Ks(47), T(1)} {T(0..), 1 Kint(2)}
+	MOV {local(fails, 3)} {T(0)}
+	CLOSURE {Proc%14} {T(1)}
+	CALL {T(0), 'nil in number[]' Ks(48), T(1)} {T(0..), 1 Kint(2)}
+	MOV {local(fails, 3)} {T(0)}
+	CLOSURE {Proc%15} {T(1)}
+	CALL {T(0), 'boolean in number[]' Ks(49), T(1)} {T(0..), 1 Kint(2)}
+	MOV {local(fails, 3)} {T(0)}
+	CLOSURE {Proc%16} {T(1)}
+	CALL {T(0), 'table in number[]' Ks(50), T(1)} {T(0..), 1 Kint(2)}
+	MOV {local(fails, 3)} {T(0)}
+	CLOSURE {Proc%17} {T(1)}
+	CALL {T(0), 'string from a call' Ks(51), T(1)} {T(0..), 1 Kint(2)}
+	MOV {local(fails, 3)} {T(0)}
+	CLOSURE {Proc%19} {T(1)}
+	CALL {T(0), 'string key' Ks(52), T(1)} {T(0..), 1 Kint(2)}
+	MOV {local(fails, 3)} {T(0)}
+	CLOSURE {Proc%20} {T(1)}
+	CALL {T(0), 'string variable as key' Ks(53), T(1)} {T(0..), 1 Kint(2)}
+	MOV {local(fails, 3)} {T(0)}
+	CLOSURE {Proc%21} {T(1)}
+	CALL {T(0), 'float variable as key' Ks(54), T(1)} {T(0..), 1 Kint(2)}
+	MOV {local(fails, 3)} {T(0)}
+	CLOSURE {Proc%22} {T(1)}
+	CALL {T(0), 'key past the end' Ks(55), T(1)} {T(0..), 1 Kint(2)}
+	LOADGLOBAL {Upval(_ENV), 'print' Ks(56)} {T(0)}
+	CALL {T(0), '94 Ok' Ks(57)} {T(0..), 1 Kint(2)}
+	CLOSE {local(show, 0)}
+	RET {L1}
+L8
+	GETsk {local(u, 12), 'name' Ks(39)} {T(4)}
+	EQ {T(4), 'u' Ks(40)} {T(3)}
+	MOV {T(3)} {T(2)}
+	BR {L9}
+L9
+	MOV {T(2)} {T(1)}
+	CBR {T(1)} {L6, L7}
+L10
+	TGETik {local(v, 13), 2 Kint(4)} {T(5)}
+	EQ {T(5), 2.5E0 Kflt(2)} {T(4)}
+	MOV {T(4)} {T(3)}
+	BR {L11}
+L11
+	MOV {T(3)} {T(2)}
+	CBR {T(2)} {L8, L9}
+define Proc%2
+L0 (entry)
+	NEWTABLE {T(0)}
+	MOV {T(0)} {local(s, 1)}
+	MOV {1 Kint(0)} {Tint(0)}
+	LEN {local(a, 0)} {T(0)}
+	TOINT {T(0)}
+	MOV {T(0)} {Tint(4)}
+	MOV {Tint(4)} {Tint(1)}
+	MOV {1 Kint(0)} {Tint(2)}
+	SUBii {Tint(0), Tint(2)} {Tint(0)}
+	BR {L2}
+L1 (exit)
+L2
+	ADDii {Tint(0), Tint(2)} {Tint(0)}
+	BR {L3}
+L3
+	LTii {Tint(1), Tint(0)} {Tbool(3)}
+	CBR {Tbool(3)} {L5, L4}
+L4
+	MOV {Tint(0)} {local(i, 2)}
+	LOADGLOBAL {Upval(_ENV), 'tostring' Ks(0)} {T(0)}
+	GET {local(a, 0), local(i, 2)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	PUT {T(0[0..])} {local(s, 1), local(i, 2)}
+	BR {L2}
+L5
+	LOADGLOBAL {Upval(_ENV), 'table' Ks(1)} {T(0)}
+	GETsk {T(0), 'concat' Ks(2)} {T(0)}
+	MOV {local(s, 1)} {T(1)}
+	CALL {T(0), T(1), ' ' Ks(3)} {T(0..), -1 Kint(1)}
+	RET {T(0..)} {L1}
+define Proc%3
+L0 (entry)
+	TOFARRAY {local(a, 0)}
+	MOV {Upval(0, Proc%1, show)} {T(0)}
+	MOV {local(a, 0)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(got, 3)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	EQ {local(got, 3), local(expected, 1)} {T(1)}
+	MOV {local(what, 2)} {T(3)}
+	MOV {local(expected, 1)} {T(4)}
+	MOV {local(got, 3)} {T(5)}
+	CONCAT {'number[] ' Ks(1), T(3), ': expected ' Ks(2), T(4), ' got ' Ks(3), T(5)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%4
+L0 (entry)
+	TOIARRAY {local(a, 0)}
+	MOV {Upval(0, Proc%1, show)} {T(0)}
+	MOV {local(a, 0)} {T(1)}
+	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
+	MOV {T(0[0..])} {local(got, 3)}
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	EQ {local(got, 3), local(expected, 1)} {T(1)}
+	MOV {local(what, 2)} {T(3)}
+	MOV {local(expected, 1)} {T(4)}
+	MOV {local(got, 3)} {T(5)}
+	CONCAT {'integer[] ' Ks(1), T(3), ': expected ' Ks(2), T(4), ' got ' Ks(3), T(5)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%5
+L0 (entry)
+	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
+	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(1)} {T(2)}
+	MOV {local(f, 1)} {T(3)}
+	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
+	NOT {T(2..)} {T(1)}
+	MOV {local(what, 0)} {T(3)}
+	CONCAT {T(3), ': expected an error' Ks(2)} {T(2)}
+	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}
+	RET {L1}
+L1 (exit)
+define Proc%6
+L0 (entry)
+	RET {5 Kint(0)} {L1}
+L1 (exit)
+define Proc%7
+L0 (entry)
+	RET {6 Kint(0), 7E0 Kflt(0), 8 Kint(1)} {L1}
+L1 (exit)
+define Proc%8
+L0 (entry)
+	RET {L1}
+L1 (exit)
+define Proc%9
+L0 (entry)
+	NEWFARRAY {T(0)}
+	FAPUT {local(p, 0)} {T(0), 1 Kint(0)}
+	FAPUT {local(q, 1)} {T(0), 2 Kint(1)}
+	FAPUT {3 Kint(2)} {T(0), 3 Kint(2)}
+	MOV {T(0)} {local(r, 2)}
+	MOV {local(r, 2)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%10
+L0 (entry)
+	NEWIARRAY {T(0)}
+	MOV {2E0 Kflt(1)} {Tflt(1)}
+	ADDff {Tflt(1), 5E-1 Kflt(0)} {Tflt(0)}
+	IAPUT {Tflt(0)} {T(0), 1 Kint(0)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {local(a, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%11
+L0 (entry)
+	NEWIARRAY {T(0)}
+	IAPUTiv {1 Kint(0)} {T(0), 1 Kint(0)}
+	IAPUT {2.5E0 Kflt(0)} {T(0), 2 Kint(1)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {local(a, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%12
+L0 (entry)
+	NEWIARRAY {T(0)}
+	IAPUT {'abc' Ks(0)} {T(0), 1 Kint(0)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {local(a, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%13
+L0 (entry)
+	NEWFARRAY {T(0)}
+	FAPUT {1 Kint(0)} {T(0), 1 Kint(0)}
+	FAPUT {'abc' Ks(0)} {T(0), 2 Kint(1)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {local(a, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%14
+L0 (entry)
+	NEWFARRAY {T(0)}
+	FAPUT {nil} {T(0), 1 Kint(0)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {local(a, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%15
+L0 (entry)
+	NEWFARRAY {T(0)}
+	FAPUT {true} {T(0), 1 Kint(0)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {local(a, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%16
+L0 (entry)
+	NEWFARRAY {T(0)}
+	FAPUT {Upval(0, Proc%1, t)} {T(0), 1 Kint(0)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {local(a, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%17
+L0 (entry)
+	CLOSURE {Proc%18} {T(0)}
+	MOV {T(0)} {local(f, 0)}
+	NEWFARRAY {T(0)}
+	MOV {local(f, 0)} {T(1)}
+	CALL {T(1)} {T(1..), -1 Kint(1)}
+	FAPUT {T(1..)} {T(0), 1 Kint(0)}
+	MOV {T(0)} {local(a, 1)}
+	MOV {local(a, 1)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%18
+L0 (entry)
+	RET {1 Kint(0), 'abc' Ks(0)} {L1}
+L1 (exit)
+define Proc%19
+L0 (entry)
+	NEWFARRAY {T(0)}
+	FAPUT {1 Kint(0)} {T(0), 'name' Ks(0)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {local(a, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%20
+L0 (entry)
+	NEWFARRAY {T(0)}
+	FAPUT {1.5E0 Kflt(0)} {T(0), Upval(0, Proc%1, str)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {local(a, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%21
+L0 (entry)
+	NEWFARRAY {T(0)}
+	FAPUT {1.5E0 Kflt(0)} {T(0), Upval(0, Proc%1, n)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {local(a, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+define Proc%22
+L0 (entry)
+	NEWIARRAY {T(0)}
+	IAPUTiv {1 Kint(0)} {T(0), Upval(0, Proc%1, i)}
+	MOV {T(0)} {local(a, 0)}
+	MOV {local(a, 0)} {T(0)}
+	RET {T(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

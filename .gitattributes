@@ -1,2 +1,5 @@
 # Contains lines with CRLF endings, needed to patch upstream files that use them
 patches/mir-win64-unwind.patch -text
+
+# Compared byte for byte by test_codegen.lua
+tests/comptests/expected/* -text

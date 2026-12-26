@@ -1,0 +1,48 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	STOREGLOBAL {T(0)} {Upval(_ENV), 'doit' Ks(0)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	TOINT {local(a, 0)}
+	MOVi {-1 Kint(0)} {Tint(0)}
+	BR {L2}
+L1 (exit)
+L2
+	EQ {local(what, 1), '&' Ks(0)} {T(0)}
+	CBR {T(0)} {L7, L3}
+L3
+	EQ {local(what, 1), '|' Ks(1)} {T(0)}
+	CBR {T(0)} {L8, L4}
+L4
+	EQ {local(what, 1), '<<' Ks(2)} {T(0)}
+	CBR {T(0)} {L9, L5}
+L5
+	EQ {local(what, 1), '>>' Ks(3)} {T(0)}
+	CBR {T(0)} {L10, L6}
+L6
+	EQ {local(what, 1), '~' Ks(4)} {T(0)}
+	CBR {T(0)} {L11, L12}
+L7
+	BANDii {local(a, 0), Tint(0)} {Tint(1)}
+	RET {Tint(1)} {L1}
+L8
+	BORii {local(a, 0), Tint(0)} {Tint(1)}
+	RET {Tint(1)} {L1}
+L9
+	SHLii {local(a, 0), 1 Kint(1)} {Tint(1)}
+	RET {Tint(1)} {L1}
+L10
+	SHRii {local(a, 0), 1 Kint(1)} {Tint(1)}
+	RET {Tint(1)} {L1}
+L11
+	BNOT {local(a, 0)} {T(0)}
+	RET {T(0)} {L1}
+L12
+	RET {0 Kint(2)} {L1}
+L13
+
+==== 1 chunks compiled
