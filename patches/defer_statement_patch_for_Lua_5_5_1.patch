@@ -338,7 +338,7 @@ diff --git a/testes/defer.lua b/testes/defer.lua
 new file mode 100644
 --- /dev/null
 +++ b/testes/defer.lua
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,163 @@
 +-- Defer extension tests; run with the patched Lua 5.5.1 interpreter.
 +local log = {}
 +local function record(x) log[#log + 1] = x end
@@ -478,6 +478,7 @@ new file mode 100644
 +assert(not load('defer'))
 +
 +-- More than USHRT_MAX stack slots between close-list entries creates dummy nodes.
++-- (Each call uses about 182 slots; 365 calls also fit the 68000 limit of 'ltests.h'.)
 +do
 +  local names = {}
 +  for j = 1, 180 do names[j] = 'v' .. j end
@@ -485,7 +486,7 @@ new file mode 100644
 +    'local function visit(n) local ' .. table.concat(names, ',') .. '; ' ..
 +    'if n > 0 then local r = visit(n-1); return r end; ' ..
 +    'defer record("deep") end; return 17 end; ' ..
-+    'defer record("root") end; return visit(400) end'))()
++    'defer record("root") end; return visit(365) end'))()
 +  assert(deep(record) == 17)
 +  expect('deep,root')
 +end

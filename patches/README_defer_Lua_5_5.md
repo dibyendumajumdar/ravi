@@ -8,6 +8,9 @@ This is a source port of the earlier defer extension, not a port of Ravi's
 interpreter, reference-counted upvalues, or garbage collector.
 Application to other Lua releases has not been verified.
 
+The patch is also available already applied, with a CMake build, on the `lua55`
+branch of https://github.com/dibyendumajumdar/lua.
+
 ## Applying
 
 From a clean Lua repository checked out at `v5.5.1`:
@@ -111,16 +114,29 @@ cc -I. testes/defer_alloc.c liblua.a -lm -ldl -o defer_alloc
 ./defer_alloc
 ```
 
-Local validation used MSVC on Windows with `LUA_USE_APICHECK` and `LUAI_ASSERT`:
+Validation on Windows with MSVC, using `LUA_USE_APICHECK` and `LUAI_ASSERT`:
 
 - Debug and Release builds and standalone defer tests passed.
 - Allocation tests passed: 218 memory-error outcomes and 82 successful runs.
 - The upstream user suite (`_U=true`) passed with `files.lua` excluded in a
   temporary local runner. That file unconditionally accesses `/dev/null` and
   `/dev/full`; the patch does not alter or skip it in the upstream runner.
-- The patch applies cleanly to a fresh export of the exact base tag. Applied
-  files were compared against the tested source files.
 
-The upstream user suite skips internal tests and some expensive/nonportable
-cases. Linux/macOS builds, computed-goto dispatch, and the full internal Lua
-test configuration still need validation on those platforms.
+Validation on Linux x64 with gcc 11:
+
+- The complete upstream suite passed, including `files.lua`, in a normal build
+  and in the internal test configuration (`ltests.h`).
+- The complete suite in the internal test configuration also passed with the
+  address and undefined behaviour sanitizers, with leak detection turned off.
+- The user suite passed with and without computed-goto dispatch, using
+  `LUA_USE_APICHECK` and `LUAI_ASSERT`.
+- The standalone defer tests passed with `HARDSTACKTESTS`, `HARDMEMTESTS` and
+  `EMERGENCYGCTESTS`.
+- Allocation tests passed under the sanitizers, with the same counts as on
+  Windows.
+
+The patch applies cleanly to the exact base tag, and gives the same files as the
+`lua55` branch, apart from the CMake build files.
+
+The internal test configuration does not support user mode: `goto.lua` fails
+there with `_U=true`, with or without this patch. macOS has not been tested.
