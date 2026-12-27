@@ -46,12 +46,12 @@ P3 = minor divergence or diagnostic quality.
 | Bug-9 #282  | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends | Open   |
 | Bug-10 #283 | P2 | Constant-folded infinity and NaN are emitted as identifiers | Fixed  |
 | Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Fixed  |
-| Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Fixed, awaiting review |
+| Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Fixed |
 | Bug-13 #286 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) | Fixed  |
 | Bug-14 #287 | P1 | Local `_ENV` uses the wrong register; string key on a typed array uses the wrong instruction | Fixed   |
 | Bug-15 #288 | P3 | Large decimal integer literals become floats | Fixed  |
-| Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Fixed, awaiting review |
-| Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Fixed, awaiting review |
+| Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Fixed |
+| Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Fixed |
 | Bug-18 #291 | P3 | `@number` cast of an integer-typed expression fails to compile | Fixed |
 | Bug-19 #295 | P1 | Local values are read too late in return lists and call arguments | Fixed  |
 | Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed  |
@@ -1267,7 +1267,7 @@ the interpreter; the full `tests/run_tests.sh` passes on Release.
 
 ### Bug-12 P2 — Negative constant shift count emits invalid C
 
-Status: implemented, awaiting review. The description refers to the code before the fix.
+Status: fixed. The description refers to the code before the fix.
 
 Location: `ravicomp/src/codegen.c` lines 1786–1791. `op_shrii` is emitted as
 `luaV_shiftl(x, -<operand>)`; with a negative constant operand this produces
@@ -1492,7 +1492,7 @@ Tests: `tests/comptests/inputs/100_large_integer_literals.lua`.
 
 ### Bug-16 P3 — `\u{XXX}` escape is rejected by the lexer
 
-Status: implemented, awaiting review. The description refers to the code before the fix.
+Status: fixed. The description refers to the code before the fix.
 
 Location: `ravicomp/src/lexer.c:757` (`case 'u'` is commented out).
 
@@ -1511,7 +1511,7 @@ Windows and Linux in Release, and `tests/comptests/test.lua` on Linux in Debug/A
 
 ### Bug-17 P3 — Constant `1//0` and `1%0` are compile-time errors
 
-Status: implemented, awaiting review. The description refers to the code before the fix.
+Status: fixed. The description refers to the code before the fix.
 
 Location: `ravicomp/src/ast_simplify.c` constant folding.
 
@@ -2721,7 +2721,7 @@ The interpreter converts to unsigned first (`intop`). Compiling the generated C 
 
 Found 2026-12-27 at commit `cdcfd6ea` while designing the fix for Bug-12.
 
-Status: open. No GitHub issue yet.
+Status: open.
 
 Location: `ravicomp/src/ast_simplify.c`, `luaV_shiftl`.
 
@@ -2740,7 +2740,7 @@ The interpreter converts to unsigned first.
 
 Found 2026-12-27 at commit `cdcfd6ea` while designing the fix for Bug-17.
 
-Status: open. No GitHub issue yet.
+Status: open.
 
 Location: `ravicomp/src/codegen.c`, `emit_op_cbr`.
 

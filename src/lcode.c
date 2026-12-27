@@ -1146,6 +1146,19 @@ static int jumponcond (FuncState *fs, expdesc *e, int cond) {
 
 
 /*
+** Ravi extension: finish expression 'e' when its type alone decides a
+** condition, so that no test or jump is needed. The value is not used, but
+** its instruction, if any, still needs a target register, and a temporary
+** register that holds the value must be released.
+*/
+static int omitjump (FuncState *fs, expdesc *e) {
+  discharge2anyreg(fs, e);
+  freeexp(fs, e);
+  return NO_JUMP;
+}
+
+
+/*
 ** Emit code to go through if 'e' is true, jump otherwise.
 */
 void luaK_goiftrue (FuncState *fs, expdesc *e) {
@@ -1166,7 +1179,7 @@ void luaK_goiftrue (FuncState *fs, expdesc *e) {
         pc = jumponcond(fs, e, 0); /* jump when false */
       }
       else {
-        pc = NO_JUMP; /* always true; do nothing */
+        pc = omitjump(fs, e); /* always true; no jump */
       }
       break;
     }
@@ -1197,7 +1210,7 @@ void luaK_goiffalse (FuncState *fs, expdesc *e) {
         pc = jumponcond(fs, e, 1); /* jump if true */
       }
       else {
-        pc = NO_JUMP; /* always false; do nothing */
+        pc = omitjump(fs, e); /* always false; no jump */
       }
       break;
     }
