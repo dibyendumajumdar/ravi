@@ -1454,6 +1454,13 @@ static void ravi_typecheck(LexState *ls, expdesc *v, ravi_type_map *var_types,
     }
     if (!ok) 
       luaX_syntaxerror(ls, "expecting array initializer");
+    if (v->t != v->f) {
+      /* The table constructor is the last operand of an 'and' or 'or' expression, so the
+       * value may be that of another operand - check the final value
+       */
+      luaK_exp2nextreg(ls->fs, v);
+      ravi_code_typecoersion(ls, v->u.info, vartype, NULL);
+    }
   }
   /* if we are calling a function then convert return types */
   else if ((vartype == RAVI_TM_FLOAT || vartype == RAVI_TM_INTEGER ||

@@ -612,7 +612,7 @@ Release, Debug with the address sanitizer, and Debug with `ltests`, and on Windo
 
 Found 2026-12-27 at commit `e86f47fd` while designing the fixes for #291 and #328.
 
-Status: implemented, awaiting review. The description below refers to the code before the fix.
+Status: fixed. The description below refers to the code before the fix.
 
 Location: `src/lcode.c`, `code_type_assertion`; `OP_RAVI_TOFLT` and `OP_RAVI_TOINT` in `src/lvm.c`. JIT-compiled bytecode has the same fault.
 
@@ -664,13 +664,13 @@ The error for a failed cast of a local variable in interpreted code starts with 
 **Tests.** `tests/language/bug9_casts.lua`, run by `tests/run_tests.sh` with the JIT disabled and enabled, and more cases in
 `tests/comptests/inputs/114_casts.lua` for the new compiler.
 
-### Bug-10 P1 — Casts and typed assignments of `and` / `or` expressions check only the last operand
+### Bug-10 #334 P1 — Casts and typed assignments of `and` / `or` expressions check only the last operand
 
 Found 2026-12-27 at commit `fa8a846d` while designing the fix for Bug-9.
 
-Status: open. No GitHub issue yet.
+Status: implemented, awaiting review. The description below refers to the code before the fix.
 
-Location: `src/lcode.c`, `code_type_assertion` and `check_valid_store`.
+Location: `src/lcode.c`, `code_type_assertion` and `check_valid_store`; `src/lparser.c`, `ravi_typecheck`.
 
 ```lua
 local function f(a, b)
@@ -693,13 +693,52 @@ print(f(2.0, 3))
 -- expected: 3     actual: 4611686018427387905
 ```
 
+A declaration of an array with a default value is affected too:
+
+```lua
+local function f(a)
+  local x: integer[] = a or {3}
+  return x[1]
+end
+f(5)
+-- expected: an error     actual: crash
+```
+
 `@integer`, `@number`, `@string` and `@table` casts are affected in the same way. A string in place of the number gives a memory address.
 
 **Cause.** In `a or b`, the code for `a` jumps past the code for `b`, to a place that is filled in later. The type check is generated right after `b`, before that place, so
 it is skipped if the value is that of `a`. The value then has the wrong type, in a register that the rest of the code treats as typed.
 
-The new compiler checks both operands. A declaration, `local x: integer = a or b`, and an assignment to a typed upvalue are not affected in the
-interpreter either, as the value is put in a register first. The casts and assignments above could do the same.
+In the declaration, the parser changes the instruction that creates the table into one that creates an array, and generates no check, as an array does not need one.
+The value of `a` is not checked at all.
+
+The new compiler checks both operands. Other declarations, and assignments to a typed upvalue, are not affected in the interpreter, as the value is put in a
+register first.
+
+**Fix.** Put the value of the whole expression in a register, with `luaK_exp2anyreg`, before the check is generated. The jumps then lead to the check.
+
+- `code_type_assertion`: do this first, if the operand has pending jumps. A cast to an array type then does not change the instruction of a table constructor in
+  the last operand, as the value may be that of another operand. The cast fails at run time if the value is a table, as it does in the new compiler.
+- `check_valid_store`: do this if the variable has a type, and the value of the last operand is in a register or has an unknown type. The existing `MOVEI`, `MOVEF`
+  and similar instructions then check the value. Such an assignment can need one more instruction, also if the types of the operands are known.
+- `ravi_typecheck`: after the table constructor was changed into an array constructor, put the value in a register and check that it is an array.
+
+Expressions without `and` or `or` generate the same code as before.
+
+**Changes in what is accepted.** `@integer(a or 10)`, used as the value of an `integer` declaration, `@number(a or 1)` and `@string(a or "x")` were rejected at
+compile time, and are now accepted and checked at run time. `x = a or 10`, with `x` an `integer`, is still rejected.
+
+**Results.**
+
+- 45 functions with casts, assignments and declarations were run with 17 pairs of arguments each. The interpreter and the bytecode JIT now give the same results, and
+  no call crashes. Where the new compiler accepts the same code the results agree, except that it rejects a table constructor as a default value for an array,
+  when that value is used. This difference is not new.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN), with the JIT disabled and enabled, and fails without the fix.
+- `ravi_tests1.ravi`, `ravi_errors.ravi` and `test_codegen.lua` pass without changes.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/language/bug10_and_or_types.lua`, run by `tests/run_tests.sh` with the JIT disabled and enabled.
 
 ## GC and upvalue assessment
 

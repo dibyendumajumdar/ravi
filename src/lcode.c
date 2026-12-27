@@ -862,6 +862,13 @@ int luaK_exp2RK (FuncState *fs, expdesc *e) {
 }
 
 static void check_valid_store(FuncState *fs, expdesc *var, expdesc *ex) {
+  if (hasjumps(ex) && var->ravi_type_map != RAVI_TM_ANY &&
+      (ex->k == VNONRELOC || ex->ravi_type_map == RAVI_TM_ANY)) {
+    /* The value may come from any operand of an 'and' or 'or' expression, so put the
+     * final value in a register before its type is checked.
+     */
+    luaK_exp2anyreg(fs, ex);
+  }
   /* VNONRELOC means we have fixed register and do we know the type? */
   if (ex->k == VNONRELOC &&
       (var->ravi_type_map == RAVI_TM_FLOAT ||
@@ -1522,6 +1529,14 @@ static void codecomp (FuncState *fs, BinOpr opr, expdesc *e1, expdesc *e2) {
 ** asserts that the register contains a value of the required type.
  */
 static void code_type_assertion(FuncState *fs, UnOpr op, expdesc *e, TString *usertype) {
+  if (hasjumps(e)) {
+    /* The value may come from any operand of an 'and' or 'or' expression, so put the
+     * final value in a register before its type is checked. It may not be the value of
+     * a table constructor in the last operand.
+     */
+    luaK_exp2anyreg(fs, e);
+    e->pc = -1;
+  }
   luaK_dischargevars(fs, e);
   switch (e->k) {
     case VKFLT: {
