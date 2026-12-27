@@ -978,7 +978,7 @@ static void string_initializer(C_Parser *parser, C_Token **rest, C_Token *tok, I
 // The above initializer sets x.c to 5.
 static void array_designator(C_Parser *parser, C_Token **rest, C_Token *tok, C_Type *ty, int *begin, int *end) {
   *begin = C_const_expr(parser, &tok, tok->next);
-  if (*begin >= ty->array_len)
+  if (*begin < 0 || *begin >= ty->array_len)
     C_error_tok(parser, tok, "array designator index exceeds array bounds");
 
   if (C_equal(tok, "...")) {
@@ -1844,6 +1844,21 @@ static int64_t eval(C_Parser *parser, C_Node *node) {
   return eval2(parser, node, NULL);
 }
 
+// Evaluate a division or remainder. The cases that make the processor raise an exception are errors.
+static int64_t eval_div(C_Parser *parser, C_Node *node) {
+  int64_t lhs = eval(parser, node->lhs);
+  int64_t rhs = eval(parser, node->rhs);
+  bool is_div = node->kind == ND_DIV;
+
+  if (rhs == 0)
+    C_error_tok(parser, node->tok, "division by zero in constant expression");
+  if (node->ty->is_unsigned)
+    return is_div ? (uint64_t)lhs / (uint64_t)rhs : (uint64_t)lhs % (uint64_t)rhs;
+  if (lhs == INT64_MIN && rhs == -1)
+    C_error_tok(parser, node->tok, "overflow in constant expression");
+  return is_div ? lhs / rhs : lhs % rhs;
+}
+
 // Evaluate a given node as a constant expression.
 //
 // A constant expression is either just a number or ptr+n where ptr
@@ -1864,15 +1879,10 @@ static int64_t eval2(C_Parser *parser, C_Node *node, char ***label) {
   case ND_MUL:
     return eval(parser, node->lhs) * eval(parser, node->rhs);
   case ND_DIV:
-    if (node->ty->is_unsigned)
-      return (uint64_t)eval(parser, node->lhs) / eval(parser, node->rhs);
-    return eval(parser, node->lhs) / eval(parser, node->rhs);
+  case ND_MOD:
+    return eval_div(parser, node);
   case ND_NEG:
     return -eval(parser, node->lhs);
-  case ND_MOD:
-    if (node->ty->is_unsigned)
-      return (uint64_t)eval(parser, node->lhs) % eval(parser, node->rhs);
-    return eval(parser, node->lhs) % eval(parser, node->rhs);
   case ND_BITAND:
     return eval(parser, node->lhs) & eval(parser, node->rhs);
   case ND_BITOR:
@@ -2413,6 +2423,9 @@ static C_Node *new_sub(C_Parser *parser, C_Node *lhs, C_Node *rhs, C_Token *tok)
   if (C_is_numeric(lhs->ty) && C_is_numeric(rhs->ty))
     return new_binary(parser, ND_SUB, lhs, rhs, tok);
 
+  if (!lhs->ty->base)
+    C_error_tok(parser, tok, "invalid operands");
+
   // VLA + num
   if (lhs->ty->base->kind == TY_VLA) {
     rhs = new_binary(parser, ND_MUL, rhs, new_var_node(parser, lhs->ty->base->vla_size, tok), tok);
@@ -2569,6 +2582,15 @@ static C_Node *unary(C_Parser *parser, C_Token **rest, C_Token *tok) {
   return postfix(parser, rest, tok);
 }
 
+// A member cannot be a struct or union that is not complete, or an array of these. This includes the struct that is
+// being defined: it would contain itself.
+static void check_member_type(C_Parser *parser, C_Type *ty, C_Token *tok) {
+  while (ty->kind == TY_ARRAY)
+    ty = ty->base;
+  if ((ty->kind == TY_STRUCT || ty->kind == TY_UNION) && ty->size < 0)
+    C_error_tok(parser, tok, "member has incomplete type");
+}
+
 // struct-members = (declspec declarator (","  declarator)* ";")*
 static void struct_members(C_Parser *parser, C_Token **rest, C_Token *tok, C_Type *ty) {
   C_Member head = {0};
@@ -2582,6 +2604,7 @@ static void struct_members(C_Parser *parser, C_Token **rest, C_Token *tok, C_Typ
 
     // Anonymous struct member
     if ((basety->kind == TY_STRUCT || basety->kind == TY_UNION) && C_consume(&tok, tok, ";")) {
+      check_member_type(parser, basety, tok);
       C_Member *mem = parser->memory_allocator->calloc(parser->memory_allocator->arena, 1, sizeof(C_Member));
       mem->ty = basety;
       mem->idx = idx++;
@@ -2598,6 +2621,7 @@ static void struct_members(C_Parser *parser, C_Token **rest, C_Token *tok, C_Typ
 
       C_Member *mem = parser->memory_allocator->calloc(parser->memory_allocator->arena, 1, sizeof(C_Member));
       mem->ty = declarator(parser, &tok, tok, basety);
+      check_member_type(parser, mem->ty, tok);
       mem->name = mem->ty->name;
       mem->idx = idx++;
       mem->align = attr.align ? attr.align : mem->ty->align;
@@ -2688,10 +2712,12 @@ static C_Type *struct_union_decl(C_Parser *parser, C_Token **rest, C_Token *tok)
   *rest = attribute_list(parser, tok, ty);
 
   if (tag) {
-    // If this is a redefinition, overwrite a previous type.
+    // If the type was declared before, complete the previous type.
     // Otherwise, register the struct type.
     C_Type *ty2 = hashmap_get2(&parser->scope->tags, tag->loc, tag->len);
     if (ty2) {
+      if (ty2->size >= 0)
+        C_error_tok(parser, tag, "redefinition of a struct, union or enum");
       *ty2 = *ty;
       return ty2;
     }

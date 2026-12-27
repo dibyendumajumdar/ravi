@@ -3,7 +3,7 @@
 Tested 2026-12-24 at commit `e8cc6341`.
 Scope: `ravicomp/src/chibicc/`, and the code in `ravicomp/src/codegen.c` that calls it. This is a
 companion to `COMPILER_ISSUES.md`; it uses its own ids (`CC-n`) so that the numbering of the two
-files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 to CC-7 and CC-18 are fixed; the
+files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 to CC-9, CC-11, CC-12 and CC-18 are fixed; the
 other issues are open.
 
 ## How Ravi uses chibicc
@@ -67,12 +67,12 @@ diagnostic quality.
 | CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | fixed |
 | CC-5 #302 | P2 | `return` and function calls are not detected in loops, `switch` and member access | fixed |
 | CC-6 #301 | P2 | A call through a function pointer, or a variable length array, crashes | fixed |
-| CC-7 #303 | P2 | Initialising a large array overflows the C stack | fixed, awaiting review |
-| CC-8 #301 | P2 | Division by zero in a constant expression raises SIGFPE | yes |
-| CC-9 #301 | P2 | A struct that contains itself causes infinite recursion | yes |
+| CC-7 #303 | P2 | Initialising a large array overflows the C stack | fixed |
+| CC-8 #301 | P2 | Division by zero in a constant expression raises SIGFPE | fixed, awaiting review |
+| CC-9 #301 | P2 | A struct that contains itself causes infinite recursion | fixed, awaiting review |
 | CC-10 #303 | P2 | An unnamed bit-field crashes member lookup | yes |
-| CC-11 #301 | P2 | `number - pointer` crashes | yes |
-| CC-12 #301 | P2 | A negative array designator reads out of bounds | yes |
+| CC-11 #301 | P2 | `number - pointer` crashes | fixed, awaiting review |
+| CC-12 #301 | P2 | A negative array designator reads out of bounds | fixed, awaiting review |
 | CC-13 #303 | P2 | Initialising a wider array from a string reads out of bounds | yes |
 | CC-14 #301 | P2 | Initialising a union that has no members crashes | yes |
 | CC-15 #301 | P2 | An address in an integer constant expression crashes | yes |
@@ -436,7 +436,7 @@ is fine at 1,000,000 elements.
 **Cause.** One comma expression is built per element, each nested inside the next, even for elements that have no
 initialiser. `C_add_type`, and later `walk_node`, recurse once per element.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 **Fix**, in `chibicc_parse.c`. Both loops in `create_lvar_init`, for arrays and for structs, now add each value through a new function:
 
@@ -498,9 +498,21 @@ return 1
 
 `enum { A = 1%0 }`, `case 1/0:` and `(-9223372036854775807LL-1)/-1` crash in the same way.
 
-**Proposed fix.** Before dividing, report `division by zero in constant expression` when the right side is 0.
-Treat a right side of -1 separately for signed operands (negate as unsigned; the remainder is 0).
-With this fix the `/-1` case reaches c2mir, which has the same fault (see "Related" below).
+Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+below CC-12.
+
+**Fix**, in `chibicc_parse.c`. `eval2` calls a new function, `eval_div`, for `ND_DIV` and `ND_MOD`. It evaluates both sides, then:
+
+- reports `division by zero in constant expression` if the right side is 0;
+- for signed operands, reports `overflow in constant expression` if the left side is the smallest integer and the right side is -1. C does
+  not allow a constant expression to overflow. The earlier suggestion was to compute a result, but the code
+  would then reach c2mir, which has the same fault.
+
+In `chibicc_tokenize.c`, `convert_pp_int` now uses `strtoull` instead of `strtoul`. On Windows `long` has 32 bits, so chibicc read
+any larger constant as 4294967295. The overflow was then not found, and valid code was rejected, for example
+`int a[8589934592LL / 4294967296LL] = { [1] = 7 };`.
+
+A division that is not in a constant expression is not affected: `i = (-9223372036854775807LL-1) / -1;` still crashes in c2mir.
 
 ### CC-9 P2 — A struct that contains itself causes infinite recursion
 
@@ -528,8 +540,18 @@ A likely way to hit this is forgetting the `*` in a list node.
 result over the incomplete type (`*ty2 = *ty`), so the type now contains itself. `analyze_C_types`,
 `get_struct_member` and `new_initializer` then recurse without end.
 
-**Proposed fix.** In `struct_members`, report `member has incomplete type` for a struct or union member whose size is
-negative, in both the named and the anonymous case. Flexible array members are arrays and are not affected.
+Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+below CC-12.
+
+**Fix**, in `chibicc_parse.c`:
+
+1. `struct_members` calls a new function, `check_member_type`, for named and anonymous members. It reports `member has incomplete type`
+   for a struct or union whose size is negative, and for an array of these: `struct A a[2];` crashes in the same way, as does `struct A a[];`.
+2. `struct_union_decl` reports `redefinition of a struct, union or enum` if the tag already has a complete type in the same scope.
+   Otherwise `struct A { int x; }; struct A { struct A a; };` passes the first check, and is then made to
+   contain itself. c2mir already rejects redefinitions, so no valid code is affected.
+
+Pointers to the struct, and declaring a tag again in an inner scope, still work.
 
 ### CC-10 P2 — An unnamed bit-field crashes member lookup
 
@@ -569,7 +591,11 @@ return i
 
 **Cause.** `lhs->ty->base->kind` is read before checking that the left operand is a pointer. `new_add` has the check.
 
-**Proposed fix.** Report `invalid operands` if `lhs->ty->base` is NULL, before the variable length array case.
+Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+below CC-12.
+
+**Fix.** In `new_sub`, report `invalid operands` if `lhs->ty->base` is NULL, before the variable length array case.
+This also covers a struct or a function on the left side, such as `s - 1`, which crash in the same way.
 
 ### CC-12 P2 — A negative array designator reads out of bounds
 
@@ -587,7 +613,21 @@ return i
 
 **Cause.** Only the upper bound is checked, so `init->children[-1]` is read and then written through.
 
-**Proposed fix.** Also reject `*begin < 0`. The end of a range is already checked against the start.
+Status: implemented, awaiting review. The description above refers to the code before the fix.
+
+**Fix.** In `array_designator`, also reject `*begin < 0`, with the existing message. The end of a range is already checked against the
+start. Arrays without a size, nested designators and members (`.a[-1]`) all use this function.
+
+### Results and tests for CC-8, CC-9, CC-11 and CC-12
+
+- The programs above give the error messages described, and no longer crash.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN), and fails without the fixes.
+- No expected output of `test_codegen.lua` changes.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/107_embed_C_invalid.lua`: thirty snippets that must be rejected, and eleven with valid divisions,
+structs, subtractions and designators that must still be accepted.
 
 ### CC-13 P2 — Initialising a wider array from a string reads out of bounds
 
@@ -1154,5 +1194,5 @@ userdata between two others, to check that they are not changed; and the `len` o
 
 ## Not covered
 
-Embedded C in ahead-of-time output; macOS and Windows, where `long` is 32 bits but chibicc assumes 64 and parses numbers with
-`strtoul`; 32-bit builds; failure to allocate memory, which chibicc does not check for.
+Embedded C in ahead-of-time output; macOS and Windows, where `long` is 32 bits but chibicc assumes 64 (number parsing
+was fixed with CC-8); 32-bit builds; failure to allocate memory, which chibicc does not check for.

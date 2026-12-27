@@ -411,7 +411,7 @@ static bool convert_pp_int(C_Token *tok) {
     base = 8;
   }
 
-  int64_t val = strtoul(p, &p, base);
+  int64_t val = strtoull(p, &p, base);
 
   // Read U, L or LL suffixes.
   bool l = false;
