@@ -1176,6 +1176,7 @@ void luaV_finishOp (lua_State *L) {
  /* fetch an instruction and prepare its execution */
 #define vmfetch	{ \
   i = *(pc++); \
+  savepc(L);  /* so that errors report the correct line */ \
   if (RAVI_UNLIKELY(mask)) \
     Protect(luaG_traceexec(L)); \
   op = GET_OPCODE(i); \
@@ -1188,6 +1189,7 @@ void luaV_finishOp (lua_State *L) {
 /* fetch an instruction and prepare its execution */
 #define vmfetch	{ \
   i = *(pc++); \
+  savepc(L);  /* so that errors report the correct line */ \
   if (RAVI_UNLIKELY(mask)) \
     Protect(luaG_traceexec(L)); \
   op = GET_OPCODE(i); \
@@ -1208,6 +1210,7 @@ void luaV_finishOp (lua_State *L) {
 /* NOTE this is experimental. Maybe in this mode we should not allow hooks! */
 #define vmfetch	{ \
   i = *(pc++); \
+  savepc(L);  /* so that errors report the correct line */ \
   if (RAVI_UNLIKELY(mask)) \
     Protect(luaG_traceexec(L)); \
   op = GET_OPCODE(i); \

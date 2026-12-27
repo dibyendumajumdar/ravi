@@ -447,11 +447,12 @@ the JIT disabled and enabled. The deferred functions run the collector and inspe
 stack, with and without raising an error of their own. Without the fix the test crashes in
 both modes.
 
-### Bug-8 P3 — Some run-time errors report the wrong line number
+### Bug-8 #331 P3 — Some run-time errors report the wrong line number
 
 Found 2026-12-27 at commit `914eb2f0` while checking the open entries in the bug lists.
 
-Status: open.
+Status: implemented in `src/lvm.c` and `src/ravi_jitshared.c`, awaiting review. The
+description below refers to the code before the fix.
 
 Location: `src/lvm.c`, `luaV_execute`. JIT-compiled bytecode has the same fault, in
 `src/ravi_jitshared.c`; see below.
@@ -521,6 +522,91 @@ local function g(x)
 end
 print(pcall(g, 1.5))
 ```
+
+The line of a function is also wrong while it runs deferred functions or a finalizer. Here the
+deferred function sees line 3 of `f` instead of line 6, both interpreted and compiled:
+
+```lua
+local function f(x)
+  defer print(debug.getinfo(2, 'l').currentline) end
+  tostring(x)
+
+  local y = x
+  return
+end
+f(1)
+```
+
+With a finalizer that runs while a table is created, only JIT-compiled code is wrong.
+
+#### Lua 5.4 and 5.5
+
+Ravi's local `pc` was taken from Lua 5.4 while that was being developed. Lua 5.4.0 to 5.4.4 had
+the same bug for `%` and `//`. It was fixed in `02bab9fc`, "Bug: Wrong line in error message
+for arith. errors" (2023-02-08), first released in 5.4.5, by saving the position before these
+operations. Lua 5.4 and 5.5 save the position separately in each operation that can raise an
+error, including before variables are closed. The typed operations exist only in Ravi, so there is no
+upstream fix for them.
+
+`5ab6a575`, "Bug: Wrong line number for function calls" (2023-08-23), is a different bug, in
+the parser. When a call is written over several lines, Lua 5.3 and Ravi report the line where
+the expression starts, and Lua 5.5 the line of the opening parenthesis. It is not part of
+this fix.
+
+#### Fix
+
+**Interpreter.** As in Lua 5.3, the position is now saved for every instruction. In
+`src/lvm.c`, each of the three versions of `vmfetch` has one more line:
+
+```c
+  i = *(pc++); \
+  savepc(L);  /* so that errors report the correct line */ \
+```
+
+- This covers every operation, including ones added later. It also corrects the line seen by
+  deferred functions.
+- The local `pc` stays, so no other code changes. The existing calls to `savepc` and `Protect`
+  store the same value again, which does no harm.
+- `vmfetch` is derived from Lua 5.3 and 5.4.
+
+The alternative is to do as Lua 5.4 does and save the position only in the operations that can
+raise an error. This was also tried. It gives the same results, but changes about 70 lines in
+`lvm.c` and `ltable.h`, and any operation that is missed is wrong again.
+
+**JIT.** In `src/ravi_jitshared.c`, compiled code still saves the position only when it is needed:
+
+- A new function, `emit_raise_error(fn, errorcode, pc)`, replaces the repeated code that sets
+  `error_code` and jumps to `Lraise_error`. It also sets a new variable, `error_pc`. At
+  `Lraise_error`, the position is saved before the error is raised:
+
+```c
+ci->u.l.savedpc = &cl->p->code[error_pc+1];
+```
+
+- `emit_update_savedpc` is now called before the functions that can raise an error or call other
+  Lua code, where this was missing: `raviH_set_int` and `raviH_set_float` (reached only when
+  the index is outside the array), `raviV_op_setupval*`, `raviV_op_setlist`,
+  `raviV_op_vararg`, `raviV_raise_error_with_info`, `luaF_close`, and the functions that create
+  tables, arrays and closures.
+
+Functions compiled by the new compiler have no bytecode, so they have no line numbers
+(`?:-1:`). This does not change.
+
+Interpreter speed: on Linux, no loop that was timed became slower, and some were faster. On
+Windows, loops with integer arithmetic, array access, table access or typed locals took about
+10% to 13% longer. Division, calls and closures changed little. JIT speed, measured on Linux:
+within 5%, except that declaring typed locals became faster.
+
+#### Tests
+
+`tests/language/bug8_error_lines.lua`, which `tests/run_tests.sh` runs with the JIT disabled
+and with `ravi.auto(true,1)`. It checks the line and the text of the message for 54 operations
+that fail, covering the table above, with nothing earlier in the function, after a call, and
+after a loop. It also checks the line seen by deferred functions, at the end of a function and
+of a block, and by a finalizer.
+
+Without the fix, more than 170 checks fail in each mode. With it, the test passes on Linux in
+Release, Debug with the address sanitizer, and Debug with `ltests`, and on Windows in Release.
 
 ## GC and upvalue assessment
 
