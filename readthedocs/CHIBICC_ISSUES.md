@@ -3,7 +3,7 @@
 Tested 2026-12-24 at commit `e8cc6341`.
 Scope: `ravicomp/src/chibicc/`, and the code in `ravicomp/src/codegen.c` that calls it. This is a
 companion to `COMPILER_ISSUES.md`; it uses its own ids (`CC-n`) so that the numbering of the two
-files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 to CC-9, CC-11, CC-12 and CC-18 are fixed; the
+files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 to CC-9, CC-11, CC-12 and CC-14 to CC-18 are fixed; the
 other issues are open.
 
 ## How Ravi uses chibicc
@@ -68,16 +68,16 @@ diagnostic quality.
 | CC-5 #302 | P2 | `return` and function calls are not detected in loops, `switch` and member access | fixed |
 | CC-6 #301 | P2 | A call through a function pointer, or a variable length array, crashes | fixed |
 | CC-7 #303 | P2 | Initialising a large array overflows the C stack | fixed |
-| CC-8 #301 | P2 | Division by zero in a constant expression raises SIGFPE | fixed, awaiting review |
-| CC-9 #301 | P2 | A struct that contains itself causes infinite recursion | fixed, awaiting review |
+| CC-8 #301 | P2 | Division by zero in a constant expression raises SIGFPE | fixed |
+| CC-9 #301 | P2 | A struct that contains itself causes infinite recursion | fixed |
 | CC-10 #303 | P2 | An unnamed bit-field crashes member lookup | yes |
-| CC-11 #301 | P2 | `number - pointer` crashes | fixed, awaiting review |
-| CC-12 #301 | P2 | A negative array designator reads out of bounds | fixed, awaiting review |
+| CC-11 #301 | P2 | `number - pointer` crashes | fixed |
+| CC-12 #301 | P2 | A negative array designator reads out of bounds | fixed |
 | CC-13 #303 | P2 | Initialising a wider array from a string reads out of bounds | yes |
-| CC-14 #301 | P2 | Initialising a union that has no members crashes | yes |
-| CC-15 #301 | P2 | An address in an integer constant expression crashes | yes |
-| CC-16 #301 | P2 | Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE | yes |
-| CC-17 #301 | P2 | `C__new` crashes without a `C__decl`, or on an empty or incomplete struct | yes |
+| CC-14 #301 | P2 | Initialising a union that has no members crashes | fixed, awaiting review |
+| CC-15 #301 | P2 | An address in an integer constant expression crashes | fixed, awaiting review |
+| CC-16 #301 | P2 | Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE | fixed, awaiting review |
+| CC-17 #301 | P2 | `C__new` crashes without a `C__decl`, or on an empty or incomplete struct | fixed, awaiting review |
 | CC-18 #302 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | fixed |
 | CC-19 #303 | P2 | Adjacent string literals are rejected | no |
 | CC-20 #303 | P2 | An array size that uses `%` is treated as variable length | yes |
@@ -498,7 +498,7 @@ return 1
 
 `enum { A = 1%0 }`, `case 1/0:` and `(-9223372036854775807LL-1)/-1` crash in the same way.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+Status: fixed. The description above refers to the code before the fix. Results are
 below CC-12.
 
 **Fix**, in `chibicc_parse.c`. `eval2` calls a new function, `eval_div`, for `ND_DIV` and `ND_MOD`. It evaluates both sides, then:
@@ -540,7 +540,7 @@ A likely way to hit this is forgetting the `*` in a list node.
 result over the incomplete type (`*ty2 = *ty`), so the type now contains itself. `analyze_C_types`,
 `get_struct_member` and `new_initializer` then recurse without end.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+Status: fixed. The description above refers to the code before the fix. Results are
 below CC-12.
 
 **Fix**, in `chibicc_parse.c`:
@@ -591,7 +591,7 @@ return i
 
 **Cause.** `lhs->ty->base->kind` is read before checking that the left operand is a pointer. `new_add` has the check.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+Status: fixed. The description above refers to the code before the fix. Results are
 below CC-12.
 
 **Fix.** In `new_sub`, report `invalid operands` if `lhs->ty->base` is NULL, before the variable length array case.
@@ -613,7 +613,7 @@ return i
 
 **Cause.** Only the upper bound is checked, so `init->children[-1]` is read and then written through.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 **Fix.** In `array_designator`, also reject `*begin < 0`, with the existing message. The end of a range is already checked against the
 start. Arrays without a size, nested designators and members (`.a[-1]`) all use this function.
@@ -667,7 +667,14 @@ return i
 
 **Cause.** `init->children[0]` is used without checking that there is a first member.
 
-**Proposed fix.** Report `invalid initializer` if `init->ty->members` is NULL.
+Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+below CC-17.
+
+**Fix**, in `chibicc_parse.c`:
+
+1. `union_initializer` reports `invalid initializer` if the union has no members.
+2. `create_lvar_init` adds nothing for a union that has no members. Otherwise `struct { int a; union { } u; } s = {1};`, which
+   c2mir accepts, crashes there.
 
 ### CC-15 P2 — An address in an integer constant expression crashes
 
@@ -688,7 +695,11 @@ return i
 **Cause.** `label` is NULL when an integer constant is required. `ND_VAR` and `ND_MEMBER` in `eval2` check for
 this, but these two cases write through it.
 
-**Proposed fix.** Add the same check to both.
+Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+below CC-17.
+
+**Fix.** In `chibicc_parse.c`, report `not a compile-time constant` in both cases if `label` is NULL. The usual way to get
+the offset of a member, `(long long)&((struct S *)0)->b`, has no label and still works.
 
 ### CC-16 P2 — Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE
 
@@ -717,8 +728,15 @@ return i
 
 **Cause.** The first divides by the size of the bit-field's type, which is 0. The second divides by the alignment.
 
-**Proposed fix.** In `struct_members`, reject a bit-field whose type is not an integer. In `attribute_list`, reject an
-alignment that is not a positive power of 2.
+Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+below CC-17.
+
+**Fix**, in `chibicc_parse.c`:
+
+1. `struct_members` reports `bit-field does not have an integer type`.
+2. A new function, `alignment`, reads the value of `aligned` and `_Alignas`. It reports an error unless the value is a power of 2 from 1 to
+   268435456 (2^28), which is the limit in GCC. The upper limit is needed because the value is multiplied by 8: `aligned(536870912)`
+   becomes 0 and crashes in the same way. `_Alignas(0)` means no change in C, and is still allowed.
 
 ### CC-17 P2 — `C__new` crashes without a `C__decl`, or on an empty or incomplete struct
 
@@ -742,11 +760,30 @@ return type(u)
 **Cause.** `C_declarations.buf` is NULL if the chunk has no `C__decl`, and is passed to `raviX_buffer_add_string`.
 `get_flexible_member` uses the last member without checking that there is one.
 
-**Proposed fix.** Check both for NULL. The other two places that use `C_declarations.buf` already do.
+Status: implemented, awaiting review. The description above refers to the code before the fix.
 
-Related: `emit_op_C__new` finds struct tags as well as typedefs, but then emits `sizeof(Foo)`. For
-`struct Foo { int a; };`, `C__new("Foo", 1)` therefore fails in c2mir with `undeclared identifier Foo`. Either
-emit `struct Foo` for a tag, or report that a typedef is needed.
+**Fix**, in `codegen.c`:
+
+1. `emit_op_C__new` adds `C_declarations.buf` only if it is not NULL, as the other two places that use it do.
+2. It reports `Incomplete type 'Foo'` if the size of the type is negative.
+3. `get_flexible_member` returns NULL if there is no last member, or if it has no name. An empty struct is then accepted, as
+   c2mir allows it, and the userdata has a size of 0. An unnamed last member, `char [];`, also crashed; c2mir rejects it.
+4. `get_typeof` looks only for a typedef, as that is what the generated code uses. If there is only a tag, the message is
+   `'Foo' is a tag, C__new needs the name of a typedef`. This has never worked, so no code is affected.
+
+The last change also corrects the size when a tag and a different typedef have the same name. The tag was used to find the flexible array
+member. For `struct Foo { int a; }; typedef struct { int n; char d[]; } Foo;`, `C__new("Foo", 100)` created 400 bytes, not 104.
+
+### Results and tests for CC-14 to CC-17
+
+- The programs above give the error messages described, or work if they are valid, and no longer crash.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN). Without the fixes the compiler crashes.
+- No expected output of `test_codegen.lua` changes.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/108_embed_C_types.lua`: twenty-two snippets that must be rejected, and ten that must be accepted,
+including the size of the userdata that `C__new` creates.
 
 ### CC-18 P2 — `C__decl` restrictions are not applied to arrays, or to short names
 

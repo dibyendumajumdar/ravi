@@ -3039,16 +3039,8 @@ static int emit_op_C__unsafe(Function *fn, Instruction *insn)
 }
 
 static C_Type *get_typeof(Function *fn, C_Scope *global_scope, Pseudo *tagname) {
-	C_Type *ty = hashmap_get(&global_scope->tags, (char*)tagname->constant->s->str);
-	if (ty == NULL) {
-		C_VarScope *vc = hashmap_get(&global_scope->vars, (char*)tagname->constant->s->str);
-		if (vc && vc->type_def) {
-			ty = vc->type_def;
-		} else {
-			return NULL;
-		}
-	}
-	return ty;
+	C_VarScope *vc = hashmap_get(&global_scope->vars, (char*)tagname->constant->s->str);
+	return vc ? vc->type_def : NULL;
 }
 
 static C_Member *get_flexible_member(C_Type *type) {
@@ -3057,7 +3049,8 @@ static C_Member *get_flexible_member(C_Type *type) {
 	C_Member *last_member = NULL;
 	for (C_Member *m = type->members; m != NULL; m = m->next)
 		last_member = m;
-	if (last_member->ty->kind == TY_ARRAY && last_member->ty->array_len == 0) {
+	if (last_member != NULL && last_member->name != NULL && last_member->ty->kind == TY_ARRAY &&
+	    last_member->ty->array_len == 0) {
 		return last_member;
 	}
 	return NULL;
@@ -3079,7 +3072,8 @@ static int emit_op_C__new(Function *fn, Instruction *insn)
 	TextBuffer code;
 	raviX_buffer_init(&code, 1024);
 	raviX_buffer_add_string(&code, Embedded_C_header);
-	raviX_buffer_add_string(&code, linearizer->C_declarations.buf);
+	if (linearizer->C_declarations.buf)
+		raviX_buffer_add_string(&code, linearizer->C_declarations.buf);
 
 	int status = -1;
 
@@ -3101,10 +3095,16 @@ static int emit_op_C__new(Function *fn, Instruction *insn)
 	Pseudo *target = get_target(insn, 0);
 	// Add utility in chibicc to find a type
 	C_Type *ty = get_typeof(fn, global_scope, tagname);
-	if (ty == NULL) {
+	if (ty == NULL || ty->size < 0) {
+		const char *name = tagname->constant->s->str;
 		TextBuffer message;
 		raviX_buffer_init(&message, 128);
-		raviX_buffer_add_fstring(&message, "Unknown type '%s'", tagname->constant->s->str);
+		if (ty != NULL)
+			raviX_buffer_add_fstring(&message, "Incomplete type '%s'", name);
+		else if (hashmap_get(&global_scope->tags, (char*)name) != NULL)
+			raviX_buffer_add_fstring(&message, "'%s' is a tag, C__new needs the name of a typedef", name);
+		else
+			raviX_buffer_add_fstring(&message, "Unknown type '%s'", name);
 		fn->api->error_message(fn->api->context, message.buf);
 		raviX_buffer_free(&message);
 		goto Lexit;

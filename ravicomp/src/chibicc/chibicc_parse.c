@@ -359,6 +359,17 @@ static void push_tag_scope(C_Parser *parser, C_Token *tok, C_Type *ty) {
   hashmap_put2(&parser->scope->tags, tok->loc, tok->len, ty);
 }
 
+// Read an alignment. The upper limit is that of GCC and prevents an overflow when it is converted to bits.
+static int alignment(C_Parser *parser, C_Token **rest, C_Token *tok, bool allow_zero) {
+  C_Token *start = tok;
+  int64_t align = C_const_expr(parser, rest, tok);
+  if (align == 0 && allow_zero)
+    return 0;
+  if (align <= 0 || align > (1 << 28) || (align & (align - 1)) != 0)
+    C_error_tok(parser, start, "alignment must be a power of 2, from 1 to 268435456");
+  return (int)align;
+}
+
 // declspec = ("void" | "_Bool" | "char" | "short" | "int" | "long"
 //             | "typedef" | "static" | "extern" | "inline"
 //             | "_Thread_local" | "__thread"
@@ -453,7 +464,7 @@ static C_Type *declspec(C_Parser *parser, C_Token **rest, C_Token *tok, VarAttr 
       if (is_typename(parser, tok))
         attr->align = typename(parser, &tok, tok)->align;
       else
-        attr->align = C_const_expr(parser, &tok, tok);
+        attr->align = alignment(parser, &tok, tok, true);
       tok = C_skip(parser, tok, ")");
       continue;
     }
@@ -1215,6 +1226,8 @@ static void union_initializer(C_Parser *parser, C_Token **rest, C_Token *tok, In
   }
 
   init->mem = init->ty->members;
+  if (!init->mem)
+    C_error_tok(parser, tok, "invalid initializer");
 
   if (C_equal(tok, "{")) {
     initializer2(parser, &tok, tok->next, init->children[0]);
@@ -1366,6 +1379,8 @@ static C_Node *create_lvar_init(C_Parser *parser, Initializer *init, C_Type *ty,
 
   if (ty->kind == TY_UNION) {
     C_Member *mem = init->mem ? init->mem : ty->members;
+    if (!mem)
+      return new_node(parser, ND_NULL_EXPR, tok);
     InitDesg desg2 = {desg, 0, mem};
     return create_lvar_init(parser, init->children[mem->idx], mem->ty, &desg2, tok);
   }
@@ -1933,6 +1948,8 @@ static int64_t eval2(C_Parser *parser, C_Node *node, char ***label) {
   case ND_ADDR:
     return eval_rval(parser, node->lhs, label);
   case ND_LABEL_VAL:
+    if (!label)
+      C_error_tok(parser, node->tok, "not a compile-time constant");
     *label = &node->unique_label;
     return 0;
   case ND_MEMBER:
@@ -1961,7 +1978,7 @@ static int64_t eval2(C_Parser *parser, C_Node *node, char ***label) {
 static int64_t eval_rval(C_Parser *parser, C_Node *node, char ***label) {
   switch (node->kind) {
   case ND_VAR:
-    if (node->var->is_local)
+    if (!label || node->var->is_local)
       C_error_tok(parser, node->tok, "not a compile-time constant");
     *label = &node->var->name;
     return 0;
@@ -2627,6 +2644,8 @@ static void struct_members(C_Parser *parser, C_Token **rest, C_Token *tok, C_Typ
       mem->align = attr.align ? attr.align : mem->ty->align;
 
       if (C_consume(&tok, tok, ":")) {
+        if (!C_is_integer(mem->ty))
+          C_error_tok(parser, tok, "bit-field does not have an integer type");
         mem->is_bitfield = true;
         mem->bit_width = C_const_expr(parser, &tok, tok);
       }
@@ -2667,7 +2686,7 @@ static C_Token *attribute_list(C_Parser *parser, C_Token *tok, C_Type *ty) {
 
       if (C_consume(&tok, tok, "aligned")) {
         tok = C_skip(parser, tok, "(");
-        ty->align = C_const_expr(parser, &tok, tok);
+        ty->align = alignment(parser, &tok, tok, false);
         tok = C_skip(parser, tok, ")");
         continue;
       }
