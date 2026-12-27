@@ -387,6 +387,11 @@ that reference counting itself must be replaced.
 
 ## Standalone defer patch migration
 
+**Status: done.** Both ports are complete and tested:
+`patches/defer_statement_patch_for_Lua_5_4_9.patch` and
+`patches/defer_statement_patch_for_Lua_5_5_1.patch`. See `patches/README.md`. The assessment below
+was made before the ports.
+
 The current targets are Lua 5.4.9 (final 5.4 release) and Lua 5.5.1, per the
 [official version history](https://www.lua.org/versions.html). Both tags exist in
 the local Lua repository. Its checkout was left at v5.3.6; patch checks used
@@ -430,7 +435,8 @@ dispatch onto that infrastructure. Account for these details:
    returns, tail calls, break/goto/repeat exits, yield/resume/error recovery,
    explicit coroutine close, stack growth, allocation failure and binary chunks.
 
-This is a feasibility assessment, not a completed or validated patch upgrade.
+This was a feasibility assessment. The completed ports follow the points above, except that they
+create the closure before registering it, so point 4 does not arise.
 
 ## Validation and artifacts
 
