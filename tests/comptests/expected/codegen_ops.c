@@ -4689,7 +4689,7 @@ raviX__i_0 = 0LL;
   TValue *raviX__u = R(1);
   if (ttisfulluserdata(raviX__u)) {
    u.ptr = getudatamem(uvalue(raviX__u));
-   u.len = (unsigned int) sizeudata(gco2u(raviX__u));
+   u.len = (unsigned int) uvalue(raviX__u)->len;
   }
   else if (ttislightuserdata(raviX__u)) {
    u.ptr = pvalue(raviX__u);

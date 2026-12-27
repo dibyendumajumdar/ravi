@@ -62,9 +62,9 @@ diagnostic quality.
 | Id | Pri | Issue | Prototyped |
 |---|---|---|---|
 | CC-1 (Bug-13 #286) | P2 | Out-of-bounds read in `C_equal` (ASAN) | fixed |
-| CC-2 #301 | P2 | A `//` comment at the end of embedded C crashes the compiler | fixed, awaiting review |
-| CC-3 #301 | P2 | A missing `}` in `C__unsafe` crashes the compiler | fixed, awaiting review |
-| CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | fixed, awaiting review |
+| CC-2 #301 | P2 | A `//` comment at the end of embedded C crashes the compiler | fixed |
+| CC-3 #301 | P2 | A missing `}` in `C__unsafe` crashes the compiler | fixed |
+| CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | fixed |
 | CC-5 #302 | P2 | `return` and function calls are not detected in loops, `switch` and member access | yes |
 | CC-6 #301 | P2 | A call through a function pointer, or a variable length array, crashes | yes |
 | CC-7 #303 | P2 | Initialising a large array overflows the C stack | yes |
@@ -167,7 +167,7 @@ return 1
 2. The loop that skips a line comment stops only at a newline. In `C__decl` the comment may be the last
    thing in the buffer, so the loop runs past the terminating NUL (ASAN: heap-buffer-overflow).
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 **Fix.** Three small changes:
 
@@ -198,7 +198,7 @@ return i
 end-of-input token has no next token, so the enclosing block continues with a NULL token.
 Ending at end of input is only meant for the outermost block, which Ravi passes without its opening brace.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 **Fix**, in `chibicc_parse.c`. The special case is only needed because `C_parse_compound_statement` passes the
 opening `{` to `compound_stmt`, which expects it to have been read already. So:
@@ -243,7 +243,7 @@ return i
 `setjmp`, but `C_convert_pp_tokens` is called between them and does not. The jump goes back into
 `C_tokenize_buffer`, which has already returned. That is undefined behaviour.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 **Fix.** The conversion is now called at the end of `C_tokenize_buffer`, where the `setjmp` is still valid, and the four calls in
 `codegen.c` are removed. The function is now static, as `convert_pp_tokens`. All four callers did the conversion straight after
@@ -872,10 +872,7 @@ These were found by the same tests, but the cause is elsewhere. Those with a Git
 - **A `static` function declared inside embedded C crashes c2mir.** `static int f(int); r = (long long)f;` in `C__unsafe` is not
   valid C, but chibicc and c2mir both accept it. c2mir then generates a reference to nothing, and MIR's code generator crashes
   (`mir.c:2711`). Found while designing the fix for #305, which does not change it. Has no GitHub issue.
-- **The `len` of a userdata is wrong in embedded C (#332).** `C__unsafe(u, i) [[ i = u.len; ]]` gives 32815 for a userdata of 16 bytes.
-  `emit_userdata_C_variable_load` in `codegen.c` (line 3070) generates `sizeudata(gco2u(raviX__u))`, which treats the Lua value itself as
-  the userdata, so it reads unrelated memory. It should use `uvalue(raviX__u)->len`; `sizeudata` would also add the size of the
-  header. Found while testing the fix for CC-2, which does not change it.
+- **The `len` of a userdata is wrong in embedded C (#332).** P1. Fixed, awaiting review. See "The `len` of a userdata is wrong" below.
 
 ### Copying a struct ends the process (#305)
 
@@ -948,6 +945,56 @@ loaded, so it does not affect code compiled later.
 through userdata; arrays initialised from strings; and three snippets with undefined symbols, which must raise an error and
 leave both compilers working. The bytecode JIT is turned on for that part, as the test suite turns it off.
 `test_codegen.lua` cannot interpret embedded C, so it is listed in `tests.lua` with `stop = true`.
+
+### The `len` of a userdata is wrong (#332)
+
+Found 2026-12-27 while testing the fix for CC-2.
+
+Status: implemented in `codegen.c`, awaiting review. The description below refers to the code before the fix.
+
+Location: `codegen.c`, `emit_userdata_C_variable_load`.
+
+```lua
+C__decl [[ typedef struct { char data[]; } Bytes; ]]
+local u = C__new('Bytes', 1000)
+local i: integer = 0
+C__unsafe(u, i) [[ i = u.len; ]]
+print(i)
+-- expected: 1000      compiled: 32815, for any size
+```
+
+`ravi-reference.rst` says that `len` is set for full userdata. A loop up to `u.len` therefore reads or writes past the end of a
+small userdata. Strings, `integer[]` and `number[]` are not affected.
+
+**Cause.** The generated code is `u.len = (unsigned int) sizeudata(gco2u(raviX__u))`. There are two mistakes:
+
+1. `gco2u` expects a pointer to the userdata object, but `raviX__u` points to the Lua value on the stack that refers to it. So `len`
+   is read from stack memory next to that value.
+2. `sizeudata` is the size of the whole object, including its header. Correcting only the first mistake would give a `len` that
+   is too large.
+
+**Fix**, in `codegen.c`:
+
+1. The generated code is now `u.len = (unsigned int) uvalue(raviX__u)->len`.
+2. The generated code is also checked by chibicc, using the dummy declarations in `Embedded_C_header`. There `uvalue` returned
+   `void *`, so `->len` would be rejected. It now returns a type that has a `len`:
+
+```c
+"typedef struct { unsigned int len; } Udata;\n"
+"static Udata *uvalue(const TValue *v) { return (Udata *)0; }\n"
+```
+
+`Udata` is already a type in the real header, so a `C__decl` that declares its own `Udata` already failed to compile. It does not
+need to be added to `is_builtin`, as the dummy contains no pointers.
+
+**Results.** `len` is right for sizes from 0 to 100,000 bytes. The new
+test passes on Windows (Release) and Linux (Release and Debug/ASAN), and fails without the fix. In the expected output of
+`test_codegen.lua` only the line above changes, in `expected/codegen_ops.c`.
+`tests/run_tests.sh` passes on Windows and Linux in Release, and `tests/comptests/test.lua` on Linux in Debug/ASAN with no
+ASAN reports.
+
+**Tests.** `tests/comptests/inputs/103_embed_C_len.lua`: the `len` of userdata of several sizes; writing to every byte of a
+userdata between two others, to check that they are not changed; and the `len` of strings and arrays.
 
 ## Limitations
 

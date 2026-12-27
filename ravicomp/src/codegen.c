@@ -730,7 +730,8 @@ static const char Embedded_C_header[] =
     "static int ttisfulluserdata(const TValue *v) { return 0; }\n"
     "static int ttislightuserdata(const TValue *v) { return 0; }\n"
     "static int ttisstring(const TValue *v) { return 0; }\n"
-    "static void *uvalue(const TValue *v) { return (void*)0; }\n"
+    "typedef struct { unsigned int len; } Udata;\n"
+    "static Udata *uvalue(const TValue *v) { return (Udata *)0; }\n"
     "static void *pvalue(const TValue *v) { return (void*)0; }\n"
     "static void *svalue(const TValue *v) { return (void*)0; }\n"
     "static void *getudatamem(const TValue *v) { return (void*)0; }\n"
@@ -3065,7 +3066,7 @@ static void emit_userdata_C_variable_load(Function *fn, Instruction *insn, Pseud
 					 symbol->variable.var_name->str);
 		raviX_buffer_add_fstring(&fn->body, "   %s.ptr = getudatamem(uvalue(raviX__%s));\n",
 					 symbol->variable.var_name->str, symbol->variable.var_name->str);
-		raviX_buffer_add_fstring(&fn->body, "   %s.len = (unsigned int) sizeudata(gco2u(raviX__%s));\n",
+		raviX_buffer_add_fstring(&fn->body, "   %s.len = (unsigned int) uvalue(raviX__%s)->len;\n",
 					 symbol->variable.var_name->str, symbol->variable.var_name->str);
 		raviX_buffer_add_string(&fn->body, "  }\n");
 		raviX_buffer_add_fstring(&fn->body, "  else if (ttislightuserdata(raviX__%s)) {\n",
