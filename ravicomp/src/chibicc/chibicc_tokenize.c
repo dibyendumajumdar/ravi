@@ -823,9 +823,6 @@ static char *read_file(char *path) {
   return buf;
 }
 
-C_File **get_input_files(C_Parser *tokenizer) {
-  return tokenizer->input_files;
-}
 #endif
 
 
@@ -954,15 +951,7 @@ C_Token *C_tokenize_buffer(C_Parser *tokenizer, char *p) {
   remove_backslash_newline(p);
   convert_universal_chars(p);
 
-  // Save the filename for assembler .file directive.
-  static int file_no;
-  C_File *file = C_new_file(tokenizer, "", file_no + 1, p);
-
-  // Save the filename for assembler .file directive.
-  tokenizer->input_files = tokenizer->memory_allocator->realloc(tokenizer->memory_allocator->arena, tokenizer->input_files, sizeof(char *) * (file_no + 2));
-  tokenizer->input_files[file_no] = file;
-  tokenizer->input_files[file_no + 1] = NULL;
-  file_no++;
+  C_File *file = C_new_file(tokenizer, "", ++tokenizer->file_no, p);
 
   C_Token *tok = C_tokenize(tokenizer, file);
   // Must be done here as errors are reported by a jump to the setjmp() above

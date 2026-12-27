@@ -3,8 +3,8 @@
 Tested 2026-12-24 at commit `e8cc6341`.
 Scope: `ravicomp/src/chibicc/`, and the code in `ravicomp/src/codegen.c` that calls it. This is a
 companion to `COMPILER_ISSUES.md`; it uses its own ids (`CC-n`) so that the numbering of the two
-files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-27 is open; the other
-issues are fixed.
+files does not clash. CC-1 is the same issue as Bug-13 (#286). All the issues are
+fixed.
 
 ## How Ravi uses chibicc
 
@@ -87,7 +87,7 @@ diagnostic quality.
 | CC-24 #301 | P3 | A trailing backslash in `C__decl` reads past the end of the buffer | fixed |
 | CC-25 #301 | P3 | A long error message is garbled (`va_list` used twice) | fixed |
 | CC-26 #301 | P3 | Reporting an error crashes for two constructs | fixed |
-| CC-27 #304 | P3 | Static mutable state: data races, and growth with each compile | no |
+| CC-27 #304 | P3 | Static mutable state: data races, and growth with each compile | fixed, awaiting review |
 | CC-28 #301 | P3 | Nested parentheses take exponential time, or overflow the stack | fixed |
 | CC-29 #303 | P2 | A cast to a pointer to a variable length array crashes when indexed | fixed |
 
@@ -1089,9 +1089,35 @@ for all three. This matters only to programs that compile in several Lua states 
   they are set again.
 - `id` only makes names for labels that Ravi does not use.
 
-**Proposed fix.** Remove `input_files`, which nothing reads, together with `file_no`; `parser->file_no` exists if a number is needed.
-Move `id` into `C_Parser`. Copy the type in `declarator` before setting the name. Copying affects `is_function`,
-which passes a dummy type, so it needs care. Not prototyped.
+Status: implemented, awaiting review. The description above refers to the code before the fix.
+
+**Correction.** The second item is worse than described: valid code fails to compile. The parser reads `ty->name` soon after `declarator` sets it, and by
+then another thread may have replaced it. The test program has four threads, each with its own Lua state, which compile the same embedded C 15 times. In a
+Release build on Linux, 23 of 40 runs failed. With ThreadSanitizer, one run crashed in `get_ident`.
+
+**Fix.**
+
+- `chibicc_tokenize.c`: `file_no`, `input_files` and `get_input_files` are removed. Files are numbered by `parser->file_no`, which was there but not used.
+- `chibicc_parse.c`: `id` is now `unique_name_id` in `C_Parser`.
+- `declarator` sets the name on a copy if the type is one of the basic types in `chibicc_type.c`, which are the only types that parsers share. The new
+  function `C_is_basic` checks this. Other types must not be copied: a struct that is declared first and defined later is completed by updating
+  its type, so in `typedef struct S T; struct S { int a; };` a copy would leave `T` incomplete.
+- `is_function` needs no change. Its dummy type is also copied, and only the kind of the result is used.
+
+`chibicc.h` changed, so all files that include it must be recompiled.
+
+**Results.**
+
+- The test program passes in all 40 runs in Release, and ThreadSanitizer has no reports for chibicc.
+- In a build where the basic types are read-only, so that any write to them crashes, `test_codegen.lua` passes.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN).
+- No expected output of `test_codegen.lua` changes.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/113_embed_C_types.lua`: ten snippets that must be accepted and five that must be rejected, for names of the basic
+types, and types that are completed later. It checks that the fix breaks nothing, and also passes without it. A test for the bug itself needs
+threads, which Lua code cannot create, so it is not part of the test suite.
 
 ### CC-28 P3 — Nested parentheses take exponential time, or overflow the stack
 
@@ -1180,8 +1206,7 @@ These were found by the same tests, but the cause is elsewhere. Those with a Git
 - **Copying a struct ends the process (#305).** P2. Fixed. See the next section.
 - **c2mir also divides without checking for overflow.** `i = (-9223372036854775807LL-1) / -1;` raises SIGFPE in `c2mir.c`. This should
   be reported upstream. `i = 1/0;` is handled correctly.
-- **`raviX_buffer_addc` has an off-by-one assertion (#306)** (`ravicomp/src/membuf.h:50`). Fixed, awaiting review. See
-  "Fix for #306" below.
+- **`raviX_buffer_addc` has an off-by-one assertion (#306)** (`ravicomp/src/membuf.h:50`). Fixed. See "Fix for #306" below.
 - **A `static` function declared inside embedded C crashes c2mir.** `static int f(int); r = (long long)f;` in `C__unsafe` is not
   valid C, but chibicc and c2mir both accept it. c2mir then generates a reference to nothing, and MIR's code generator crashes
   (`mir.c:2711`). Found while designing the fix for #305, which does not change it. Has no GitHub issue.
@@ -1194,6 +1219,12 @@ These were found by the same tests, but the cause is elsewhere. Those with a Git
 - **c2mir rejects or misreads some valid literals.** `static unsigned short a[] = "ab" u"cd";` is rejected, although `u"ab" "cd"` works. `"\x1" "1"` is
   joined before the escape is read, and becomes the single character `\x11`. `i = (int){4} + 5;` is rejected with `braces around scalar initializer`.
   Should be reported upstream. Has no GitHub issue.
+- **ThreadSanitizer reports two more data races, outside chibicc.** Neither has a GitHub issue, and no failure was seen.
+  - `init_mparams` in `src/ravi_alloc.c` sets up its parameters without a lock, as the allocator is built without `USE_LOCKS`. If two threads create the
+    first allocator of the process at the same moment, `magic` can be set twice, from the clock. If the values differ, `ok_magic` later fails for the
+    allocator that has the first value, and the program aborts. This needs the clock value to change within the short time between the two writes. A
+    program can avoid it by creating and closing one Lua state before it starts its threads.
+  - `patterns_init` in `mir/mir-gen-x86_64.c` fills in a static table each time a code generator is created. All threads write the same values.
 - **A large local array crashes on Windows.** See the section below. Has no GitHub issue.
 - **The `len` of a userdata is wrong in embedded C (#332).** P1. Fixed. See "The `len` of a userdata is wrong" below.
 
@@ -1366,7 +1397,7 @@ compiler.load('return "' .. ('x'):rep(1022) .. '"')
 -- Debug build: membuf.h:50: raviX_buffer_addc: Assertion `mb->pos < mb->capacity' failed.
 ```
 
-Status: implemented, awaiting review. The cause below refers to the code before the fix.
+Status: fixed. The cause below refers to the code before the fix.
 
 **Cause.** `raviX_buffer_addc` stores the character, increments `pos`, and then checks `pos < capacity`. When a token exactly fills the lexer's
 buffer, `pos` equals `capacity`, which is valid. The write is in bounds, and `save` in `lexer.c`, the only caller, grows the buffer before the next

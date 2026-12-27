@@ -51,6 +51,11 @@ static C_Type *new_type(C_Parser *parser, TypeKind kind, int size, int align) {
   return ty;
 }
 
+// The types defined above, and copies of them
+bool C_is_basic(C_Type *ty) {
+  return ty->kind <= TY_LDOUBLE;
+}
+
 bool C_is_integer(C_Type *ty) {
   TypeKind k = ty->kind;
   return k == TY_BOOL || k == TY_CHAR || k == TY_SHORT ||

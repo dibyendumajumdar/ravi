@@ -363,9 +363,6 @@ struct C_Parser {
   // Input file
   C_File *current_file;
 
-  // A list of all input files.
-  C_File **input_files;
-
   // True if the current position is at the beginning of a line
   bool at_bol;
 
@@ -397,6 +394,8 @@ struct C_Parser {
   C_Node *current_switch;
 
   C_Obj *builtin_alloca;
+
+  int unique_name_id; // used to generate names
 
   int paren_depth; // current nesting of parentheses in an expression
 
@@ -526,6 +525,7 @@ extern C_Type *C_ty_float;
 extern C_Type *C_ty_double;
 extern C_Type *C_ty_ldouble;
 
+bool C_is_basic(C_Type *ty);
 bool C_is_integer(C_Type *ty);
 bool C_is_flonum(C_Type *ty);
 bool C_is_numeric(C_Type *ty);
