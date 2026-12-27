@@ -204,6 +204,26 @@ int luaV_forlimit (const TValue *obj, lua_Integer *p, lua_Integer step,
 
 
 /*
+** Ravi: array access 'val = t[key]' and 't[key] = val' where 't' was reached
+** through a metamethod or the C API. An array ends the lookup: its own
+** metatable is not consulted.
+*/
+static void finishgetarray (lua_State *L, const TValue *t, TValue *key,
+                            StkId val) {
+  if (ttisstring(key))
+    luaG_typeerror(L, t, "incorrectly index");
+  luaV_gettable(L, t, key, val);
+}
+
+static void finishsetarray (lua_State *L, const TValue *t, TValue *key,
+                            StkId val) {
+  if (ttisstring(key))
+    luaG_typeerror(L, t, "incorrectly index");
+  luaV_settable(L, t, key, val);
+}
+
+
+/*
 ** Finish the table access 'val = t[key]'.
 ** if 'slot' is NULL, 't' is not a table; otherwise, 'slot' points to
 ** t[k] entry (which must be nil).
@@ -214,7 +234,11 @@ void luaV_finishget (lua_State *L, const TValue *t, TValue *key, StkId val,
   const TValue *tm;  /* metamethod */
   for (loop = 0; loop < MAXTAGLOOP; loop++) {
     if (slot == NULL) {  /* 't' is not a table? */
-      lua_assert(!ttistable(t));
+      lua_assert(!ttisLtable(t));
+      if (ttisarray(t)) {
+        finishgetarray(L, t, key, val);
+        return;
+      }
       tm = luaT_gettmbyobj(L, t, TM_INDEX);
       if (ttisnil(tm))
         luaG_typeerror(L, t, "index");  /* no metamethod */
@@ -272,6 +296,10 @@ void luaV_finishset (lua_State *L, const TValue *t, TValue *key,
       /* else will try the metamethod */
     }
     else {  /* not a table; check metamethod */
+      if (ttisarray(t)) {
+        finishsetarray(L, t, key, val);
+        return;
+      }
       if (ttisnil(tm = luaT_gettmbyobj(L, t, TM_NEWINDEX)))
         luaG_typeerror(L, t, "index");
     }

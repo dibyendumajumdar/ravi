@@ -197,7 +197,8 @@ All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new tes
 Found 2026-12-25 at commit `71216d59` while designing the fix for GC-3 (#316) in
 `GC_ISSUES.md`.
 
-Status: open.
+Status: implemented in `src/lvm.h` and `src/lvm.c`, awaiting review. Line numbers and the
+description below refer to the code before the fix.
 
 Location: `src/lvm.h`, the macros `luaV_fastget` (line 83) and `luaV_fastgeti`
 (line 94).
@@ -279,6 +280,83 @@ Two other uses have not been shown to fail. `auxsetstr` (`src/lapi.c:978`), used
 `lua_setfield`, has the same unchecked `luaV_fastget`, but no way to reach it with an
 array from a script was found. `lua_geti` and `lua_seti` use `luaV_fastgeti` but check for
 arrays first, so they are not affected.
+
+#### Fix
+
+The two macros now accept only Lua tables, and arrays are handled in the two functions that
+take over when the macros fail. All four routes, and `lua_setfield`, go through these
+functions.
+
+1. In `src/lvm.h`, `luaV_fastget` and `luaV_fastgeti` test `ttisLtable(t)` instead of
+   `ttistable(t)`. For an array they now set `slot` to `NULL` and return 0, as they do for
+   any value that is not a table.
+
+2. In `src/lvm.c`, `luaV_finishget` handles an array before it looks for a metamethod:
+
+```c
+    if (slot == NULL) {  /* 't' is not a table? */
+      lua_assert(!ttisLtable(t));
+      if (ttisarray(t)) {
+        finishgetarray(L, t, key, val);
+        return;
+      }
+      tm = luaT_gettmbyobj(L, t, TM_INDEX);
+```
+
+3. `luaV_finishset` does the same with `finishsetarray` in its "not a table" branch.
+
+The new functions reuse the code for direct access:
+
+```c
+static void finishgetarray (lua_State *L, const TValue *t, TValue *key,
+                            StkId val) {
+  if (ttisstring(key))
+    luaG_typeerror(L, t, "incorrectly index");
+  luaV_gettable(L, t, key, val);
+}
+```
+
+`finishsetarray` is the same, but calls `luaV_settable`.
+
+- The lookup or assignment ends at the array. `luaV_gettable` and `luaV_settable` never
+  consult an array's own metatable, and do not call `luaV_finishget` or `luaV_finishset`
+  for an array, so there is no recursion.
+- Bounds checks, conversion of values and appending are the same as in `a[k]` and
+  `a[k] = v`, because the code is the same.
+- The check for a string key gives the error that `a.foo` gives. Without it, `lua_getfield` and
+  long method names would report "attempt to index a string value".
+- The macros are used only in `lvm.c` and `lapi.c`. `lua_geti` and `lua_seti` check for
+  arrays first, so they do not change. No change is needed in the JIT or in `ravicomp`:
+  the code they generate calls the functions in `lvm.c`.
+- The macros do one tag test, as before. The array test is reached only by values that are
+  not Lua tables.
+
+The macros and the two functions are derived from Lua 5.3.
+
+The alternative was to add array checks at each of the call sites. That needs more
+changes and leaves the macros unsafe for the next use.
+
+One difference remains. `a[k]` with a string `k` that is not a constant reports "attempt
+to index a string value", but the same access through a metatable reports "attempt to
+incorrectly index a table value". Both are errors that `pcall` catches.
+
+#### Tests
+
+`tests/language/bug6_array_metamethods.lua`, which `tests/run_tests.sh` runs with the JIT
+disabled and with `ravi.auto(true,1)`. For `integer[]` and `number[]` arrays, dynamic,
+fixed-size and slices, it:
+
+- compares each lookup and assignment through one to three metatables with the direct
+  form, for valid, out-of-bounds and wrongly typed keys and values (6,720 assignments);
+- checks that the array's own `__index` and `__newindex` are not called;
+- checks short and long string keys, method calls and `os.time`;
+- appends through `__newindex`;
+- checks that ordinary metatable chains still work;
+- in builds with `ltests`, calls `lua_getfield` and `lua_setfield` directly on an array.
+
+It crashes without the fix. With the fix it passes on Linux in Release, Debug with the
+address sanitizer, and Debug with `ltests`, and on Windows in Release. Field and method
+lookups through `__index` take the same time as before.
 
 ### Bug-7 #330 P1 — Deferred functions run with an inconsistent call stack during coroutine error recovery
 

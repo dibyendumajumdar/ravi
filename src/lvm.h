@@ -79,9 +79,11 @@ typedef enum {
 ** Otherwise, return 0 (meaning it will have to check metamethod)
 ** with 'slot' pointing to a nil 't[k]' (if 't' is a table) or NULL
 ** (otherwise). 'f' is the raw get function to use.
+** Ravi: a Ravi array is not a 'Table', so it is treated here as 'not a table';
+** 'luaV_finishget' and 'luaV_finishset' handle arrays.
 */
 #define luaV_fastget(L,t,k,slot,f) \
-  (!ttistable(t)  \
+  (!ttisLtable(t)  \
    ? (slot = NULL, 0)  /* not a table; 'slot' is NULL and result is 0 */  \
    : (slot = f(hvalue(t), k),  /* else, do raw access */  \
       !ttisnil(slot)))  /* result not nil? */
@@ -92,7 +94,7 @@ typedef enum {
 ** of 'luaH_getint'.
 */
 #define luaV_fastgeti(L,t,k,slot) \
-  (!ttistable(t)  \
+  (!ttisLtable(t)  \
    ? (slot = NULL, 0)  /* not a table; 'slot' is NULL and result is 0 */  \
    : (slot = (l_castS2U(k) - 1u < hvalue(t)->sizearray) \
               ? &hvalue(t)->array[k - 1] : luaH_getint(hvalue(t), k), \
