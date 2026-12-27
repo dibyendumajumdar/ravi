@@ -42,7 +42,8 @@ typedef struct LuaFunc {
   void *ptr;
 } LuaFunc;
 
-static LuaFunc Lua_functions[] = {{"memset", memset},
+static LuaFunc Lua_functions[] = {{"memset", memset}, /* c2mir generates calls to memset and memcpy */
+                                  {"memcpy", memcpy},
                                   {"luaS_newudata", luaS_newudata},
                                   {"luaF_close", luaF_close},
                                   {"raviV_raise_error", raviV_raise_error},
@@ -345,6 +346,19 @@ MIR_item_t mir_find_function(MIR_module_t module, const char *func_name) {
   return main_func;
 }
 
+/* Checks that everything the module imports is available. MIR_link() ends the process if an import
+   is undefined, so this must be called before the module is loaded. */
+static int check_imports(struct c2mir_options *options, MIR_module_t module) {
+  int ok = 1;
+  for (MIR_item_t item = DLIST_HEAD(MIR_item_t, module->items); item != NULL; item = DLIST_NEXT(MIR_item_t, item)) {
+    if (item->item_type == MIR_import_item && import_resolver(item->u.import_id) == NULL) {
+      fprintf(options->message_file, "undefined symbol '%s'\n", item->u.import_id);
+      ok = 0;
+    }
+  }
+  return ok;
+}
+
 MIR_module_t mir_compile_C_module(struct c2mir_options *options, MIR_context_t ctx,
                                   const char *inputbuffer, /* Code to be compiled */
                                   const char *source_name  /* Name of the function, must be unique */
@@ -364,6 +378,9 @@ MIR_module_t mir_compile_C_module(struct c2mir_options *options, MIR_context_t c
     module = DLIST_TAIL(MIR_module_t, *MIR_get_module_list(ctx));
   }
   if (ret_code == 0 && !module) {
+    ret_code = 1;
+  }
+  if (ret_code == 0 && !check_imports(options, module)) {
     ret_code = 1;
   }
   if (ret_code == 0 && module) {

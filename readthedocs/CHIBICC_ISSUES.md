@@ -61,7 +61,7 @@ diagnostic quality.
 
 | Id | Pri | Issue | Prototyped |
 |---|---|---|---|
-| CC-1 (Bug-13 #286) | P2 | Out-of-bounds read in `C_equal` (ASAN) | fixed, awaiting review |
+| CC-1 (Bug-13 #286) | P2 | Out-of-bounds read in `C_equal` (ASAN) | fixed |
 | CC-2 #301 | P2 | A `//` comment at the end of embedded C crashes the compiler | yes, see note |
 | CC-3 #301 | P2 | A missing `}` in `C__unsafe` crashes the compiler | yes |
 | CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | yes |
@@ -102,7 +102,7 @@ typing mistakes, then CC-5, CC-6 and CC-7. CC-8 to CC-16 are small independent c
 
 ### CC-1 P2 — Out-of-bounds read in `C_equal` (Bug-13, #286)
 
-Status: implemented in `chibicc_tokenize.c`, awaiting review. The description below refers to the code before the fix.
+Status: fixed in `chibicc_tokenize.c`. The description below refers to the code before the fix.
 
 Location: `chibicc_tokenize.c:139`.
 
@@ -811,16 +811,83 @@ support variable length arrays in any case.
 
 These were found by the same tests, but the cause is elsewhere. The first and third have GitHub issues.
 
-- **Copying a struct ends the process (#305).** `y = x` for two structs is valid C and chibicc accepts it, but except for
-  small structs c2mir compiles it to a call to `memcpy`, which `import_resolver` in `src/ravi_mirjit.c` does not provide. MIR's default error function
-  then prints `import of undefined item memcpy` and calls `exit(1)`, so `pcall` does not help. `char s[] = "hello"` is affected
-  as well. P2, and probably more often met than most of the above. Two changes are suggested: add `memcpy` (`memset` is already there)
-  to the table, and install an error function with `MIR_set_error_func` that does not exit.
+- **Copying a struct ends the process (#305).** P2. Fixed, awaiting review. See the next section.
 - **c2mir also divides without checking for overflow.** `i = (-9223372036854775807LL-1) / -1;` raises SIGFPE in `c2mir.c`. This should
   be reported upstream. `i = 1/0;` is handled correctly.
 - **`raviX_buffer_addc` has an off-by-one assertion (#306)** (`ravicomp/src/membuf.h:50`). It checks `pos < capacity` after the increment, so it fails when a
   token exactly fills the lexer's buffer. The write itself is in bounds. In Debug builds a string constant of 5,000 characters, which
   includes a long `C__unsafe` block, aborts; so does `21_matrixmul.lua` in the test suite. The check should come before the increment.
+- **A `static` function declared inside embedded C crashes c2mir.** `static int f(int); r = (long long)f;` in `C__unsafe` is not
+  valid C, but chibicc and c2mir both accept it. c2mir then generates a reference to nothing, and MIR's code generator crashes
+  (`mir.c:2711`). Found while designing the fix for #305, which does not change it. Has no GitHub issue.
+
+### Copying a struct ends the process (#305)
+
+Status: implemented in `src/ravi_mirjit.c`, awaiting review. The description below refers to the code before the fix.
+
+Location: `src/ravi_mirjit.c`, `Lua_functions` and `mir_compile_C_module`.
+
+```lua
+C__decl [[
+typedef struct { int a[10]; double d; } Big;
+]]
+local r: integer = 0
+C__unsafe(r) [[
+Big x, y; x.a[9] = 42; x.d = 1.5; y = x; r = y.a[9];
+]]
+print(r)
+```
+
+Expected `42`. Ravi printed `import of undefined item memcpy` and the process ended with exit code 1. `pcall` did not help.
+
+**Cause.** There are two faults:
+
+1. If a struct is larger than 5 bytes, c2mir compiles `y = x` to a call to `memcpy`. `char s[] = "hello"` does the same. `memcpy` is
+   not in `Lua_functions`, the table `import_resolver` uses. The other function c2mir calls in this way, `memset`, is.
+2. If `import_resolver` does not know a name, `MIR_link` calls MIR's error function, which calls `exit(1)`. So any
+   undefined symbol ends the process, for example `extern int no_such_variable; r = no_such_variable;` in `C__unsafe`.
+
+**Fix**, in `src/ravi_mirjit.c` only:
+
+1. `{"memcpy", memcpy}` is added to `Lua_functions`.
+2. `mir_compile_C_module` checks the imports after `c2mir_compile` succeeds and before `MIR_load_module`:
+
+```c
+/* Checks that everything the module imports is available. MIR_link() ends the process if an import
+   is undefined, so this must be called before the module is loaded. */
+static int check_imports(struct c2mir_options *options, MIR_module_t module) {
+  int ok = 1;
+  for (MIR_item_t item = DLIST_HEAD(MIR_item_t, module->items); item != NULL; item = DLIST_NEXT(MIR_item_t, item)) {
+    if (item->item_type == MIR_import_item && import_resolver(item->u.import_id) == NULL) {
+      fprintf(options->message_file, "undefined symbol '%s'\n", item->u.import_id);
+      ok = 0;
+    }
+  }
+  return ok;
+}
+```
+
+If it fails, `mir_compile_C_module` returns `NULL`, as it does when c2mir reports an error. The caller then raises
+`Failed to compile`, which `pcall` catches. The name goes to stderr, like c2mir's own messages. The module has not been
+loaded, so it does not affect code compiled later.
+
+- **Why not `MIR_set_error_func`.** This was suggested when the bug was found. The error function must not return, so it
+  would have to `longjmp` out of `MIR_link`. The bad module would still be on MIR's list of modules to link, and the
+  generator would be left half finished, so later compilations could fail. Checking first avoids this.
+- **MIR has no inline `memcpy` to use instead.** c2mir copies up to 5 bytes with an inline loop, one byte at a time
+  (`block_move` in `c2mir.c`). For anything larger it imports `memcpy` by name, and expects the program using MIR to
+  supply it. It has no `__builtin_memcpy`. MIR's code generator does call `memcpy` itself, to pass large structs as arguments
+  (`mir.arg_memcpy`), but it sets that address directly, so neither c2mir nor `import_resolver` sees it.
+- **What is not covered.** Other MIR errors, such as running out of memory, still end the process.
+- The bytecode JIT uses the same function, so it gets the same check. MIR itself is not changed.
+
+**Results:**
+
+@@RESULTS@@
+
+**Tests.** `tests/comptests/inputs/101_embed_C_imports.lua`: structs of eight sizes copied between locals, and copied
+through userdata; arrays initialised from strings; and three snippets with undefined symbols, which must raise an error and
+leave both compilers working. `test_codegen.lua` cannot interpret embedded C, so it is listed in `tests.lua` with `stop = true`.
 
 ## Limitations
 
