@@ -136,7 +136,7 @@ void C_warn_tok(C_Parser *tokenizer, C_Token *tok, char *fmt, ...) {
 
 // Consumes the current token if it matches `op`.
 bool C_equal(C_Token *tok, char *op) {
-  return memcmp(tok->loc, op, tok->len) == 0 && op[tok->len] == '\0';
+  return strlen(op) == (size_t)tok->len && memcmp(tok->loc, op, tok->len) == 0;
 }
 
 // Ensure that the current token is `op`.

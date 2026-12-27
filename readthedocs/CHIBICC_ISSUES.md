@@ -3,8 +3,8 @@
 Tested 2026-12-24 at commit `e8cc6341`.
 Scope: `ravicomp/src/chibicc/`, and the code in `ravicomp/src/codegen.c` that calls it. This is a
 companion to `COMPILER_ISSUES.md`; it uses its own ids (`CC-n`) so that the numbering of the two
-files does not clash. CC-1 is the same issue as Bug-13 (#286). No implementation files were
-changed. Nothing here is fixed.
+files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 is fixed; the
+other issues are open.
 
 ## How Ravi uses chibicc
 
@@ -61,7 +61,7 @@ diagnostic quality.
 
 | Id | Pri | Issue | Prototyped |
 |---|---|---|---|
-| CC-1 (Bug-13 #286) | P2 | Out-of-bounds read in `C_equal` (ASAN) | yes |
+| CC-1 (Bug-13 #286) | P2 | Out-of-bounds read in `C_equal` (ASAN) | fixed, awaiting review |
 | CC-2 #301 | P2 | A `//` comment at the end of embedded C crashes the compiler | yes, see note |
 | CC-3 #301 | P2 | A missing `}` in `C__unsafe` crashes the compiler | yes |
 | CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | yes |
@@ -102,6 +102,8 @@ typing mistakes, then CC-5, CC-6 and CC-7. CC-8 to CC-16 are small independent c
 
 ### CC-1 P2 — Out-of-bounds read in `C_equal` (Bug-13, #286)
 
+Status: implemented in `chibicc_tokenize.c`, awaiting review. The description below refers to the code before the fix.
+
 Location: `chibicc_tokenize.c:139`.
 
 ```c
@@ -116,14 +118,30 @@ first token of the header after `typedef long long`, `int64_t` (7 bytes) is comp
 If the bytes differ early the result is still right, so Release gives correct results.
 The bug is that memory past the literal is read; it occurs on almost every token.
 
-**Proposed fix.** Compare the length first:
+**Fix.** The length is now compared first:
 
 ```c
 return strlen(op) == (size_t)tok->len && memcmp(tok->loc, op, tok->len) == 0;
 ```
 
-`strncmp(tok->loc, op, tok->len) == 0 && op[tok->len] == '\0'` is also correct. With this change alone the five
-tests above pass under ASAN.
+`strncmp(tok->loc, op, tok->len) == 0 && op[tok->len] == '\0'` is also correct. The first form is preferred because
+it is easier to see that neither string is read past its end.
+
+- Every string passed as `op` is a literal, so `strlen` is safe.
+- The result does not change. The old and new expressions gave the same answer for all 3,249 pairs of 57 operators,
+  keywords and prefixes of them, using buffers large enough for the old one. The token at the end of the
+  input has length 0 and still matches nothing.
+- `C_skip` and `C_consume` use `C_equal`, so nothing else needs to change. The other comparisons in the chibicc
+  sources check the length first or use `strncmp`. `C_tokenize_buffer` (line 863) compares the first 3
+  bytes of its input without checking the length, but Ravi never passes it text that short.
+- The same code is in upstream chibicc.
+
+**Results.** On Linux in the Debug/ASAN build, the five tests above abort without the fix and pass with
+it. All of `tests/comptests/test.lua` also passes: on Linux in Release and Debug/ASAN, with no ASAN reports, and on
+Windows in Release.
+
+**Tests.** No new test is needed. The five tests already reach this code, and pass in a normal build with or without
+the fix because the result is right. Running `tests/comptests/test.lua` in a Debug/ASAN build is the regression test.
 
 ### CC-2 P2 — A `//` comment at the end of embedded C crashes the compiler
 
