@@ -142,7 +142,7 @@ L6:
 }
 }
 // ADDii {Tint(0), 1 Kint(1)} {Tint(5)}
-{ raviX__i_5 = raviX__i_0 + 1LL; }
+{ raviX__i_5 = intop(+, raviX__i_0, 1LL); }
 // MOVi {Tint(5)} {Tint(0)}
 raviX__i_0 = raviX__i_5;
 // BR {L5}
@@ -162,7 +162,7 @@ L9:
 goto L11;
 L10:
 // ADDii {Tint(4), 1 Kint(1)} {Tint(5)}
-{ raviX__i_5 = raviX__i_4 + 1LL; }
+{ raviX__i_5 = intop(+, raviX__i_4, 1LL); }
 // MOVi {Tint(5)} {Tint(4)}
 raviX__i_4 = raviX__i_5;
 // BR {L2}
@@ -182,20 +182,20 @@ L11:
 { if (raviX__i_5 != 0) goto L12; else goto L13; }
 L12:
 // ADDii {Tint(0), Tint(0)} {Tint(6)}
-{ raviX__i_6 = raviX__i_0 + raviX__i_0; }
+{ raviX__i_6 = intop(+, raviX__i_0, raviX__i_0); }
 // ADDii {Tint(6), 3 Kint(4)} {Tint(5)}
-{ raviX__i_5 = raviX__i_6 + 3LL; }
+{ raviX__i_5 = intop(+, raviX__i_6, 3LL); }
 // MOVi {Tint(5)} {Tint(2)}
 raviX__i_2 = raviX__i_5;
 // ADDii {Tint(0), Tint(2)} {Tint(5)}
-{ raviX__i_5 = raviX__i_0 + raviX__i_2; }
+{ raviX__i_5 = intop(+, raviX__i_0, raviX__i_2); }
 // MOVi {Tint(5)} {Tint(1)}
 raviX__i_1 = raviX__i_5;
 // BR {L14}
 goto L14;
 L13:
 // ADDii {Tint(0), 1 Kint(1)} {Tint(5)}
-{ raviX__i_5 = raviX__i_0 + 1LL; }
+{ raviX__i_5 = intop(+, raviX__i_0, 1LL); }
 // MOVi {Tint(5)} {Tint(0)}
 raviX__i_0 = raviX__i_5;
 // BR {L8}
@@ -218,14 +218,14 @@ L15:
 }
 }
 // ADDii {Tint(1), Tint(2)} {Tint(5)}
-{ raviX__i_5 = raviX__i_1 + raviX__i_2; }
+{ raviX__i_5 = intop(+, raviX__i_1, raviX__i_2); }
 // MOVi {Tint(5)} {Tint(1)}
 raviX__i_1 = raviX__i_5;
 // BR {L14}
 goto L14;
 L16:
 // ADDii {Tint(3), 1 Kint(1)} {Tint(5)}
-{ raviX__i_5 = raviX__i_3 + 1LL; }
+{ raviX__i_5 = intop(+, raviX__i_3, 1LL); }
 // MOVi {Tint(5)} {Tint(3)}
 raviX__i_3 = raviX__i_5;
 // BR {L13}

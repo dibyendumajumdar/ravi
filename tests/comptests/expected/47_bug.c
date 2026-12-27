@@ -169,7 +169,7 @@ raviX__i_1 = ivalue(reg);
  base = ci->u.l.base;
 }
 // ADDii {Tint(0), Tint(1)} {Tint(3)}
-{ raviX__i_3 = raviX__i_0 + raviX__i_1; }
+{ raviX__i_3 = intop(+, raviX__i_0, raviX__i_1); }
 // EQii {Tint(3), 11 Kint(1)} {Tbool(2)}
 { raviX__i_2 = raviX__i_3 == 11LL; }
 // CALL {T(0), Tbool(2)} {T(0..), 1 Kint(2)}

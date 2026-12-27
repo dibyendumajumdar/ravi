@@ -30,7 +30,7 @@ raviX__i_2 = 100LL;
 // MOV {1 Kint(0)} {Tint(3)}
 raviX__i_3 = 1LL;
 // SUBii {Tint(1), Tint(3)} {Tint(1)}
-{ raviX__i_1 = raviX__i_1 - raviX__i_3; }
+{ raviX__i_1 = intop(-, raviX__i_1, raviX__i_3); }
 // BR {L2}
 goto L2;
 L1:
@@ -42,7 +42,7 @@ Lraise_error:
  return result;
 L2:
 // ADDii {Tint(1), Tint(3)} {Tint(1)}
-{ raviX__i_1 = raviX__i_1 + raviX__i_3; }
+{ raviX__i_1 = intop(+, raviX__i_1, raviX__i_3); }
 // BR {L3}
 goto L3;
 L3:

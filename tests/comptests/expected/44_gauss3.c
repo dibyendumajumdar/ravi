@@ -163,7 +163,7 @@ raviX__i_2 = ivalue(reg);
 // MOV {1 Kint(0)} {Tint(3)}
 raviX__i_3 = 1LL;
 // SUBii {Tint(1), Tint(3)} {Tint(1)}
-{ raviX__i_1 = raviX__i_1 - raviX__i_3; }
+{ raviX__i_1 = intop(-, raviX__i_1, raviX__i_3); }
 // BR {L2}
 goto L2;
 L1:
@@ -175,7 +175,7 @@ Lraise_error:
  return result;
 L2:
 // ADDii {Tint(1), Tint(3)} {Tint(1)}
-{ raviX__i_1 = raviX__i_1 + raviX__i_3; }
+{ raviX__i_1 = intop(+, raviX__i_1, raviX__i_3); }
 // BR {L3}
 goto L3;
 L3:
@@ -201,11 +201,11 @@ raviX__i_0 = raviX__i_1;
  dst_reg->value_.n = src_reg->value_.n;
 }
 // SUBii {Tint(0), 1 Kint(0)} {Tint(7)}
-{ raviX__i_7 = raviX__i_0 - 1LL; }
+{ raviX__i_7 = intop(-, raviX__i_0, 1LL); }
 // MULii {Tint(7), local(m, 2)} {Tint(6)}
-{ raviX__i_6 = raviX__i_7 * ivalue(R(2)); }
+{ raviX__i_6 = intop(*, raviX__i_7, ivalue(R(2))); }
 // ADDii {Tint(6), 1 Kint(0)} {Tint(5)}
-{ raviX__i_5 = raviX__i_6 + 1LL; }
+{ raviX__i_5 = intop(+, raviX__i_6, 1LL); }
 // MOV {local(m, 2)} {Tint(6)}
 {
 TValue *reg = R(2);
@@ -247,7 +247,7 @@ raviX__i_6 = ivalue(reg);
 goto L2;
 L5:
 // ADDii {local(n, 3), 1 Kint(0)} {Tint(0)}
-{ raviX__i_0 = ivalue(R(3)) + 1LL; }
+{ raviX__i_0 = intop(+, ivalue(R(3)), 1LL); }
 // MOV {local(b, 1)} {T(0)}
 {
  const TValue *src_reg = R(1);

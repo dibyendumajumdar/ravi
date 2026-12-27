@@ -132,7 +132,7 @@ L2:
 { if (raviX__i_5 != 0) goto L3; else goto L4; }
 L3:
 // SUBii {local(y, 0), 1 Kint(1)} {Tint(5)}
-{ raviX__i_5 = ivalue(R(0)) - 1LL; }
+{ raviX__i_5 = intop(-, ivalue(R(0)), 1LL); }
 // MOVi {Tint(5)} {local(y, 0)}
 {
  TValue *dst_reg = R(0);
@@ -166,7 +166,7 @@ raviX__i_0 = raviX__i_5;
 goto L8;
 L7:
 // SUBii {local(y, 0), 399 Kint(4)} {Tint(6)}
-{ raviX__i_6 = ivalue(R(0)) - 399LL; }
+{ raviX__i_6 = intop(-, ivalue(R(0)), 399LL); }
 // IDIV {Tint(6), 400 Kint(3)} {Tint(5)}
 {
  TValue *ra = &ival0; ival0.value_.i = raviX__i_5;
@@ -182,9 +182,9 @@ raviX__i_0 = raviX__i_5;
 goto L8;
 L8:
 // MULii {Tint(0), 400 Kint(3)} {Tint(6)}
-{ raviX__i_6 = raviX__i_0 * 400LL; }
+{ raviX__i_6 = intop(*, raviX__i_0, 400LL); }
 // SUBii {local(y, 0), Tint(6)} {Tint(5)}
-{ raviX__i_5 = ivalue(R(0)) - raviX__i_6; }
+{ raviX__i_5 = intop(-, ivalue(R(0)), raviX__i_6); }
 // MOVi {Tint(5)} {Tint(1)}
 raviX__i_1 = raviX__i_5;
 // INIT {Tint(2)}
@@ -208,11 +208,11 @@ raviX__i_2 = 9LL;
 goto L12;
 L12:
 // ADDii {local(m, 1), Tint(2)} {Tint(10)}
-{ raviX__i_10 = ivalue(R(1)) + raviX__i_2; }
+{ raviX__i_10 = intop(+, ivalue(R(1)), raviX__i_2); }
 // MULii {153 Kint(7), Tint(10)} {Tint(9)}
-{ raviX__i_9 = 153LL * raviX__i_10; }
+{ raviX__i_9 = intop(*, 153LL, raviX__i_10); }
 // ADDii {Tint(9), 2 Kint(0)} {Tint(8)}
-{ raviX__i_8 = raviX__i_9 + 2LL; }
+{ raviX__i_8 = intop(+, raviX__i_9, 2LL); }
 // IDIV {Tint(8), 5 Kint(8)} {Tint(7)}
 {
  TValue *ra = &ival0; ival0.value_.i = raviX__i_7;
@@ -223,13 +223,13 @@ base = ci->u.l.base;
  raviX__i_7 =  ivalue(ra);
 }
 // ADDii {Tint(7), local(d, 2)} {Tint(6)}
-{ raviX__i_6 = raviX__i_7 + ivalue(R(2)); }
+{ raviX__i_6 = intop(+, raviX__i_7, ivalue(R(2))); }
 // SUBii {Tint(6), 1 Kint(1)} {Tint(5)}
-{ raviX__i_5 = raviX__i_6 - 1LL; }
+{ raviX__i_5 = intop(-, raviX__i_6, 1LL); }
 // MOVi {Tint(5)} {Tint(3)}
 raviX__i_3 = raviX__i_5;
 // MULii {Tint(1), 365 Kint(9)} {Tint(8)}
-{ raviX__i_8 = raviX__i_1 * 365LL; }
+{ raviX__i_8 = intop(*, raviX__i_1, 365LL); }
 // IDIV {Tint(1), 4 Kint(10)} {Tint(9)}
 {
  TValue *ra = &ival0; ival0.value_.i = raviX__i_9;
@@ -240,7 +240,7 @@ base = ci->u.l.base;
  raviX__i_9 =  ivalue(ra);
 }
 // ADDii {Tint(8), Tint(9)} {Tint(7)}
-{ raviX__i_7 = raviX__i_8 + raviX__i_9; }
+{ raviX__i_7 = intop(+, raviX__i_8, raviX__i_9); }
 // IDIV {Tint(1), 100 Kint(11)} {Tint(8)}
 {
  TValue *ra = &ival0; ival0.value_.i = raviX__i_8;
@@ -251,17 +251,17 @@ base = ci->u.l.base;
  raviX__i_8 =  ivalue(ra);
 }
 // SUBii {Tint(7), Tint(8)} {Tint(6)}
-{ raviX__i_6 = raviX__i_7 - raviX__i_8; }
+{ raviX__i_6 = intop(-, raviX__i_7, raviX__i_8); }
 // ADDii {Tint(6), Tint(3)} {Tint(5)}
-{ raviX__i_5 = raviX__i_6 + raviX__i_3; }
+{ raviX__i_5 = intop(+, raviX__i_6, raviX__i_3); }
 // MOVi {Tint(5)} {Tint(4)}
 raviX__i_4 = raviX__i_5;
 // MULii {Tint(0), 146097 Kint(12)} {Tint(7)}
-{ raviX__i_7 = raviX__i_0 * 146097LL; }
+{ raviX__i_7 = intop(*, raviX__i_0, 146097LL); }
 // ADDii {Tint(7), Tint(4)} {Tint(6)}
-{ raviX__i_6 = raviX__i_7 + raviX__i_4; }
+{ raviX__i_6 = intop(+, raviX__i_7, raviX__i_4); }
 // SUBii {Tint(6), 719468 Kint(13)} {Tint(5)}
-{ raviX__i_5 = raviX__i_6 - 719468LL; }
+{ raviX__i_5 = intop(-, raviX__i_6, 719468LL); }
 // RET {Tint(5)} {L1}
 {
  TValue *stackbase = ci->func;

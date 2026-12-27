@@ -65,9 +65,9 @@ P3 = minor divergence or diagnostic quality.
 | Bug-28 #312  | P1 | Swapping typed locals (`a, b = b, a`) loses a value | Fixed  |
 | Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Fixed  |
 | Bug-30 #328  | P2 | `@integer f()` and `@number f()` fail to compile | Fixed |
-| Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Open   |
-| Bug-32 #335  | P1 | Right shift of a negative constant gives a wrong result | Fixed, awaiting review |
-| Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Fixed, awaiting review |
+| Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Fixed, awaiting review |
+| Bug-32 #335  | P1 | Right shift of a negative constant gives a wrong result | Fixed |
+| Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Fixed |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -2702,7 +2702,9 @@ code treats as an integer.
 
 Found 2026-12-25 while investigating Bug-9; present at `1ad533ad`.
 
-Location: `ravicomp/src/codegen.c`, `emit_bin_ii`.
+Status: implemented, awaiting review. The description refers to the code before the fix.
+
+Location: `ravicomp/src/codegen.c`, `emit_bin_ii`, `emit_op_unmi_unmf` and `emit_bitop_ii`.
 
 Lua integers wrap around on overflow. The generated C adds signed integers directly, and
 signed overflow is undefined in C, so an optimising C compiler may assume that it does not
@@ -2717,11 +2719,51 @@ return a + 1 < a
 The interpreter converts to unsigned first (`intop`). Compiling the generated C with
 `-fwrapv` avoids the problem.
 
+Three operations of type `integer` are affected:
+
+- `+`, `-` and `*`, also in the index of a numeric `for` loop.
+- `-x`, when `x` is the smallest integer. After `if a < 0 then a = -a end`, gcc assumes that `a >= 0`.
+- `x >> y`, when `y` is the smallest integer, as the count is negated. No wrong result was seen.
+
+**Fix.** Generate `intop`, which the generated C already defines, for these operations:
+
+| Operation | Before | After |
+| --------- | ------ | ----- |
+| `a + b`   | `a + b` | `intop(+, a, b)` |
+| `-a`      | `-a`    | `intop(-, 0, a)` |
+| `a >> b`  | `luaV_shiftl(a, -(b))` | `luaV_shiftl(a, intop(-, 0, b))` |
+
+`-a` and `a * b` with operands of type `number` do not use `intop`. The other bitwise operators cannot overflow, and `//` and `%` call functions of the interpreter.
+
+`emit_op_unmi_unmf` has a branch for a result on the Lua stack, which leaves out the minus sign. The linearizer never generates this case. The branch is
+corrected together with the fix, as the same lines change.
+
+The alternative is to tell users to compile with `-fwrapv`. That needs no change to the code, but the result would still depend on an option that is easy to
+forget, and that MSVC does not have.
+
+Two similar places are left alone. The compiler itself adds constants as signed integers in `intarith` (`ast_simplify.c`), and the bytecode JIT generates signed
+operations. In both cases the results are correct: the values are not known when `intarith` is compiled, and MIR wraps around.
+
+**Results.**
+
+- A program with 1,304 results, most of them calculated from extreme values, was compiled ahead of time on Linux. Without the fix, gcc gives 2 wrong results with `-O1` and 3
+  with `-O2` and `-O3`, and clang 2 with `-O2`. With the fix all results are correct, with gcc from `-O0` to `-O3` and with clang `-O2`.
+- `-fsanitize=undefined` reports 13 places in that program without the fix, and none with it.
+- The speed of JIT compiled code does not change. With gcc `-O2`, four of five loops run at about the same speed. The fifth takes 0.32 s in place of 0.12 s, as gcc uses a
+  conditional jump, which is often mispredicted, in place of an instruction without a jump. gcc compiles plain C code in the same way.
+- The expected output of 15 existing tests changes, in 78 lines, all of them one of the three operations above.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN).
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/120_integer_overflow.lua`. The JIT gives the correct results without the fix as well, so the comparison of the generated C is what
+detects the fault. The same file fails without the fix, and passes with it, when it is compiled ahead of time with gcc or clang.
+
 ### Bug-32 P1 — Right shift of a negative constant gives a wrong result
 
 Found 2026-12-27 at commit `cdcfd6ea` while designing the fix for Bug-12.
 
-Status: implemented, awaiting review. The description refers to the code before the fix.
+Status: fixed. The description refers to the code before the fix.
 
 Location: `ravicomp/src/ast_simplify.c`, `luaV_shiftl`.
 
@@ -2761,7 +2803,7 @@ The left shift gives the same results as before, but a left shift of a negative 
 
 Found 2026-12-27 at commit `cdcfd6ea` while designing the fix for Bug-17.
 
-Status: implemented, awaiting review. The description refers to the code before the fix.
+Status: fixed. The description refers to the code before the fix.
 
 Location: `ravicomp/src/codegen.c`, `emit_op_cbr` and `emit_op_not`.
 

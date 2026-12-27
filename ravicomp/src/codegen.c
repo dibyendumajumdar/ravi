@@ -1923,6 +1923,14 @@ static int emit_bin_ii(Function *fn, Instruction *insn)
 		raviX_buffer_add_string(&fn->body, ")) / ((lua_Number)(");
 		emit_varname_or_constant(fn, get_operand(insn, 1));
 		raviX_buffer_add_string(&fn->body, "))");
+	} else if (insn->opcode == op_addii || insn->opcode == op_subii || insn->opcode == op_mulii) {
+		/* Lua integers wrap around on overflow, but signed overflow is undefined in C.
+		 * Like the interpreter, calculate as unsigned. */
+		raviX_buffer_add_fstring(&fn->body, "intop(%s, ", oper);
+		emit_varname_or_constant(fn, get_operand(insn, 0));
+		raviX_buffer_add_string(&fn->body, ", ");
+		emit_varname_or_constant(fn, get_operand(insn, 1));
+		raviX_buffer_add_string(&fn->body, ")");
 	} else {
 		emit_varname_or_constant(fn, get_operand(insn, 0));
 		raviX_buffer_add_fstring(&fn->body, " %s ", oper);
@@ -1953,7 +1961,7 @@ static int emit_bitop_ii(Function *fn, Instruction *insn)
 	if (insn->opcode == op_shlii)
 		raviX_buffer_add_string(&fn->body, ", ");
 	else if (insn->opcode == op_shrii)
-		raviX_buffer_add_string(&fn->body, ", -("); /* the operand may be a negative constant */
+		raviX_buffer_add_string(&fn->body, ", intop(-, 0, "); /* negate without overflow */
 	else {
 		handle_error(fn, "Unexpected opcode");
 		return -1;
@@ -2550,6 +2558,8 @@ static int emit_op_unmi_unmf(Function *fn, Instruction *insn)
 	int type = insn->opcode == op_unmi ? PSEUDO_TEMP_INT : PSEUDO_TEMP_FLT;
 	const char *setter = insn->opcode == op_unmi ? "setivalue" : "setfltvalue";
 	const char *getter = insn->opcode == op_unmi ? "ivalue" : "fltvalue";
+	/* the smallest integer cannot be negated without overflow, so calculate as unsigned */
+	const char *negate = insn->opcode == op_unmi ? "intop(-, 0, " : "-(";
 	raviX_buffer_add_string(&fn->body, "{\n");
 	if (operand->type != type && operand->type != PSEUDO_CONSTANT) {
 		raviX_buffer_add_string(&fn->body, " TValue *rb = ");
@@ -2559,24 +2569,25 @@ static int emit_op_unmi_unmf(Function *fn, Instruction *insn)
 	if (target->type == type) {
 		raviX_buffer_add_string(&fn->body, " ");
 		emit_varname(fn, target);
-		raviX_buffer_add_string(&fn->body, " = -");
-		if (operand->type != type && operand->type != PSEUDO_CONSTANT) {
-			raviX_buffer_add_fstring(&fn->body, "%s(rb)", getter);
-		} else {
-			emit_varname_or_constant(fn, operand);
-		}
-		raviX_buffer_add_string(&fn->body, ";\n");
-	} else if (target->type == PSEUDO_TEMP_ANY || target->type == PSEUDO_SYMBOL ||
-		   target->type == PSEUDO_LUASTACK) {
-		raviX_buffer_add_string(&fn->body, " TValue *ra = ");
-		emit_reg_accessor(fn, target, 0);
-		raviX_buffer_add_fstring(&fn->body, ";\n %s(ra, ", setter);
+		raviX_buffer_add_string(&fn->body, " = ");
+		raviX_buffer_add_string(&fn->body, negate);
 		if (operand->type != type && operand->type != PSEUDO_CONSTANT) {
 			raviX_buffer_add_fstring(&fn->body, "%s(rb)", getter);
 		} else {
 			emit_varname_or_constant(fn, operand);
 		}
 		raviX_buffer_add_string(&fn->body, ");\n");
+	} else if (target->type == PSEUDO_TEMP_ANY || target->type == PSEUDO_SYMBOL ||
+		   target->type == PSEUDO_LUASTACK) {
+		raviX_buffer_add_string(&fn->body, " TValue *ra = ");
+		emit_reg_accessor(fn, target, 0);
+		raviX_buffer_add_fstring(&fn->body, ";\n %s(ra, %s", setter, negate);
+		if (operand->type != type && operand->type != PSEUDO_CONSTANT) {
+			raviX_buffer_add_fstring(&fn->body, "%s(rb)", getter);
+		} else {
+			emit_varname_or_constant(fn, operand);
+		}
+		raviX_buffer_add_string(&fn->body, "));\n");
 	} else {
 		handle_error_bad_pseudo(fn, target, "Unexpected pseudo");
 		return -1;

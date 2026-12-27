@@ -111,7 +111,7 @@ raviX__i_3 = 11LL;
 // MOV {1 Kint(1)} {Tint(4)}
 raviX__i_4 = 1LL;
 // SUBii {Tint(2), Tint(4)} {Tint(2)}
-{ raviX__i_2 = raviX__i_2 - raviX__i_4; }
+{ raviX__i_2 = intop(-, raviX__i_2, raviX__i_4); }
 // BR {L2}
 goto L2;
 L1:
@@ -123,7 +123,7 @@ Lraise_error:
  return result;
 L2:
 // ADDii {Tint(2), Tint(4)} {Tint(2)}
-{ raviX__i_2 = raviX__i_2 + raviX__i_4; }
+{ raviX__i_2 = intop(+, raviX__i_2, raviX__i_4); }
 // BR {L3}
 goto L3;
 L3:
@@ -179,7 +179,7 @@ raviX__i_1 = raviX__i_2;
  raviX__i_7 = iptr[ukey];
 }
 // ADDii {Tint(0), Tint(7)} {Tint(6)}
-{ raviX__i_6 = raviX__i_0 + raviX__i_7; }
+{ raviX__i_6 = intop(+, raviX__i_0, raviX__i_7); }
 // MOVi {Tint(6)} {Tint(0)}
 raviX__i_0 = raviX__i_6;
 // BR {L2}

@@ -221,7 +221,7 @@ TValue *reg = cl->upvals[0]->v;
 raviX__i_1 = ivalue(reg);
 }
 // ADDii {Tint(1), 1 Kint(0)} {Tint(0)}
-{ raviX__i_0 = raviX__i_1 + 1LL; }
+{ raviX__i_0 = intop(+, raviX__i_1, 1LL); }
 // MOVi {Tint(0)} {Upval(0, Proc%1, a)}
 {
  TValue *dst_reg = cl->upvals[0]->v;

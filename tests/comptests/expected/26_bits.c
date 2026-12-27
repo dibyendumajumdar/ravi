@@ -279,7 +279,7 @@ goto L1;
 L10:
 // SHRii {local(a, 0), 1 Kint(1)} {Tint(1)}
 {
- raviX__i_1 = luaV_shiftl(ivalue(R(0)), -(1LL));
+ raviX__i_1 = luaV_shiftl(ivalue(R(0)), intop(-, 0, 1LL));
 }
 // RET {Tint(1)} {L1}
 {

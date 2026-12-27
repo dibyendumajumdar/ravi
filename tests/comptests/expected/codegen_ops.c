@@ -3371,7 +3371,7 @@ L0:
 // UNMi {local(a, 0)} {Tint(0)}
 {
  TValue *rb = R(0);
- raviX__i_0 = -ivalue(rb);
+ raviX__i_0 = intop(-, 0, ivalue(rb));
 }
 // RET {Tint(0)} {L1}
 {
@@ -3436,7 +3436,7 @@ L0:
 // UNMf {local(a, 0)} {Tflt(0)}
 {
  TValue *rb = R(0);
- raviX__f_0 = -fltvalue(rb);
+ raviX__f_0 = -(fltvalue(rb));
 }
 // RET {Tflt(0)} {L1}
 {
