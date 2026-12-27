@@ -608,6 +608,33 @@ of a block, and by a finalizer.
 Without the fix, more than 170 checks fail in each mode. With it, the test passes on Linux in
 Release, Debug with the address sanitizer, and Debug with `ltests`, and on Windows in Release.
 
+### Bug-9 P1 — A cast to `number` or `integer` changes the variable that is cast
+
+Found 2026-12-27 at commit `e86f47fd` while designing the fixes for #291 and #328.
+
+Status: open. No GitHub issue yet.
+
+Location: `src/lcode.c`, `code_type_assertion`; `OP_RAVI_TOFLT` and `OP_RAVI_TOINT` in `src/lvm.c`. JIT-compiled bytecode has the same fault.
+
+```lua
+local x: integer = 5
+local y = @number x
+return x + 1
+-- expected: 6     actual: 4617315517961601025
+```
+
+The same happens to a function parameter, and with `@integer` of a `number` variable: with `local x: number = 5.0`, after `local y = @integer x`, `x + 1.0` is
+1.0 instead of 6.0.
+
+**Cause.** The cast is generated for the register that holds the operand. If the operand is a local variable, that is the variable itself, and the
+instruction converts the value in place. The compiler still treats the variable as an `integer`, and generates instructions that do not check the type, so
+they read the bits of the float as an integer.
+
+A variable without a type is changed as well: after `@number x`, an `x` of 5 is 5.0. This does not lead to a wrong number, as such code checks the type, but
+`math.type(x)` and the output of `print(x)` change.
+
+The new compiler does not have the fault for variables of type `integer`, once #291 is fixed.
+
 ## GC and upvalue assessment
 
 The implementation is a hybrid, not an unchanged Lua 5.4 collector:

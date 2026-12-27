@@ -348,41 +348,41 @@ L13
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(3)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(45)} {T(2)}
 	MOV {local(f, 11)} {T(3)}
-	CALL {T(2), T(3), 2.5E0 Kflt(6)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), 2.5E0 Kflt(6)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1), '2.5' Ks(46)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(3)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(45)} {T(2)}
 	MOV {local(f, 11)} {T(3)}
-	CALL {T(2), T(3), 9.223372036854776E18 Kflt(7)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), 9.223372036854776E18 Kflt(7)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1), '2^63' Ks(47)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(3)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(45)} {T(2)}
 	MOV {local(f, 11)} {T(3)}
 	LOADGLOBAL {Upval(_ENV), 'math' Ks(4)} {T(4)}
 	GETsk {T(4), 'huge' Ks(48)} {T(4)}
-	CALL {T(2), T(3), T(4)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), T(4)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1), 'inf' Ks(49)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(3)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(45)} {T(2)}
 	MOV {local(f, 11)} {T(3)}
 	MOV {local(nan, 6)} {T(4)}
-	CALL {T(2), T(3), T(4)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), T(4)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1), 'nan' Ks(50)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(3)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(45)} {T(2)}
 	MOV {local(f, 11)} {T(3)}
-	CALL {T(2), T(3), '2' Ks(23)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), '2' Ks(23)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1), 'string' Ks(51)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(3)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(45)} {T(2)}
 	MOV {local(f, 11)} {T(3)}
-	CALL {T(2), T(3), nil} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), nil} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1), 'nil' Ks(52)} {T(0..), 1 Kint(0)}
 	BR {L8}
 L14
@@ -521,9 +521,7 @@ L0 (entry)
 L1 (exit)
 define Proc%15
 L0 (entry)
-	MOV {2 Kint(0)} {T(0)}
-	TOFLT {T(0)}
-	MOV {T(0)} {Tflt(0)}
+	MOVif {2 Kint(0)} {Tflt(0)}
 	RET {Tflt(0)} {L1}
 L1 (exit)
 define Proc%16

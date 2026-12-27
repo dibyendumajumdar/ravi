@@ -1625,7 +1625,7 @@ L13:
  dst_reg->tt_ = src_reg->tt_;
  dst_reg->value_.n = src_reg->value_.n;
 }
-// CALL {T(2), T(3), 3.5E0 Kflt(6)} {T(2..), 1 Kint(2)}
+// CALL {T(2), T(3), 3.5E0 Kflt(6)} {T(2), 1 Kint(2)}
  if (stackoverflow(L,4)) { luaD_growstack(L, 4); base = ci->u.l.base; }
 {
  TValue *dst_reg = R(30);
@@ -1645,7 +1645,7 @@ L13:
  }
  base = ci->u.l.base;
 }
-// NOT {T(2..)} {T(1)}
+// NOT {T(2)} {T(1)}
 {
  TValue *ra = R(27);
  TValue *rb = R(28);
@@ -2145,7 +2145,7 @@ base = ci->u.l.base;
  dst_reg->tt_ = src_reg->tt_;
  dst_reg->value_.n = src_reg->value_.n;
 }
-// CALL {T(2), T(3), 'x' Ks(6)} {T(2..), 1 Kint(2)}
+// CALL {T(2), T(3), 'x' Ks(6)} {T(2), 1 Kint(2)}
  if (stackoverflow(L,4)) { luaD_growstack(L, 4); base = ci->u.l.base; }
 {
  TValue *dst_reg = R(30);
@@ -2167,7 +2167,7 @@ base = ci->u.l.base;
  }
  base = ci->u.l.base;
 }
-// NOT {T(2..)} {T(1)}
+// NOT {T(2)} {T(1)}
 {
  TValue *ra = R(27);
  TValue *rb = R(28);
@@ -2295,7 +2295,7 @@ base = ci->u.l.base;
  dst_reg->tt_ = src_reg->tt_;
  dst_reg->value_.n = src_reg->value_.n;
 }
-// CALL {T(2), T(3), 'x' Ks(6)} {T(2..), 1 Kint(2)}
+// CALL {T(2), T(3), 'x' Ks(6)} {T(2), 1 Kint(2)}
  if (stackoverflow(L,4)) { luaD_growstack(L, 4); base = ci->u.l.base; }
 {
  TValue *dst_reg = R(30);
@@ -2317,7 +2317,7 @@ base = ci->u.l.base;
  }
  base = ci->u.l.base;
 }
-// NOT {T(2..)} {T(1)}
+// NOT {T(2)} {T(1)}
 {
  TValue *ra = R(27);
  TValue *rb = R(28);
@@ -2436,7 +2436,7 @@ base = ci->u.l.base;
  dst_reg->tt_ = src_reg->tt_;
  dst_reg->value_.n = src_reg->value_.n;
 }
-// CALL {T(2), T(3), 8 Kint(13)} {T(2..), 1 Kint(2)}
+// CALL {T(2), T(3), 8 Kint(13)} {T(2), 1 Kint(2)}
  if (stackoverflow(L,4)) { luaD_growstack(L, 4); base = ci->u.l.base; }
 {
  TValue *dst_reg = R(30);
@@ -2456,7 +2456,7 @@ base = ci->u.l.base;
  }
  base = ci->u.l.base;
 }
-// NOT {T(2..)} {T(1)}
+// NOT {T(2)} {T(1)}
 {
  TValue *ra = R(27);
  TValue *rb = R(28);
@@ -2584,7 +2584,7 @@ base = ci->u.l.base;
  raviV_op_newtable(L, ci, ra, 0, 0);
 base = ci->u.l.base;
 }
-// CALL {T(2), T(3), T(4)} {T(2..), 1 Kint(2)}
+// CALL {T(2), T(3), T(4)} {T(2), 1 Kint(2)}
  if (stackoverflow(L,4)) { luaD_growstack(L, 4); base = ci->u.l.base; }
  L->top = R(28) + 3;
 {
@@ -2600,7 +2600,7 @@ base = ci->u.l.base;
  }
  base = ci->u.l.base;
 }
-// NOT {T(2..)} {T(1)}
+// NOT {T(2)} {T(1)}
 {
  TValue *ra = R(27);
  TValue *rb = R(28);
@@ -2854,7 +2854,7 @@ base = ci->u.l.base;
  dst_reg->tt_ = src_reg->tt_;
  dst_reg->value_.n = src_reg->value_.n;
 }
-// CALL {T(2), T(3), 'abc' Ks(7)} {T(2..), 1 Kint(2)}
+// CALL {T(2), T(3), 'abc' Ks(7)} {T(2), 1 Kint(2)}
  if (stackoverflow(L,4)) { luaD_growstack(L, 4); base = ci->u.l.base; }
 {
  TValue *dst_reg = R(30);
@@ -2876,7 +2876,7 @@ base = ci->u.l.base;
  }
  base = ci->u.l.base;
 }
-// NOT {T(2..)} {T(1)}
+// NOT {T(2)} {T(1)}
 {
  TValue *ra = R(27);
  TValue *rb = R(28);

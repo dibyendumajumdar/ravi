@@ -361,8 +361,8 @@ L2
 	SUB {T(2), local(v, 1)} {T(1)}
 	MOV {local(self, 0)} {T(3)}
 	GETsk {local(self, 0), 'getLimit' Ks(1)} {T(4)}
-	CALL {T(4), T(3)} {T(4..), 1 Kint(0)}
-	UNM {T(4..)} {T(2)}
+	CALL {T(4), T(3)} {T(4), 1 Kint(0)}
+	UNM {T(4)} {T(2)}
 	LE {T(1), T(2)} {T(0)}
 	CBR {T(0)} {L3, L4}
 L3

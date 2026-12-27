@@ -382,8 +382,8 @@ L0 (entry)
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(1)} {T(2)}
 	MOV {local(f, 1)} {T(3)}
-	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	MOV {local(what, 0)} {T(3)}
 	CONCAT {T(3), ': expected an error' Ks(2)} {T(2)}
 	CALL {T(0), T(1), T(2)} {T(0..), 1 Kint(0)}

@@ -52,7 +52,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-15 #288 | P3 | Large decimal integer literals become floats | Fixed  |
 | Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Open   |
 | Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Open   |
-| Bug-18 #291 | P3 | `@number` cast of an integer-typed expression fails to compile | Open   |
+| Bug-18 #291 | P3 | `@number` cast of an integer-typed expression fails to compile | Fixed, awaiting review |
 | Bug-19 #295 | P1 | Local values are read too late in return lists and call arguments | Fixed  |
 | Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed  |
 | Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed  |
@@ -64,7 +64,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-27 #309  | P2 | A typed array constructor rejects values that need conversion | Fixed  |
 | Bug-28 #312  | P1 | Swapping typed locals (`a, b = b, a`) loses a value | Fixed  |
 | Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Fixed  |
-| Bug-30 #328  | P2 | `@integer f()` and `@number f()` fail to compile | Open   |
+| Bug-30 #328  | P2 | `@integer f()` and `@number f()` fail to compile | Fixed, awaiting review |
 | Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
@@ -1513,6 +1513,22 @@ rejected at compile time (`local x = 5.0 local y: integer = @integer x` →
 "Cannot convert type to integer"). This may be intended, but it differs from
 the interpreter, where the first of these succeeds.
 
+Status: implemented, awaiting review. The description above refers to the code before the fix.
+The fix is described together with the fix for Bug-30, under Bug-30.
+
+A cast can also give wrong values. If the integer variable is captured by a closure, it is held in a Lua register, so the code
+compiles, but `TOFLT` converts the variable itself:
+
+```lua
+local x: integer = 5
+local function q() return x end
+local y = @number x
+return y, q(), x // 2
+-- expected: 5.0  5  2     compiled: 5.0  5  4617315517961601024
+```
+
+The interpreter has a similar bug, see Bug-9 in `INTERPRETER_REVIEW.md`.
+
 ### Bug-19 P1 — Local values are read too late in return lists and call arguments
 
 Locations: `ravicomp/src/linearizer.c`, `linearize_symbol_expression`,
@@ -2601,6 +2617,48 @@ return x
 It also fails in arithmetic, as an array index, as a `for` loop bound and in a multiple
 assignment. Writing `@integer(f())` works, and so do `@integer t[1]` and
 `local x: integer = f()`.
+
+Status: implemented, awaiting review. The description above refers to the code before the fix.
+
+The other unary operators have the same cause, but give wrong values instead of an error. They keep the range, so more than one
+value is used where the operator must give one:
+
+```lua
+local function s() return 'a', 'b' end
+local a, b = @string s()
+return a, b
+-- interpreter: a  nil     compiled: a  b
+```
+
+`@table`, `@closure`, `@integer[]`, `@number[]` and `@type` casts are affected in the same way.
+
+**Cause.** `linearize_unary_operator` (`ravicomp/src/linearizer.c`) uses the result of a call as it is. The result is a range of registers, as
+a call can return several values. Other users of a single value, such as `and` and `or`, first call `convert_range_to_temp`.
+
+For Bug-18, the operand of `@number` is always cast with `TOFLT`, which converts a Lua value in place. A variable or expression of type `integer` is
+usually held in a C variable (`Tint`), which cannot be converted in place. If it is a Lua register, `TOFLT` stores a float in a variable that the rest of the
+code treats as an integer.
+
+**Fix**, in `linearize_unary_operator`:
+
+1. If the operand is a range, it calls `convert_range_to_temp`. This applies to all unary operators.
+2. For `@number` with an operand of type `integer`, it uses `MOVif` to move the value to the result, which converts it. `MOVif` is already used for
+   `local y: number = x`. The operand is not changed.
+
+**Not changed.** `@integer` of an expression of type `number` is still rejected at compile time (see Bug-18). The interpreter accepts it.
+
+**Results.**
+
+- 104 snippets with casts were run in the interpreter and compiled. Before, 75 gave different results, and now 19 do. Ten of these are Bug-9 in
+  `INTERPRETER_REVIEW.md`, where the compiled result is the correct one. The other nine are not caused by these bugs: code that both reject with different
+  messages, or that only one accepts, such as casts of constants, `@integer` of a `number`, and a `for` loop with float bounds.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN), and fails without the fixes.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+- Six expected files of `test_codegen.lua` change. In five, only the notation differs: the result of a call used by a unary operator is `T(4)`, not
+  `T(4..)`. In `87_integer_conversion.ir`, a `MOV` and `TOFLT` of an integer upvalue also become one `MOVif`.
+
+**Tests.** `tests/comptests/inputs/114_casts.lua`.
 
 ### Bug-31 P3 — Integer overflow is undefined behaviour in AOT builds
 

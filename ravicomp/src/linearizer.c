@@ -799,6 +799,8 @@ static Pseudo *linearize_unary_operator(Proc *proc, AstNode *node)
 	}
 
 	Pseudo *subexpr = linearize_expression(proc, node->unary_expr.expr);
+	if (subexpr->type == PSEUDO_RANGE)
+		convert_range_to_temp(subexpr); // unary operators only take the first value of a function call
 
 	enum opcode targetop = op_nop;
 	switch (op) {
@@ -821,6 +823,14 @@ static Pseudo *linearize_unary_operator(Proc *proc, AstNode *node)
 		targetop = subexpr_type != RAVI_TNUMINT ? op_toint : op_nop;
 		break;
 	case UNOPR_TO_NUMBER:
+		if (subexpr_type == RAVI_TNUMINT) {
+			/* The operand is known to be an integer. It must not be converted in place as it may be a variable
+			 * of integer type.
+			 */
+			instruct_move(proc, op_movif, reserved, subexpr, node->line_number);
+			free_temp_pseudo(proc, subexpr, false);
+			return reserved;
+		}
 		targetop = subexpr_type != RAVI_TNUMFLT ? op_toflt : op_nop;
 		break;
 	case UNOPR_TO_CLOSURE:

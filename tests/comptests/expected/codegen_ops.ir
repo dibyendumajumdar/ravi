@@ -169,8 +169,8 @@ L13
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(5)} {T(2)}
 	MOV {local(mov_fi, 12)} {T(3)}
-	CALL {T(2), T(3), 3.5E0 Kflt(6)} {T(2..), 1 Kint(2)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), 3.5E0 Kflt(6)} {T(2), 1 Kint(2)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
 	CLOSURE {Proc%15} {T(0)}
 	MOV {T(0)} {local(get, 13)}
@@ -221,8 +221,8 @@ L13
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(5)} {T(2)}
 	MOV {local(iaput, 17)} {T(3)}
-	CALL {T(2), T(3), 'x' Ks(6)} {T(2..), 1 Kint(2)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), 'x' Ks(6)} {T(2), 1 Kint(2)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
 	CLOSURE {Proc%20} {T(0)}
 	MOV {T(0)} {local(faput, 18)}
@@ -235,8 +235,8 @@ L13
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(5)} {T(2)}
 	MOV {local(faput, 18)} {T(3)}
-	CALL {T(2), T(3), 'x' Ks(6)} {T(2..), 1 Kint(2)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), 'x' Ks(6)} {T(2), 1 Kint(2)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
 	CLOSURE {Proc%21} {T(0)}
 	MOV {T(0)} {local(to_closure, 19)}
@@ -249,8 +249,8 @@ L13
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(5)} {T(2)}
 	MOV {local(to_closure, 19)} {T(3)}
-	CALL {T(2), T(3), 8 Kint(13)} {T(2..), 1 Kint(2)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), 8 Kint(13)} {T(2), 1 Kint(2)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
 	CLOSURE {Proc%23} {T(0)}
 	MOV {T(0)} {local(to_string, 20)}
@@ -263,8 +263,8 @@ L13
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(5)} {T(2)}
 	MOV {local(to_string, 20)} {T(3)}
 	NEWTABLE {T(4)}
-	CALL {T(2), T(3), T(4)} {T(2..), 1 Kint(2)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), T(4)} {T(2), 1 Kint(2)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
 	LOADGLOBAL {Upval(_ENV), 'debug' Ks(8)} {T(0)}
 	GETsk {T(0), 'getregistry' Ks(9)} {T(0)}
@@ -291,8 +291,8 @@ L13
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(5)} {T(2)}
 	MOV {local(to_type, 21)} {T(3)}
-	CALL {T(2), T(3), 'abc' Ks(7)} {T(2..), 1 Kint(2)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), 'abc' Ks(7)} {T(2), 1 Kint(2)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(2)}
 	CLOSURE {Proc%25} {T(0)}
 	MOV {T(0)} {local(embedded_C, 22)}

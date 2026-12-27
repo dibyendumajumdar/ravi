@@ -197,8 +197,8 @@ L3
 	CALL {T(0), T(1..)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	MOV {local(tryme, 4)} {T(2)}
-	CALL {T(2), 2 Kint(4), 1 Kint(0)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), 2 Kint(4), 1 Kint(0)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'print' Ks(1)} {T(0)}
 	CALL {T(0), 'Test 15 OK' Ks(18)} {T(0..), 1 Kint(0)}
@@ -284,8 +284,8 @@ L3
 	MOV {local(y, 5)} {T(2)}
 	MOV {local(x, 4)} {T(3)}
 	CALL {T(3), true} {T(3..), -1 Kint(7)}
-	CALL {T(2), T(3..)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3..)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'print' Ks(1)} {T(0)}
 	CALL {T(0), 'Test 23 OK' Ks(26)} {T(0..), 1 Kint(0)}
@@ -685,16 +685,16 @@ L3
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(f, 6)} {T(3)}
-	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	CLOSURE {Proc%65} {T(0)}
 	MOV {T(0)} {local(f, 7)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(f, 7)} {T(3)}
-	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'print' Ks(1)} {T(0)}
 	CALL {T(0), 'Test 45 OK' Ks(58)} {T(0..), 1 Kint(0)}
@@ -739,8 +739,8 @@ L3
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(do_test_intarray_as_table, 5)} {T(3)}
-	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'print' Ks(1)} {T(0)}
 	CALL {T(0), 'Test 52 OK' Ks(65)} {T(0..), 1 Kint(0)}
@@ -922,8 +922,8 @@ L15
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(f, 7)} {T(3)}
-	CALL {T(2), T(3), 'hello' Ks(86)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), 'hello' Ks(86)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'print' Ks(1)} {T(0)}
 	CALL {T(0), 'Test 62 OK' Ks(87)} {T(0..), 1 Kint(0)}
@@ -1221,8 +1221,8 @@ L26
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 6)} {T(3)}
-	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	CLOSE {local(y, 5)}
 	BR {L24}
@@ -1256,8 +1256,8 @@ L30
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 6)} {T(3)}
-	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	BR {L28}
 L31
@@ -1314,8 +1314,8 @@ L37
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 6)} {T(3)}
-	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	CLOSE {local(y, 5)}
 	BR {L35}
@@ -1369,8 +1369,8 @@ L41
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 6)} {T(3)}
-	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	BR {L39}
 L42
@@ -1425,8 +1425,8 @@ L45
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 6)} {T(3)}
-	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	CLOSE {local(y, 5)}
 	BR {L43}
@@ -1464,8 +1464,8 @@ L49
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 6)} {T(3)}
 	MOV {local(y, 5)} {T(4)}
-	CALL {T(2), T(3), T(4)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), T(4)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	BR {L47}
 L50
@@ -1541,26 +1541,26 @@ L58
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 4)} {T(3)}
-	CALL {T(2), T(3), 1.5E0 Kflt(14), 2 Kint(4)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), 1.5E0 Kflt(14), 2 Kint(4)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 4)} {T(3)}
-	CALL {T(2), T(3), '1.5' Ks(41), 2 Kint(4)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), '1.5' Ks(41), 2 Kint(4)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 4)} {T(3)}
-	CALL {T(2), T(3), false, 2 Kint(4)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), false, 2 Kint(4)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 4)} {T(3)}
-	CALL {T(2), T(3), nil, 2 Kint(4)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), nil, 2 Kint(4)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'print' Ks(1)} {T(0)}
 	CALL {T(0), 'Test 101 OK' Ks(138)} {T(0..), 1 Kint(0)}
@@ -1574,20 +1574,20 @@ L58
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 4)} {T(3)}
-	CALL {T(2), T(3), '1.5' Ks(41), 2 Kint(4)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), '1.5' Ks(41), 2 Kint(4)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 4)} {T(3)}
-	CALL {T(2), T(3), false, 2 Kint(4)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), false, 2 Kint(4)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 4)} {T(3)}
-	CALL {T(2), T(3), nil, 2 Kint(4)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), nil, 2 Kint(4)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'print' Ks(1)} {T(0)}
 	CALL {T(0), 'Test 102 OK' Ks(139)} {T(0..), 1 Kint(0)}
@@ -1620,8 +1620,8 @@ L61
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(0)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 6)} {T(3)}
-	CALL {T(2), T(3)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	CLOSE {local(y, 5)}
 	BR {L59}
@@ -1658,8 +1658,8 @@ L65
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(57)} {T(2)}
 	MOV {local(x, 6)} {T(3)}
 	MOV {local(y, 5)} {T(4)}
-	CALL {T(2), T(3), T(4)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), T(4)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	BR {L63}
 L66
@@ -3851,8 +3851,8 @@ L0 (entry)
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(4)} {T(2)}
 	GETsk {local(debug, 0), 'upvalueid' Ks(3)} {T(3)}
 	MOV {local(foo1, 1)} {T(4)}
-	CALL {T(2), T(3), T(4), 3 Kint(1)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), T(4), 3 Kint(1)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(2)} {T(0)}
 	GETsk {local(debug, 0), 'upvalueid' Ks(3)} {T(2)}
@@ -3966,48 +3966,48 @@ L5
 	GETsk {local(debug, 0), 'upvaluejoin' Ks(5)} {T(3)}
 	MOV {local(foo1, 1)} {T(4)}
 	MOV {local(foo2, 2)} {T(5)}
-	CALL {T(2), T(3), T(4), 3 Kint(1), T(5), 1 Kint(0)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), T(4), 3 Kint(1), T(5), 1 Kint(0)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(2)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(4)} {T(2)}
 	GETsk {local(debug, 0), 'upvaluejoin' Ks(5)} {T(3)}
 	MOV {local(foo1, 1)} {T(4)}
 	MOV {local(foo2, 2)} {T(5)}
-	CALL {T(2), T(3), T(4), 1 Kint(0), T(5), 3 Kint(1)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), T(4), 1 Kint(0), T(5), 3 Kint(1)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(2)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(4)} {T(2)}
 	GETsk {local(debug, 0), 'upvaluejoin' Ks(5)} {T(3)}
 	MOV {local(foo1, 1)} {T(4)}
 	MOV {local(foo2, 2)} {T(5)}
-	CALL {T(2), T(3), T(4), 0 Kint(10), T(5), 1 Kint(0)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), T(4), 0 Kint(10), T(5), 1 Kint(0)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(2)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(4)} {T(2)}
 	GETsk {local(debug, 0), 'upvaluejoin' Ks(5)} {T(3)}
 	LOADGLOBAL {Upval(_ENV), 'print' Ks(6)} {T(4)}
 	MOV {local(foo2, 2)} {T(5)}
-	CALL {T(2), T(3), T(4), 1 Kint(0), T(5), 1 Kint(0)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), T(4), 1 Kint(0), T(5), 1 Kint(0)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(2)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(4)} {T(2)}
 	GETsk {local(debug, 0), 'upvaluejoin' Ks(5)} {T(3)}
 	NEWTABLE {T(4)}
 	MOV {local(foo2, 2)} {T(5)}
-	CALL {T(2), T(3), T(4), 1 Kint(0), T(5), 1 Kint(0)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), T(4), 1 Kint(0), T(5), 1 Kint(0)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	LOADGLOBAL {Upval(_ENV), 'assert' Ks(2)} {T(0)}
 	LOADGLOBAL {Upval(_ENV), 'pcall' Ks(4)} {T(2)}
 	GETsk {local(debug, 0), 'upvaluejoin' Ks(5)} {T(3)}
 	MOV {local(foo1, 1)} {T(4)}
 	LOADGLOBAL {Upval(_ENV), 'print' Ks(6)} {T(5)}
-	CALL {T(2), T(3), T(4), 1 Kint(0), T(5), 1 Kint(0)} {T(2..), 1 Kint(0)}
-	NOT {T(2..)} {T(1)}
+	CALL {T(2), T(3), T(4), 1 Kint(0), T(5), 1 Kint(0)} {T(2), 1 Kint(0)}
+	NOT {T(2)} {T(1)}
 	CALL {T(0), T(1)} {T(0..), 1 Kint(0)}
 	RET {L1}
 define Proc%121
