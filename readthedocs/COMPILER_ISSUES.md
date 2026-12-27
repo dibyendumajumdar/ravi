@@ -46,12 +46,12 @@ P3 = minor divergence or diagnostic quality.
 | Bug-9 #282  | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends | Open   |
 | Bug-10 #283 | P2 | Constant-folded infinity and NaN are emitted as identifiers | Fixed  |
 | Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Fixed  |
-| Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Open   |
+| Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Fixed, awaiting review |
 | Bug-13 #286 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) | Fixed  |
 | Bug-14 #287 | P1 | Local `_ENV` uses the wrong register; string key on a typed array uses the wrong instruction | Fixed   |
 | Bug-15 #288 | P3 | Large decimal integer literals become floats | Fixed  |
-| Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Open   |
-| Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Open   |
+| Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Fixed, awaiting review |
+| Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Fixed, awaiting review |
 | Bug-18 #291 | P3 | `@number` cast of an integer-typed expression fails to compile | Fixed |
 | Bug-19 #295 | P1 | Local values are read too late in return lists and call arguments | Fixed  |
 | Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed  |
@@ -66,6 +66,8 @@ P3 = minor divergence or diagnostic quality.
 | Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Fixed  |
 | Bug-30 #328  | P2 | `@integer f()` and `@number f()` fail to compile | Fixed |
 | Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Open   |
+| Bug-32       | P1 | Right shift of a negative constant gives a wrong result | Open   |
+| Bug-33       | P2 | A typed number used as a condition fails to compile | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -1265,6 +1267,8 @@ the interpreter; the full `tests/run_tests.sh` passes on Release.
 
 ### Bug-12 P2 — Negative constant shift count emits invalid C
 
+Status: implemented, awaiting review. The description refers to the code before the fix.
+
 Location: `ravicomp/src/codegen.c` lines 1786–1791. `op_shrii` is emitted as
 `luaV_shiftl(x, -<operand>)`; with a negative constant operand this produces
 `--4`.
@@ -1277,6 +1281,16 @@ return a >> -4
 ```
 
 `a << -4`, and shifts by ±63 / ±64 or by a variable count, are correct.
+
+The entry is about `emit_bitop_ii`, whose lines have moved since. Other operand kinds are not affected: for a variable the text is `-x`.
+
+**Fix.** `emit_bitop_ii`: for `op_shrii`, put the count in parentheses: `luaV_shiftl(x, -(-4LL))`. The code for `op_shlii` does not change.
+
+**Results.** `x >> n` and `x << n` match the interpreter for five values of `x` and constant counts from `math.mininteger` to `math.maxinteger`. In
+`test_codegen.lua` one line of `expected/26_bits.c` changes, from `-1LL` to `-(1LL)`.
+
+**Tests.** `tests/comptests/inputs/115_constant_shift_count.lua` passes on Windows (Release) and Linux (Release and Debug/ASAN), and fails without the fix. The full `tests/run_tests.sh` passes on
+Windows and Linux in Release, and `tests/comptests/test.lua` on Linux in Debug/ASAN with no ASAN reports.
 
 ### Bug-13 P2 — Out-of-bounds read in chibicc `C_equal` (ASAN)
 
@@ -1478,13 +1492,26 @@ Tests: `tests/comptests/inputs/100_large_integer_literals.lua`.
 
 ### Bug-16 P3 — `\u{XXX}` escape is rejected by the lexer
 
+Status: implemented, awaiting review. The description refers to the code before the fix.
+
 Location: `ravicomp/src/lexer.c:757` (`case 'u'` is commented out).
 
 ```lua
 return "\u{48}"   -- input(1): invalid escape sequence near '"\u'
 ```
 
+**Fix.** Enable the code for `\u` that is commented out in `lexer.c`, which comes from Lua, and add the function that it needs to encode a value as
+UTF-8. That function is a copy of `luaO_utf8esc` in `src/lobject.c`, as the compiler does not link to the Ravi library. The commented out code accepts values up
+to `10FFFF`. The interpreter accepts values up to `7FFFFFFF`, as Lua 5.4 does, so the limit is changed to match.
+
+**Results.** 58 snippets with valid and invalid escapes give the same string, or are rejected, as in the interpreter.
+
+**Tests.** `tests/comptests/inputs/116_utf8_escape.lua` passes on Windows (Release) and Linux (Release and Debug/ASAN), and fails without the fix. The full `tests/run_tests.sh` passes on
+Windows and Linux in Release, and `tests/comptests/test.lua` on Linux in Debug/ASAN with no ASAN reports.
+
 ### Bug-17 P3 — Constant `1//0` and `1%0` are compile-time errors
+
+Status: implemented, awaiting review. The description refers to the code before the fix.
 
 Location: `ravicomp/src/ast_simplify.c` constant folding.
 
@@ -1496,6 +1523,17 @@ return 1 % 0    -- compiled: "attempt to perform 'n%%0'", chunk does not compile
 The interpreter loads the chunk and raises at run time, so the error can be
 caught by `pcall` or never reached. The second message also contains a stray
 `%%`.
+
+**Fix.** `luaO_rawarith`: do not fold `//` and `%` of two integers if the second is 0. The compiler then generates the same code as for variables, which
+raises the error when it is executed. The interpreter does the same, see `validop` in `src/lcode.c`. The function that raised the error at compile time, with the
+stray `%%`, is then no longer reached. Division of floats by 0 is still folded, as it is not an error.
+
+**Results.** Constant divisions by 0 in 19 snippets give the same error as the interpreter, or none if they are not executed. The message has
+no source line, see Lim-4. One case still fails to compile: `while 1 // 0 do end`. This is Bug-33.
+
+**Tests.** `tests/comptests/inputs/117_constant_division_by_zero.lua` passes on Windows (Release) and Linux (Release and Debug/ASAN), and fails without the
+fix. The full `tests/run_tests.sh` passes on
+Windows and Linux in Release, and `tests/comptests/test.lua` on Linux in Debug/ASAN with no ASAN reports.
 
 ### Bug-18 P3 — `@number` cast of an integer-typed expression fails to compile
 
@@ -2678,6 +2716,44 @@ return a + 1 < a
 
 The interpreter converts to unsigned first (`intop`). Compiling the generated C with
 `-fwrapv` avoids the problem.
+
+### Bug-32 P1 — Right shift of a negative constant gives a wrong result
+
+Found 2026-12-27 at commit `cdcfd6ea` while designing the fix for Bug-12.
+
+Status: open. No GitHub issue yet.
+
+Location: `ravicomp/src/ast_simplify.c`, `luaV_shiftl`.
+
+```lua
+return -1 >> 1
+-- interpreter: 9223372036854775807     compiled: -1
+```
+
+A left shift by a negative count, such as `-8 << -1`, has the same fault. Only expressions of constants are affected. With a variable, as in `x >> 1`, the result is
+correct.
+
+**Cause.** In Lua a right shift fills the free bits with zeros. The function that calculates constant expressions shifts a signed integer, which copies the sign bit.
+The interpreter converts to unsigned first.
+
+### Bug-33 P2 — A typed number used as a condition fails to compile
+
+Found 2026-12-27 at commit `cdcfd6ea` while designing the fix for Bug-17.
+
+Status: open. No GitHub issue yet.
+
+Location: `ravicomp/src/codegen.c`, `emit_op_cbr`.
+
+```lua
+local x: integer = 4
+if x then return 1 end
+-- interpreter: 1     compiled: "emit_op_cbr: Unexpected pseudo: Tint(0)", chunk does not compile
+```
+
+The same happens with `x + 1`, `-x`, `#t`, an element of an `integer[]`, expressions of type `number`, and in `while`. `not (x + 1)` fails to compile as well.
+`x + 1 and 5` and `x + 1 or 5` are correct.
+
+**Cause.** `emit_op_cbr` has no case for a value that is held in a C variable of type integer or float. Such a value is always true.
 
 ## Limitations not listed in `ravi-compiler.rst`
 

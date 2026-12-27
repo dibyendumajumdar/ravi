@@ -668,7 +668,7 @@ The error for a failed cast of a local variable in interpreted code starts with 
 
 Found 2026-12-27 at commit `fa8a846d` while designing the fix for Bug-9.
 
-Status: implemented, awaiting review. The description below refers to the code before the fix.
+Status: fixed. The description below refers to the code before the fix.
 
 Location: `src/lcode.c`, `code_type_assertion` and `check_valid_store`; `src/lparser.c`, `ravi_typecheck`.
 
@@ -739,6 +739,40 @@ compile time, and are now accepted and checked at run time. `x = a or 10`, with 
   Debug/ASAN with no ASAN reports.
 
 **Tests.** `tests/language/bug10_and_or_types.lua`, run by `tests/run_tests.sh` with the JIT disabled and enabled.
+
+### Bug-11 P1 — An expression of known type used as a condition overwrites a local variable
+
+Found 2026-12-27 at commit `cdcfd6ea`. It is older than the fixes for Bug-9 and Bug-10.
+
+Status: open. No GitHub issue yet.
+
+Location: `src/lcode.c`, `luaK_goiftrue`; used by `if`, `while`, `repeat ... until` and `and`. JIT-compiled bytecode has the same fault.
+
+```lua
+local x: integer = 5
+if x + 1 then
+  return x
+end
+-- expected: 5     actual: 6
+```
+
+The variable that is overwritten is the first local variable of the function, whatever its type. If it is an array, Ravi crashes:
+
+```lua
+local a: integer[], x: integer = {7}, 5
+if x + 1 then
+  return a[1]
+end
+-- expected: 7     actual: crash
+```
+
+**Cause.** A value of type `integer` or `number` is always true, so Ravi omits the test and the jump. The instruction that calculates the value was already
+generated, but its target register is normally set when the test is generated. It keeps its initial value, register 0, which is the first local variable.
+
+Lua omits the test only for constants, for which there is no instruction. The check of the type was added in Ravi. `luaK_goiffalse` has the same check, for
+values that are always false.
+
+The new compiler does not have this fault, but does not compile such conditions, see Bug-33 in `COMPILER_ISSUES.md`.
 
 ## GC and upvalue assessment
 

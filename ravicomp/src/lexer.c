@@ -675,30 +675,56 @@ static int readhexaesc(LexerState *ls)
 	return r;
 }
 
-// static unsigned long readutf8esc (LexerState *ls) {
-//	unsigned long r;
-//	int i = 4;  /* chars to be removed: '\', 'u', '{', and first digit */
-//	save_and_next(ls);  /* skip 'u' */
-//	esccheck(ls, ls->current == '{', "missing '{'");
-//	r = gethexa(ls);  /* must have at least one digit */
-//	while ((save_and_next(ls), lisxdigit(ls->current))) {
-//		i++;
-//		r = (r << 4) + luaO_hexavalue(ls->current);
-//		esccheck(ls, r <= 0x10FFFF, "UTF-8 value too large");
-//	}
-//	esccheck(ls, ls->current == '}', "missing '}'");
-//	next(ls);  /* skip '}' */
-//	raviX_buffer_remove(ls->buff, i);  /* remove saved chars from buffer */
-//	return r;
-//}
-//
-//
-// static void utf8esc (LexerState *ls) {
-//	char buff[UTF8BUFFSZ];
-//	int n = luaO_utf8esc(buff, readutf8esc(ls));
-//	for (; n > 0; n--)  /* add 'buff' to string */
-//		save(ls, buff[UTF8BUFFSZ - n]);
-//}
+/* Size of buffer for 'utf8esc' function */
+#define UTF8BUFFSZ 8
+
+/*
+** Encodes 'x' as UTF-8, written backwards from the end of 'buff'.
+** Returns the number of bytes.
+*/
+static int encode_utf8(char *buff, unsigned long x)
+{
+	int n = 1; /* number of bytes put in buffer (backwards) */
+	assert(x <= 0x7FFFFFFFu);
+	if (x < 0x80) /* ascii? */
+		buff[UTF8BUFFSZ - 1] = (char)x;
+	else {				 /* need continuation bytes */
+		unsigned int mfb = 0x3f; /* maximum that fits in first byte */
+		do {			 /* add continuation bytes */
+			buff[UTF8BUFFSZ - (n++)] = (char)(0x80 | (x & 0x3f));
+			x >>= 6;					  /* remove added bits */
+			mfb >>= 1;					  /* now there is one less bit available in first byte */
+		} while (x > mfb);					  /* still needs continuation byte? */
+		buff[UTF8BUFFSZ - n] = (char)((~mfb << 1) | x); /* add first byte */
+	}
+	return n;
+}
+
+static unsigned long readutf8esc(LexerState *ls)
+{
+	unsigned long r;
+	int i = 4;	   /* chars to be removed: '\\', 'u', '{', and first digit */
+	save_and_next(ls); /* skip 'u' */
+	esccheck(ls, ls->current == '{', "missing '{'");
+	r = gethexa(ls); /* must have at least one digit */
+	while ((save_and_next(ls), lisxdigit(ls->current))) {
+		i++;
+		esccheck(ls, r <= (0x7FFFFFFFu >> 4), "UTF-8 value too large");
+		r = (r << 4) + luaO_hexavalue(ls->current);
+	}
+	esccheck(ls, ls->current == '}', "missing '}'");
+	next(ls);			  /* skip '}' */
+	raviX_buffer_remove(ls->buff, i); /* remove saved chars from buffer */
+	return r;
+}
+
+static void utf8esc(LexerState *ls)
+{
+	char buff[UTF8BUFFSZ];
+	int n = encode_utf8(buff, readutf8esc(ls));
+	for (; n > 0; n--) /* add 'buff' to string */
+		save(ls, buff[UTF8BUFFSZ - n]);
+}
 
 static int readdecesc(LexerState *ls)
 {
@@ -753,8 +779,9 @@ static void read_string(LexerState *ls, int del, SemInfo *seminfo)
 			case 'x':
 				c = readhexaesc(ls);
 				goto read_save;
-			// TODO - FIXME
-			// case 'u': utf8esc(ls);  goto no_save;
+			case 'u':
+				utf8esc(ls);
+				goto no_save;
 			case '\n':
 			case '\r':
 				inclinenumber(ls);

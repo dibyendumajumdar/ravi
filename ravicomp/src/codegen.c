@@ -1951,13 +1951,13 @@ static int emit_bitop_ii(Function *fn, Instruction *insn)
 	if (insn->opcode == op_shlii)
 		raviX_buffer_add_string(&fn->body, ", ");
 	else if (insn->opcode == op_shrii)
-		raviX_buffer_add_string(&fn->body, ", -");
+		raviX_buffer_add_string(&fn->body, ", -("); /* the operand may be a negative constant */
 	else {
 		handle_error(fn, "Unexpected opcode");
 		return -1;
 	}
 	emit_varname_or_constant(fn, get_operand(insn, 1));
-	raviX_buffer_add_string(&fn->body, ")");
+	raviX_buffer_add_string(&fn->body, insn->opcode == op_shrii ? "))" : ")");
 	if (target->type == PSEUDO_TEMP_FLT || target->type == PSEUDO_TEMP_INT || target->type == PSEUDO_TEMP_BOOL) {
 		raviX_buffer_add_string(&fn->body, ";\n}\n");
 	} else {

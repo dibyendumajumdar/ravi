@@ -356,6 +356,8 @@ static int luaO_rawarith(CompilerState *compiler_state, int op, const LiteralExp
 		lua_Number n1;
 		lua_Number n2;
 		if (ttisinteger(p1) && ttisinteger(p2)) {
+			if ((op == BINOPR_IDIV || op == BINOPR_MOD) && ivalue(p2) == 0)
+				return 0; /* division by 0 must raise the error at run time */
 			setivalue(res, intarith(compiler_state, op, ivalue(p1), ivalue(p2)));
 			return 1;
 		} else if (tonumberns(p1, n1) && tonumberns(p2, n2)) {
