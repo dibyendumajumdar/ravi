@@ -617,17 +617,20 @@ static C_Type *func_params(C_Parser *parser, C_Token **rest, C_Token *tok, C_Typ
     ty2 = declarator(parser, &tok, tok, ty2);
 
     C_Token *name = ty2->name;
+    C_Token *name_pos = ty2->name_pos;
 
     if (ty2->kind == TY_ARRAY) {
       // "array of T" is converted to "pointer to T" only in the parameter
       // context. For example, *argv[] is converted to **argv by this.
       ty2 = C_pointer_to(parser, ty2->base);
       ty2->name = name;
+      ty2->name_pos = name_pos;
     } else if (ty2->kind == TY_FUNC) {
       // Likewise, a function is converted to a pointer to a function
       // only in the parameter context.
       ty2 = C_pointer_to(parser, ty2);
       ty2->name = name;
+      ty2->name_pos = name_pos;
     }
 
     cur = cur->next = C_copy_type(parser, ty2);
@@ -688,17 +691,32 @@ static C_Type *pointers(C_Parser *parser, C_Token **rest, C_Token *tok, C_Type *
   return ty;
 }
 
+// `tok` is a "(". Returns the token after the matching ")".
+static C_Token *skip_parens(C_Parser *parser, C_Token *tok) {
+  C_Token *start = tok;
+  int depth = 0;
+  do {
+    if (tok->kind == TK_EOF)
+      C_error_tok(parser, start, "unclosed '('");
+    if (C_equal(tok, "("))
+      depth++;
+    else if (C_equal(tok, ")"))
+      depth--;
+    tok = tok->next;
+  } while (depth > 0);
+  return tok;
+}
+
 // declarator = pointers ("(" ident ")" | "(" declarator ")" | ident) type-suffix
 static C_Type *declarator(C_Parser *parser, C_Token **rest, C_Token *tok, C_Type *ty) {
   ty = pointers(parser, &tok, tok, ty);
 
   if (C_equal(tok, "(")) {
     C_Token *start = tok;
-    C_Type dummy = {0};
-    declarator(parser, &tok, start->next, &dummy);
-    tok = C_skip(parser, tok, ")");
-    ty = type_suffix(parser, rest, tok, ty);
-    return declarator(parser, &tok, start->next, ty);
+    ty = type_suffix(parser, rest, skip_parens(parser, start), ty);
+    ty = declarator(parser, &tok, start->next, ty);
+    C_skip(parser, tok, ")");
+    return ty;
   }
 
   C_Token *name = NULL;
@@ -721,11 +739,10 @@ static C_Type *abstract_declarator(C_Parser *parser, C_Token **rest, C_Token *to
 
   if (C_equal(tok, "(")) {
     C_Token *start = tok;
-    C_Type dummy = {0};
-    abstract_declarator(parser, &tok, start->next, &dummy);
-    tok = C_skip(parser, tok, ")");
-    ty = type_suffix(parser, rest, tok, ty);
-    return abstract_declarator(parser, &tok, start->next, ty);
+    ty = type_suffix(parser, rest, skip_parens(parser, start), ty);
+    ty = abstract_declarator(parser, &tok, start->next, ty);
+    C_skip(parser, tok, ")");
+    return ty;
   }
 
   return type_suffix(parser, rest, tok, ty);
@@ -2733,9 +2750,11 @@ static C_Type *struct_union_decl(C_Parser *parser, C_Token **rest, C_Token *tok)
   if (tag) {
     // If the type was declared before, complete the previous type.
     // Otherwise, register the struct type.
+    ty->def_tag = tag;
     C_Type *ty2 = hashmap_get2(&parser->scope->tags, tag->loc, tag->len);
     if (ty2) {
-      if (ty2->size >= 0)
+      // Some declarations are parsed twice. That is not a redefinition.
+      if (ty2->size >= 0 && ty2->def_tag != tag)
         C_error_tok(parser, tag, "redefinition of a struct, union or enum");
       *ty2 = *ty;
       return ty2;
@@ -3074,7 +3093,11 @@ static C_Node *primary(C_Parser *parser, C_Token **rest, C_Token *tok) {
   }
 
   if (C_equal(tok, "(")) {
+    // Prevents a stack overflow. c2mir has the same limit.
+    if (++parser->paren_depth > 256)
+      C_error_tok(parser, tok, "expression nesting too deep");
     C_Node *node = expr(parser, &tok, tok->next);
+    parser->paren_depth--;
     *rest = C_skip(parser, tok, ")");
     return node;
   }

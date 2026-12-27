@@ -398,6 +398,8 @@ struct C_Parser {
 
   C_Obj *builtin_alloca;
 
+  int paren_depth; // current nesting of parentheses in an expression
+
   HashMap keywords; // used by tokenizer
   HashMap typewords; // used by parser
   C_MemoryAllocator *memory_allocator;
@@ -482,6 +484,7 @@ struct C_Type {
   C_Member *members;
   bool is_flexible;
   bool is_packed;
+  C_Token *def_tag; // the tag where the struct or union was defined
 
   // Function type
   C_Type *return_ty;

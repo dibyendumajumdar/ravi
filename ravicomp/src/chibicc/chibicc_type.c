@@ -328,7 +328,7 @@ void C_add_type(C_Parser *parser, C_Node *node) {
     return;
   case ND_EXCH:
     if (node->lhs->ty->kind != TY_PTR)
-      C_error_tok(parser, node->cas_addr->tok, "pointer expected");
+      C_error_tok(parser, node->lhs->tok, "pointer expected");
     node->ty = node->lhs->ty->base;
     return;
   default:

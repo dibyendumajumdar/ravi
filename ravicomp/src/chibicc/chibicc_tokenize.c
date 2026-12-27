@@ -56,7 +56,10 @@ static int error_vsprintf(C_Parser *parser, const char *fmt, va_list args) {
   int n = 0;
   for (int i = 0; i < 2; i++) {
     parser->error_message = parser->memory_allocator->realloc(parser->memory_allocator->arena, parser->error_message, pos + estimated_size); // ensure we have at least estimated_size free space
-    n = vsnprintf(parser->error_message + pos, estimated_size, fmt, args);
+    va_list args_copy; // as vsnprintf() uses up the list, and it may be called twice
+    va_copy(args_copy, args);
+    n = vsnprintf(parser->error_message + pos, estimated_size, fmt, args_copy);
+    va_end(args_copy);
     if (n >= estimated_size) {
       estimated_size = n + 1; // allow for 0 byte
     } else if (n < 0) {
@@ -235,6 +238,9 @@ static bool is_keyword(C_Parser *tokenizer, C_Token *tok) {
 }
 
 static int read_escaped_char(C_Parser *tokenizer, char **new_pos, char *p) {
+  if (*p == '\0')
+    C_error_at(tokenizer, p, "incomplete escape sequence");
+
   if ('0' <= *p && *p <= '7') {
     // Read an octal number.
     int c = *p++ - '0';
@@ -293,7 +299,7 @@ static char *string_literal_end(C_Parser *tokenizer, char *p) {
   for (; *p != '"'; p++) {
     if (*p == '\n' || *p == '\0')
 	    C_error_at(tokenizer, start, "unclosed string literal");
-    if (*p == '\\')
+    if (*p == '\\' && p[1] != '\0')
       p++;
   }
   return p;
@@ -829,7 +835,7 @@ static void convert_universal_chars(char *p) {
       } else {
         *q++ = *p++;
       }
-    } else if (p[0] == '\\') {
+    } else if (p[0] == '\\' && p[1] != '\0') {
       *q++ = *p++;
       *q++ = *p++;
     } else {
