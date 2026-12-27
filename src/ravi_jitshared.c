@@ -831,7 +831,8 @@ static void emit_IARRAY_SET(struct function *fn, int A, int B, int C, bool known
   membuff_add_string(&fn->body, "t = arrvalue(ra);\n");
   membuff_add_string(&fn->body, "ukey = (lua_Unsigned)(ivalue(rb));\n");
   membuff_add_string(&fn->body, "iptr = (lua_Integer *)t->data;\n");
-  membuff_add_string(&fn->body, "if (!ttisinteger(rc)) {\n");
+  membuff_add_string(&fn->body, "i = 0;\n");
+  membuff_add_string(&fn->body, "if (!tointegerns(rc, &i)) {\n");
 #if GOTO_ON_ERROR
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_integer_expected);
   membuff_add_string(&fn->body, " goto Lraise_error;\n");
@@ -839,7 +840,6 @@ static void emit_IARRAY_SET(struct function *fn, int A, int B, int C, bool known
   membuff_add_fstring(&fn->body, " raviV_raise_error(L, %d);\n", Error_integer_expected);
 #endif
   membuff_add_string(&fn->body, "}\n");
-  membuff_add_string(&fn->body, "i = ivalue(rc);\n");
   membuff_add_string(&fn->body, "if (ukey < (lua_Unsigned)(t->len)) {\n");
   membuff_add_string(&fn->body, " iptr[ukey] = i;\n");
   membuff_add_string(&fn->body, "} else {\n");
@@ -1518,7 +1518,7 @@ static void emit_op_movei(struct function *fn, int A, int B, int pc) {
   emit_reg(fn, "ra", A);
   emit_reg(fn, "rb", B);
   membuff_add_string(&fn->body, "i = 0;\n");
-  membuff_add_string(&fn->body, "if (ttisinteger(rb)) { i = ivalue(rb); setivalue(ra, i); }\n");
+  membuff_add_string(&fn->body, "if (tointegerns(rb, &i)) { setivalue(ra, i); }\n");
   membuff_add_string(&fn->body, "else {\n");
 #if GOTO_ON_ERROR
   membuff_add_fstring(&fn->body, " error_code = %d;\n", Error_integer_expected);

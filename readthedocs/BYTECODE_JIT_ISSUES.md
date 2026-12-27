@@ -12,7 +12,7 @@ result with `ravi.auto(true,1)`. Priorities are as in `COMPILER_ISSUES.md`.
 
 | Id    | Pri | Issue | Status |
 |-------|---|---|--------|
-| Bug-1 #325 | P2 | Integral floats are rejected when stored in an `integer` local or `integer[]` element | Open   |
+| Bug-1 #325 | P2 | Integral floats are rejected when stored in an `integer` local or `integer[]` element | Fixed, awaiting review |
 | Bug-2 #326 | P2 | `ravi.jit(false)` does not disable the JIT compiler | Fixed  |
 | Bug-3 #327 | P1 | Some negative integer constants are wrong in JIT code | Fixed  |
 
@@ -20,14 +20,15 @@ result with `ravi.auto(true,1)`. Priorities are as in `COMPILER_ISSUES.md`.
 
 ### Bug-1 P2 — Bytecode JIT rejects integral floats that the interpreter converts to integer
 
-Status: open; fix proposed below, not implemented.
+Status: implemented in `src/ravi_jitshared.c`, awaiting review. The description and line
+numbers below refer to the code before the fix.
 
 Added 2026-12-24, found at commit `b5a11ee8` (Linux Release build, MIR backend)
 while testing the fix for Bug-5 (#278) in `COMPILER_ISSUES.md`. The interpreter
 is correct; the JIT-compiled bytecode differs from it.
 
-Location: `src/ravi_jitshared.c`, `emit_op_movei` (line 1489) and
-`emit_IARRAY_SET` (line 812).
+Location: `src/ravi_jitshared.c`, `emit_op_movei` (line 1516) and
+`emit_IARRAY_SET` (line 825).
 
 A float with an integral value is a valid value for an `integer` local or an
 `integer[]` element and is converted. JIT-compiled code raises an error instead:
@@ -61,22 +62,43 @@ otherwise. The interpreter's `OP_RAVI_MOVEI` and `OP_RAVI_IARRAY_SET`
 | integer to `number` local, upvalue or `number[]` element | converted | converted |
 | `2.5` to an `integer` local | error | error |
 
-Proposed fix: use `tointegerns` in both emitters, as `emit_op_toint` in the same
+Fix: both emitters now use `tointegerns`, as `emit_op_toint` in the same
 file already does. In `emit_op_movei`:
 
 ```c
-if (tointegerns(rb, &i)) { setivalue(ra, i); }
+membuff_add_string(&fn->body, "i = 0;\n");
+membuff_add_string(&fn->body, "if (tointegerns(rb, &i)) { setivalue(ra, i); }\n");
 ```
 
-and in `emit_IARRAY_SET`, replace the `ttisinteger(rc)` test with
-`!tointegerns(rc, &i)` and remove the following `i = ivalue(rc);`. Both stores
-already use `i`.
+and in `emit_IARRAY_SET`, where the line `i = ivalue(rc);` after the test has been removed:
 
-Tests: run the forms above with `ravi.jit(false)` and `ravi.auto(true,1)`,
-checking value and `math.type`, plus errors for fractional, out-of-range and
-non-finite floats, strings and nil.
-`tests/language/bug4_integer_array_conversion.ravi` is run only with
-`ravi.jit(false)` in `tests/run_tests.sh`; it should be run with the JIT too.
+```c
+membuff_add_string(&fn->body, "i = 0;\n");
+membuff_add_string(&fn->body, "if (!tointegerns(rc, &i)) {\n");
+```
+
+- `tointegerns` is already defined in the generated code, with the same meaning as in the
+  interpreter: integers and integral floats that fit in an integer are accepted, and
+  strings are not. An integer is still handled without a function call.
+- The error for other values does not change. It is raised before the array is changed and
+  before the index is checked, as in the interpreter.
+- These are the only two emitters that differ. The other typed moves, conversions and array
+  stores in `ravi_jitshared.c` were compared with `luaV_execute` and accept the same values.
+  Upvalue assignments and array constructors were not affected.
+- The new compiler already uses `tointegerns` for these operations.
+
+Speed, in loops of 20 million iterations on Linux: storing an untyped integer in an
+`integer[]` took about 0.1 seconds instead of 0.085, and two loops with other integer
+arithmetic took 4% to 6% longer. A store in a loop with other arithmetic, and assignments to
+`integer` locals, did not become slower. Using a separate variable instead of `i`, whose
+address is now taken, was also tried. It was not faster, and array stores were slower.
+
+Tests: `tests/language/jit1_integral_floats.lua`, run with `ravi.jit(false)` and with
+`ravi.auto(true,1)`. It checks the value and `math.type` for each form in the table above that
+stores an integer, errors for fractional, out-of-range and non-finite floats, strings, `nil` and other
+types, and that a rejected value leaves the array unchanged.
+`tests/language/bug4_integer_array_conversion.ravi` was run only with `ravi.jit(false)`. It is
+now run with `ravi.auto(true,1)` too. Both fail with `ravi.auto(true,1)` without the fix.
 
 ### Bug-2 P2 — `ravi.jit(false)` does not disable the JIT compiler
 
