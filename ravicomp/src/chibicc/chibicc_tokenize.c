@@ -637,7 +637,11 @@ C_Token *C_tokenize(C_Parser *tokenizer, C_File *file) {
 
     // Wide string literal
     if (startswith(p, "L\"")) {
+#ifdef _WIN32
+      cur = cur->next = read_utf16_string_literal(tokenizer, p, p + 1); // wchar_t has 16 bits
+#else
       cur = cur->next = read_utf32_string_literal(tokenizer, p, p + 1, C_ty_int);
+#endif
       p += cur->len;
       continue;
     }

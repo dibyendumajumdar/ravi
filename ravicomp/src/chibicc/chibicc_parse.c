@@ -948,6 +948,10 @@ static C_Token *skip_excess_element(C_Parser *parser, C_Token *tok) {
 
 // string-initializer = string-literal
 static void string_initializer(C_Parser *parser, C_Token **rest, C_Token *tok, Initializer *init) {
+  // The string is read using the element type of the array.
+  if (!C_is_integer(init->ty->base) || init->ty->base->size != tok->ty->base->size)
+    C_error_tok(parser, tok, "invalid initializer");
+
   if (init->is_flexible)
     *init = *new_initializer(parser, C_array_of(parser, init->ty->base, tok->ty->array_len), false);
 
@@ -1031,7 +1035,7 @@ static C_Member *struct_designator(C_Parser *parser, C_Token **rest, C_Token *to
 
   for (C_Member *mem = ty->members; mem; mem = mem->next) {
     // Anonymous struct member
-    if (mem->ty->kind == TY_STRUCT && !mem->name) {
+    if ((mem->ty->kind == TY_STRUCT || mem->ty->kind == TY_UNION) && !mem->name) {
       if (get_struct_member(parser, mem->ty, tok)) {
         *rest = start;
         return mem;
@@ -1040,7 +1044,7 @@ static C_Member *struct_designator(C_Parser *parser, C_Token **rest, C_Token *to
     }
 
     // Regular struct member
-    if (mem->name->len == tok->len && !strncmp(mem->name->loc, tok->loc, tok->len)) {
+    if (mem->name && mem->name->len == tok->len && !strncmp(mem->name->loc, tok->loc, tok->len)) {
       *rest = tok->next;
       return mem;
     }
@@ -1181,11 +1185,18 @@ static void array_initializer2(C_Parser *parser, C_Token **rest, C_Token *tok, I
   *rest = tok;
 }
 
+// Unnamed bit-fields do not take part in initialization.
+static C_Member *skip_unnamed_bitfields(C_Member *mem) {
+  while (mem && mem->is_bitfield && !mem->name)
+    mem = mem->next;
+  return mem;
+}
+
 // struct-initializer1 = "{" initializer ("," initializer)* ","? "}"
 static void struct_initializer1(C_Parser *parser, C_Token **rest, C_Token *tok, Initializer *init) {
   tok = C_skip(parser, tok, "{");
 
-  C_Member *mem = init->ty->members;
+  C_Member *mem = skip_unnamed_bitfields(init->ty->members);
   bool first = true;
 
   while (!consume_end(rest, tok)) {
@@ -1196,13 +1207,13 @@ static void struct_initializer1(C_Parser *parser, C_Token **rest, C_Token *tok, 
     if (C_equal(tok, ".")) {
       mem = struct_designator(parser, &tok, tok, init->ty);
       designation(parser, &tok, tok, init->children[mem->idx]);
-      mem = mem->next;
+      mem = skip_unnamed_bitfields(mem->next);
       continue;
     }
 
     if (mem) {
       initializer2(parser, &tok, tok, init->children[mem->idx]);
-      mem = mem->next;
+      mem = skip_unnamed_bitfields(mem->next);
     } else {
       tok = skip_excess_element(parser, tok);
     }
@@ -1213,7 +1224,7 @@ static void struct_initializer1(C_Parser *parser, C_Token **rest, C_Token *tok, 
 static void struct_initializer2(C_Parser *parser, C_Token **rest, C_Token *tok, Initializer *init, C_Member *mem) {
   bool first = true;
 
-  for (; mem && !is_end(tok); mem = mem->next) {
+  for (mem = skip_unnamed_bitfields(mem); mem && !is_end(tok); mem = skip_unnamed_bitfields(mem->next)) {
     C_Token *start = tok;
 
     if (!first)
@@ -1242,16 +1253,16 @@ static void union_initializer(C_Parser *parser, C_Token **rest, C_Token *tok, In
     return;
   }
 
-  init->mem = init->ty->members;
+  init->mem = skip_unnamed_bitfields(init->ty->members);
   if (!init->mem)
     C_error_tok(parser, tok, "invalid initializer");
 
   if (C_equal(tok, "{")) {
-    initializer2(parser, &tok, tok->next, init->children[0]);
+    initializer2(parser, &tok, tok->next, init->children[init->mem->idx]);
     C_consume(&tok, tok, ",");
     *rest = C_skip(parser, tok, "}");
   } else {
-    initializer2(parser, rest, tok, init->children[0]);
+    initializer2(parser, rest, tok, init->children[init->mem->idx]);
   }
 }
 
@@ -2019,6 +2030,7 @@ static bool is_const_expr(C_Parser *parser, C_Node *node) {
   case ND_SUB:
   case ND_MUL:
   case ND_DIV:
+  case ND_MOD:
   case ND_BITAND:
   case ND_BITOR:
   case ND_BITXOR:
@@ -2412,6 +2424,13 @@ static C_Node *shift(C_Parser *parser, C_Token **rest, C_Token *tok) {
   }
 }
 
+// The size of a VLA is only computed for declarations and sizeof(). c2mir does not support VLAs, and has the same message.
+static C_Node *vla_size_node(C_Parser *parser, C_Type *ty, C_Token *tok) {
+  if (!ty->vla_size)
+    C_error_tok(parser, tok, "variable size arrays are not supported");
+  return new_var_node(parser, ty->vla_size, tok);
+}
+
 // In C, `+` operator is overloaded to perform the pointer arithmetic.
 // If p is a pointer, p+n adds not n but sizeof(*p)*n to the value of p,
 // so that p+n points to the location n elements (not bytes) ahead of p.
@@ -2439,7 +2458,7 @@ static C_Node *new_add(C_Parser *parser, C_Node *lhs, C_Node *rhs, C_Token *tok)
 
   // VLA + num
   if (lhs->ty->base->kind == TY_VLA) {
-    rhs = new_binary(parser, ND_MUL, rhs, new_var_node(parser, lhs->ty->base->vla_size, tok), tok);
+    rhs = new_binary(parser, ND_MUL, rhs, vla_size_node(parser, lhs->ty->base, tok), tok);
     return new_binary(parser, ND_ADD, lhs, rhs, tok);
   }
 
@@ -2462,7 +2481,7 @@ static C_Node *new_sub(C_Parser *parser, C_Node *lhs, C_Node *rhs, C_Token *tok)
 
   // VLA + num
   if (lhs->ty->base->kind == TY_VLA) {
-    rhs = new_binary(parser, ND_MUL, rhs, new_var_node(parser, lhs->ty->base->vla_size, tok), tok);
+    rhs = new_binary(parser, ND_MUL, rhs, vla_size_node(parser, lhs->ty->base, tok), tok);
     C_add_type(parser, rhs);
     C_Node *node = new_binary(parser, ND_SUB, lhs, rhs, tok);
     node->ty = lhs->ty;
@@ -2838,7 +2857,7 @@ static C_Member *get_struct_member(C_Parser *parser, C_Type *ty, C_Token *tok) {
     }
 
     // Regular struct member
-    if (mem->name->len == tok->len &&
+    if (mem->name && mem->name->len == tok->len &&
         !strncmp(mem->name->loc, tok->loc, tok->len))
       return mem;
   }
@@ -3122,7 +3141,7 @@ static C_Node *primary(C_Parser *parser, C_Token **rest, C_Token *tok) {
     C_Node *node = unary(parser, rest, tok->next);
     C_add_type(parser, node);
     if (node->ty->kind == TY_VLA)
-      return new_var_node(parser, node->ty->vla_size, tok);
+      return vla_size_node(parser, node->ty, tok);
     return new_ulong(parser, node->ty->size, tok);
   }
 

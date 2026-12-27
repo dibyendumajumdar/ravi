@@ -125,6 +125,7 @@ return {
     { '107_embed_C_invalid.lua', stop = true },
     { '108_embed_C_types.lua', stop = true },
     { '109_embed_C_errors2.lua', stop = true },
+    { '110_embed_C_members.lua', stop = true },
     { 'codegen_ops.lua', compile = true, code = true },
     { 'lua-Harness-001-if.t', compile = true },
     { 'lua-Harness-002-table.t', compile = true },

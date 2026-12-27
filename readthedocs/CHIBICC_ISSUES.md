@@ -3,8 +3,8 @@
 Tested 2026-12-24 at commit `e8cc6341`.
 Scope: `ravicomp/src/chibicc/`, and the code in `ravicomp/src/codegen.c` that calls it. This is a
 companion to `COMPILER_ISSUES.md`; it uses its own ids (`CC-n`) so that the numbering of the two
-files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 to CC-9, CC-11, CC-12, CC-14 to CC-18, CC-24 to CC-26 and CC-28 are fixed; the
-other issues are open.
+files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-19, CC-21 to CC-23 and
+CC-27 are open; the other issues are fixed.
 
 ## How Ravi uses chibicc
 
@@ -70,26 +70,26 @@ diagnostic quality.
 | CC-7 #303 | P2 | Initialising a large array overflows the C stack | fixed |
 | CC-8 #301 | P2 | Division by zero in a constant expression raises SIGFPE | fixed |
 | CC-9 #301 | P2 | A struct that contains itself causes infinite recursion | fixed |
-| CC-10 #303 | P2 | An unnamed bit-field crashes member lookup | yes |
+| CC-10 #303 | P2 | An unnamed bit-field crashes member lookup | fixed, awaiting review |
 | CC-11 #301 | P2 | `number - pointer` crashes | fixed |
 | CC-12 #301 | P2 | A negative array designator reads out of bounds | fixed |
-| CC-13 #303 | P2 | Initialising a wider array from a string reads out of bounds | yes |
+| CC-13 #303 | P2 | Initialising a wider array from a string reads out of bounds | fixed, awaiting review |
 | CC-14 #301 | P2 | Initialising a union that has no members crashes | fixed |
 | CC-15 #301 | P2 | An address in an integer constant expression crashes | fixed |
 | CC-16 #301 | P2 | Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE | fixed |
 | CC-17 #301 | P2 | `C__new` crashes without a `C__decl`, or on an empty or incomplete struct | fixed |
 | CC-18 #302 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | fixed |
 | CC-19 #303 | P2 | Adjacent string literals are rejected | no |
-| CC-20 #303 | P2 | An array size that uses `%` is treated as variable length | yes |
+| CC-20 #303 | P2 | An array size that uses `%` is treated as variable length | fixed, awaiting review |
 | CC-21 #303 | P2 | A compound literal cannot be followed by `[ ]`, `.` or `->` | yes |
 | CC-22 #303 | P3 | `static long double` with an initialiser is an internal error | no |
 | CC-23 #303 | P2 | A block comment in `C__decl` makes every later `C__unsafe` fail | no |
-| CC-24 #301 | P3 | A trailing backslash in `C__decl` reads past the end of the buffer | fixed, awaiting review |
-| CC-25 #301 | P3 | A long error message is garbled (`va_list` used twice) | fixed, awaiting review |
-| CC-26 #301 | P3 | Reporting an error crashes for two constructs | fixed, awaiting review |
+| CC-24 #301 | P3 | A trailing backslash in `C__decl` reads past the end of the buffer | fixed |
+| CC-25 #301 | P3 | A long error message is garbled (`va_list` used twice) | fixed |
+| CC-26 #301 | P3 | Reporting an error crashes for two constructs | fixed |
 | CC-27 #304 | P3 | Static mutable state: data races, and growth with each compile | no |
-| CC-28 #301 | P3 | Nested parentheses take exponential time, or overflow the stack | fixed, awaiting review |
-| CC-29 #303 | P2 | A cast to a pointer to a variable length array crashes when indexed | yes |
+| CC-28 #301 | P3 | Nested parentheses take exponential time, or overflow the stack | fixed |
+| CC-29 #303 | P2 | A cast to a pointer to a variable length array crashes when indexed | fixed, awaiting review |
 
 GitHub issues: #301 invalid input crashes the compiler; #302 forbidden code is accepted; #303 valid C is
 rejected or crashes; #304 static mutable state. Two related problems outside chibicc are #305 and #306, see
@@ -553,7 +553,7 @@ below CC-12.
 
 Pointers to the struct, and declaring a tag again in an inner scope, still work.
 
-**Correction, awaiting review.** The redefinition check rejected some valid code. chibicc parses some declarations twice, so a struct that is defined
+**Correction, also fixed.** The redefinition check rejected some valid code. chibicc parses some declarations twice, so a struct that is defined
 inside another declaration looked like a redefinition:
 
 ```lua
@@ -590,7 +590,16 @@ This is valid C, and usual when describing a hardware register or a packed forma
 **Cause.** `mem->name` is NULL for an unnamed bit-field, and both functions read `mem->name->len`.
 Members before the unnamed one can be found; any later one crashes.
 
-**Proposed fix.** Skip members that have no name in both functions.
+Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+below CC-29.
+
+**Fix**, in `chibicc_parse.c`:
+
+1. `get_struct_member` and `struct_designator` skip members that have no name.
+2. `struct_designator` also looks inside unnamed unions, not only unnamed structs.
+   `struct { union { int a; float f; }; int c; } s = {.c = 1};` crashed for the same reason.
+3. Initialisers skip unnamed bit-fields, as C requires, using a new function `skip_unnamed_bitfields`. Otherwise
+   `struct { int a; int :3; struct { int x, y; } p; } s = {1, {2, 3}};` is rejected, because `{2, 3}` is matched with the bit-field.
 
 ### CC-11 P2 — `number - pointer` crashes
 
@@ -664,7 +673,14 @@ return i
 **Cause.** The string data is read using the element size of the array, not of the string. Here it reads
 27 `int` values from a 27-byte buffer. The overflow stays inside the arena, so the normal ASAN build does not report it.
 
-**Proposed fix.** Report `invalid initializer` if the two element sizes differ.
+Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+below CC-29.
+
+**Fix.** In `string_initializer`, report `invalid initializer` if the element type of the array is not an integer, or if the two
+element sizes differ. This also replaces the "internal error" message for `char *a[] = "abc";`.
+
+In `chibicc_tokenize.c`, `L"..."` is now read as UTF-16 on Windows, where `wchar_t` has 16 bits. chibicc always used 32 bits, so the new check
+would have rejected `unsigned short a[] = L"abc";`, which c2mir accepts there.
 
 ### CC-14 P2 — Initialising a union that has no members crashes
 
@@ -887,7 +903,10 @@ return i
 
 **Cause.** `ND_MOD` is missing from the list of binary operators.
 
-**Proposed fix.** Add it.
+Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+below CC-29.
+
+**Fix.** Add `ND_MOD` to the list. The same omission made `static int x[17 % 10];` crash.
 
 ### CC-21 P2 — A compound literal cannot be followed by `[ ]`, `.` or `->`
 
@@ -967,7 +986,7 @@ return 1
 until another NUL is found. The other two functions skip the character after a backslash in the same way.
 `C__unsafe` is not affected, because Ravi adds text after the user's code.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+Status: fixed. The description above refers to the code before the fix. Results are
 below CC-28.
 
 The example no longer fails, because a newline is now added after the code (CC-2). A backslash before a newline is
@@ -992,7 +1011,7 @@ return pcall(compiler.load, "C__decl [[ int " .. n .. "(void){return 1;} int " .
 **Cause.** If the text does not fit in 128 bytes, `vsnprintf` is called again with the same `va_list`, which the first
 call has already used up. This is undefined behaviour and could also crash. `error_sprintf` restarts its list correctly.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+Status: fixed. The description above refers to the code before the fix. Results are
 below CC-28.
 
 **Fix.** In `error_vsprintf`, call `vsnprintf` with a copy of the list, made with `va_copy`, each time.
@@ -1017,7 +1036,7 @@ return i
 **Cause.** `func_params` replaces an array or function parameter by a pointer type and copies `name` but not
 `name_pos`. `ND_EXCH` reports the error at `node->cas_addr`, which only `ND_CAS` sets.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+Status: fixed. The description above refers to the code before the fix. Results are
 below CC-28.
 
 **Fix.** In `func_params`, copy `name_pos` as well as `name`, for arrays and for functions. In `C_add_type`, report the error for
@@ -1063,7 +1082,7 @@ return i
 right type, so the time doubles with each level. Separately, a very long or deeply nested expression (20,000 parentheses, or a sum of
 100,000 terms) crashes in Release with a stack overflow; that crash was not localised to chibicc rather than c2mir.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 **Fix**, in `chibicc_parse.c`:
 
@@ -1106,8 +1125,23 @@ This is a common way to index a matrix held in a flat buffer.
 **Cause.** The size variable of a variable length array type (`vla_size`) is created only for declarations and `sizeof`, not
 for casts. `new_add` uses it without checking.
 
-**Proposed fix.** Report `variable-length array type is not supported here` if `vla_size` is NULL. c2mir does not
-support variable length arrays in any case.
+Status: implemented, awaiting review. The description above refers to the code before the fix.
+
+**Fix.** A new function, `vla_size_node`, returns the size variable, or reports `variable size arrays are not supported` if there is
+none. This is the message of c2mir, which does not support these arrays in any case. It is used in `new_add` and `new_sub`, and
+for `sizeof` of an expression, which crashed in the same way, for example `sizeof(*(char (*)[i])p)`.
+
+A cast to a pointer to an array of constant size, such as `(char (*)[4])p`, works.
+
+### Results and tests for CC-10, CC-13, CC-20 and CC-29
+
+- The programs above work, or give the error messages described, and no longer crash.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN). Without the fixes the compiler crashes.
+- No expected output of `test_codegen.lua` changes.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/110_embed_C_members.lua`: eighteen snippets that must be accepted, and seventeen that must be rejected.
 
 ## Related problems outside chibicc
 
@@ -1125,6 +1159,9 @@ These were found by the same tests, but the cause is elsewhere. Those with a Git
 - **A long expression or deeply nested blocks overflow the stack in c2mir.** `gen` in `c2mir.c` recurses for each operator and each block, with a large
   stack frame. On Linux in Release with an 8 MB stack, a sum of 1,000 terms works and 2,000 crash; 200 nested blocks work and 1,000 crash. Should be reported
   upstream. Has no GitHub issue.
+- **A local array initialised from `u"..."` or `U"..."` has wrong values.** `unsigned short a[] = u"abc"; i = a[2];` gives 0, not 99.
+  `gen_initializer` in `c2mir.c` (line 12289) passes the number of characters to `gen_memcpy`, which needs the number of bytes. `static` arrays and
+  pointers are correct. Should be reported upstream. Has no GitHub issue.
 - **A large local array crashes on Windows.** See the section below. Has no GitHub issue.
 - **The `len` of a userdata is wrong in embedded C (#332).** P1. Fixed. See "The `len` of a userdata is wrong" below.
 
