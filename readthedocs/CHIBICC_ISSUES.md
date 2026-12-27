@@ -3,7 +3,7 @@
 Tested 2026-12-24 at commit `e8cc6341`.
 Scope: `ravicomp/src/chibicc/`, and the code in `ravicomp/src/codegen.c` that calls it. This is a
 companion to `COMPILER_ISSUES.md`; it uses its own ids (`CC-n`) so that the numbering of the two
-files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 to CC-5 are fixed; the
+files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 to CC-6 and CC-18 are fixed; the
 other issues are open.
 
 ## How Ravi uses chibicc
@@ -65,8 +65,8 @@ diagnostic quality.
 | CC-2 #301 | P2 | A `//` comment at the end of embedded C crashes the compiler | fixed |
 | CC-3 #301 | P2 | A missing `}` in `C__unsafe` crashes the compiler | fixed |
 | CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | fixed |
-| CC-5 #302 | P2 | `return` and function calls are not detected in loops, `switch` and member access | fixed, awaiting review |
-| CC-6 #301 | P2 | A call through a function pointer, or a variable length array, crashes | yes |
+| CC-5 #302 | P2 | `return` and function calls are not detected in loops, `switch` and member access | fixed |
+| CC-6 #301 | P2 | A call through a function pointer, or a variable length array, crashes | fixed, awaiting review |
 | CC-7 #303 | P2 | Initialising a large array overflows the C stack | yes |
 | CC-8 #301 | P2 | Division by zero in a constant expression raises SIGFPE | yes |
 | CC-9 #301 | P2 | A struct that contains itself causes infinite recursion | yes |
@@ -78,7 +78,7 @@ diagnostic quality.
 | CC-15 #301 | P2 | An address in an integer constant expression crashes | yes |
 | CC-16 #301 | P2 | Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE | yes |
 | CC-17 #301 | P2 | `C__new` crashes without a `C__decl`, or on an empty or incomplete struct | yes |
-| CC-18 #302 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | yes |
+| CC-18 #302 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | fixed, awaiting review |
 | CC-19 #303 | P2 | Adjacent string literals are rejected | no |
 | CC-20 #303 | P2 | An array size that uses `%` is treated as variable length | yes |
 | CC-21 #303 | P2 | A compound literal cannot be followed by `[ ]`, `.` or `->` | yes |
@@ -311,7 +311,7 @@ says it is not allowed. Owner's decision: it must be rejected. The check in `wal
 because the code that Ravi generates around the user's text also uses `goto` (`emit_userdata_C_variable_load`
 emits `goto Lraise_error`), and the two are parsed together.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 **Fix**, in `codegen.c`. `return` and `goto` are now checked in a different way from function calls.
 
@@ -350,7 +350,7 @@ static int check_C_keywords(C_Parser *parser, char *user_code)
   `return` or `goto` are still accepted.
 
 **Not fixed by this.** A function call in a dropped initialiser is still not detected:
-`int a[1] = { [0] = lua_absindex(0, 5), [0] = 2 };`. See CC-6. A name that is the start of a built-in name, such as `f`, is still
+`int a[1] = { [0] = lua_absindex(0, 5), [0] = 2 };`. The fix for CC-6 covers it. A name that is the start of a built-in name, such as `f`, is still
 accepted, which is CC-18.
 
 **Results.** The three programs above are rejected with the expected
@@ -392,11 +392,28 @@ return i
 function type, and is NULL for a function pointer and for the built-in `alloca`, which chibicc calls
 to allocate a variable length array.
 
-**Proposed fix.** Look at the called expression instead of the type: allow the call only if `node->lhs` is an
-`ND_VAR` whose `var->name` is a built-in. This also makes a pointer to a built-in function count as a call.
+Status: implemented, awaiting review. The description above refers to the code before the fix.
 
-Consider making this check in `funcall` in `chibicc_parse.c`, when the call is parsed, and not in `walk_node`. That would also find
-calls that chibicc drops from the tree, see CC-5.
+**Fix.** The call is now checked in `funcall` in `chibicc_parse.c`, when it is parsed:
+
+```c
+if (parser->embedded_mode && !(fn->kind == ND_VAR && fn->ty->kind == TY_FUNC && fn->var->is_definition))
+  C_error_tok(parser, fn->tok, "calling functions from embedded C code is not allowed");
+```
+
+- The code Ravi generates around the user's text calls functions such as `ivalue`. These have a body in `Embedded_C_header`, so
+  `is_definition` is set. A function that the user declares has no body. If the user's code does define a function, c2mir
+  rejects it. So no list of names is needed.
+- A function pointer is not an `ND_VAR` of function type, so a call through one is rejected.
+- chibicc does not use `funcall` for the `alloca` call it adds for a variable length array. The code therefore reaches c2mir, which reports
+  `variable size arrays are not supported`. An explicit call to `alloca`, which also crashed, is rejected.
+- Nothing is missed. The call in a dropped initialiser, see CC-5, is now detected.
+- `walk_node` in `codegen.c` had nothing left to check, and is removed with `C_Code_Analysis`, about 160 lines.
+
+The message now shows the line and position of the call. A call inside `sizeof`, which is not executed, is now also rejected. The
+reference manual says that embedded C may not make function calls.
+
+The earlier suggestion was to correct the check in `walk_node`. That would fix the crash, but not the dropped initialiser.
 
 ### CC-7 P2 — Initialising a large array overflows the C stack
 
@@ -682,8 +699,28 @@ unions pass. `is_builtin` compares only `keylen` characters, so any name that is
 built-in and is not checked: `T` (`TValue`), `t` (`ttisstring`), `i` (`int64_t`), `s`, `R` and so on. `walk_node` uses the same
 function to allow calls.
 
-**Proposed fix.** Handle `TY_ARRAY` by checking `ty->base`. In `is_builtin` also require `builtins[i][keylen] == '\0'`.
-This will reject existing code that relied on the gap.
+Status: implemented, awaiting review. The description above refers to the code before the fix.
+
+**Fix**, in `codegen.c`:
+
+1. `analyze_C_types`: for `TY_ARRAY`, `ty->base` is now checked.
+2. `is_builtin` also requires `builtins[i][keylen] == 0`, so the whole name must match.
+
+`walk_node` no longer uses `is_builtin` after the fix for CC-6, so function calls are not affected by names.
+
+This rejects existing code that relied on the gap. None of the tests or Suravi libraries do.
+
+### Results and tests for CC-6 and CC-18
+
+- The programs above give an error message, and no longer crash.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN). Without the fixes the compiler crashes.
+- No expected output of `test_codegen.lua` changes.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/105_embed_C_restrictions.lua`: twenty snippets that must be rejected, with calls through pointers,
+variable length arrays, short names, and arrays of pointers and unions; and code with short names, local pointers and unions, and arrays
+that must still be accepted.
 
 ### CC-19 P2 — Adjacent string literals are rejected
 

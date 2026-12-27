@@ -2895,6 +2895,13 @@ static C_Node *funcall(C_Parser *parser, C_Token **rest, C_Token *tok, C_Node *f
       (fn->ty->kind != TY_PTR || fn->ty->base->kind != TY_FUNC))
     C_error_tok(parser, fn->tok, "not a function");
 
+#ifdef RAVI_EXTENSIONS
+  // The only calls allowed are those in the code that Ravi generates. These functions are defined in the header
+  // that Ravi supplies, whereas a function declared by the user has no definition.
+  if (parser->embedded_mode && !(fn->kind == ND_VAR && fn->ty->kind == TY_FUNC && fn->var->is_definition))
+    C_error_tok(parser, fn->tok, "calling functions from embedded C code is not allowed");
+#endif
+
   C_Type *ty = (fn->ty->kind == TY_FUNC) ? fn->ty : fn->ty->base;
   C_Type *param_ty = ty->params;
 

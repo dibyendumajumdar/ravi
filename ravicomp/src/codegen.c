@@ -2703,6 +2703,8 @@ static void analyze_C_types(C_Decl_Analysis *analysis, C_Type *ty)
 		for (C_Member *mem = ty->members; mem; mem = mem->next) {
 			analyze_C_types(analysis, mem->ty);
 		}
+	} else if (ty->kind == TY_ARRAY) {
+		analyze_C_types(analysis, ty->base);
 	} else if (ty->kind == TY_PTR) {
 		api->error_message(api->context, "Declaring pointer type is not allowed\n");
 		analysis->status--;
@@ -2767,7 +2769,7 @@ static int is_builtin(char *key, int keylen)
 				   "settt_",
 				   NULL};
 	for (int i = 0; builtins[i]; i++) {
-		if (strncmp(key, builtins[i], keylen) == 0) {
+		if (strncmp(key, builtins[i], keylen) == 0 && builtins[i][keylen] == 0) {
 			return 1;
 		}
 	}
@@ -2786,149 +2788,6 @@ static void analyze_C_declarations(void *userdata, char *key, int keylen, void *
 	} else {
 		C_VarScope *vc = val;
 		analyze_C_vars(analysis, vc);
-	}
-}
-
-typedef struct C_Code_Analysis {
-	int status;
-} C_Code_Analysis;
-
-static void walk_node(struct Ravi_CompilerInterface *api, C_Code_Analysis *analysis, C_Node *node)
-{
-	switch (node->kind) {
-	case ND_BLOCK: {
-		for (C_Node *n = node->body; n; n = n->next)
-			walk_node(api, analysis, n);
-		break;
-	}
-	case ND_IF: {
-		walk_node(api, analysis, node->cond);
-		walk_node(api, analysis, node->then);
-		if (node->els)
-			walk_node(api, analysis, node->els);
-		break;
-	}
-	case ND_FOR: {
-		if (node->init)
-			walk_node(api, analysis, node->init);
-		if (node->cond)
-			walk_node(api, analysis, node->cond);
-		if (node->inc)
-			walk_node(api, analysis, node->inc);
-		walk_node(api, analysis, node->then);
-		break;
-	}
-	case ND_DO: {
-		walk_node(api, analysis, node->then);
-		walk_node(api, analysis, node->cond);
-		break;
-	}
-	case ND_SWITCH: {
-		walk_node(api, analysis, node->cond);
-		walk_node(api, analysis, node->then); /* includes all the cases */
-		break;
-	}
-	case ND_CASE:
-		walk_node(api, analysis, node->lhs);
-		break;
-	case ND_LABEL:
-		walk_node(api, analysis, node->lhs);
-		break;
-	case ND_EXPR_STMT:
-		walk_node(api, analysis, node->lhs);
-		break;
-	case ND_ASM:
-		break;
-	case ND_NULL_EXPR:
-		break;
-	case ND_NUM:
-		break;
-	case ND_NEG:
-		walk_node(api, analysis, node->lhs);
-		break;
-	case ND_VAR:
-		break;
-	case ND_MEMBER:
-		walk_node(api, analysis, node->lhs);
-		break;
-	case ND_DEREF:
-		walk_node(api, analysis, node->lhs);
-		break;
-	case ND_ADDR:
-		walk_node(api, analysis, node->lhs);
-		break;
-	case ND_ASSIGN:
-		walk_node(api, analysis, node->lhs);
-		walk_node(api, analysis, node->rhs);
-		break;
-	case ND_STMT_EXPR: {
-		for (C_Node *n = node->body; n; n = n->next)
-			walk_node(api, analysis, n);
-		break;
-	}
-	case ND_COMMA:
-		walk_node(api, analysis, node->lhs);
-		walk_node(api, analysis, node->rhs);
-		break;
-	case ND_CAST:
-		walk_node(api, analysis, node->lhs);
-		break;
-	case ND_MEMZERO:
-		break;
-	case ND_COND:
-		walk_node(api, analysis, node->cond);
-		walk_node(api, analysis, node->then);
-		walk_node(api, analysis, node->els);
-		break;
-	case ND_NOT:
-		walk_node(api, analysis, node->lhs);
-		break;
-	case ND_BITNOT:
-		walk_node(api, analysis, node->lhs);
-		break;
-	case ND_LOGAND:
-	case ND_LOGOR:
-		walk_node(api, analysis, node->lhs);
-		walk_node(api, analysis, node->rhs);
-		break;
-	case ND_FUNCALL:
-		// fprintf(stderr, "Calling function %.*s\n", node->func_ty->name->len, node->func_ty->name->loc);
-		if (!is_builtin(node->func_ty->name->loc, node->func_ty->name->len)) {
-			api->error_message(api->context, "Calling functions from embedded C code is not allowed\n");
-			analysis->status--;
-		}
-		walk_node(api, analysis, node->lhs);
-		for (C_Node *arg = node->args; arg; arg = arg->next) {
-			walk_node(api, analysis, arg);
-		}
-		break;
-	case ND_LABEL_VAL:
-		break;
-	case ND_CAS:
-		walk_node(api, analysis, node->cas_addr);
-		walk_node(api, analysis, node->cas_old);
-		walk_node(api, analysis, node->cas_new);
-		break;
-	case ND_EXCH:
-	case ND_ADD:
-	case ND_SUB:
-	case ND_MUL:
-	case ND_DIV:
-	case ND_EQ:
-	case ND_NE:
-	case ND_LT:
-	case ND_LE:
-	case ND_MOD:
-	case ND_BITAND:
-	case ND_BITOR:
-	case ND_BITXOR:
-	case ND_SHL:
-	case ND_SHR:
-		walk_node(api, analysis, node->lhs);
-		walk_node(api, analysis, node->rhs);
-		break;
-	default:
-		break;
 	}
 }
 
@@ -2975,7 +2834,7 @@ static int analyze_C_code(Function *fn, const char *user_code, TextBuffer *code)
 	C_MemoryAllocator allocator = *fn->proc->linearizer->compiler_state->allocator;
 	allocator.arena = allocator.create_arena(0, 0);
 
-	C_Code_Analysis analysis = {0};
+	int status = 0;
 	C_Parser parser;
 
 	C_parser_init(&parser, &allocator);
@@ -2985,38 +2844,36 @@ static int analyze_C_code(Function *fn, const char *user_code, TextBuffer *code)
 	raviX_buffer_init(&user_code_copy, 1024);
 	raviX_buffer_add_string(&user_code_copy, user_code);
 	if (check_C_keywords(&parser, user_code_copy.buf) != 0) {
-		analysis.status = -1;
+		status = -1;
 		goto Lexit;
 	}
 
 	C_Scope *global_scope = C_global_scope(&parser);
 	C_Token *tok = C_tokenize_buffer(&parser, canned_code.buf);
 	if (tok == NULL) {
-		analysis.status = -1;
+		status = -1;
 		goto Lexit;
 	}
 	if (C_parse(global_scope, &parser, tok) == NULL) {
-		analysis.status = -1;
+		status = -1;
 		goto Lexit;
 	}
 
 	/* Now parse the user supplied code */
 	tok = C_tokenize_buffer(&parser, code->buf);
 	if (tok == NULL) {
-		analysis.status = -1;
+		status = -1;
 		goto Lexit;
 	}
 	/* Note user supplied code is parsed as compound statement in global scope - i.e.
 	 * not inside a function! */
-	C_Node *node = C_parse_compound_statement(global_scope, &parser, tok);
-	if (node == NULL) {
-		analysis.status = -1;
+	if (C_parse_compound_statement(global_scope, &parser, tok) == NULL) {
+		status = -1;
 		goto Lexit;
 	}
-	walk_node(fn->api, &analysis, node);
 
 Lexit:
-	if (analysis.status < 0 && parser.error_message) {
+	if (status < 0 && parser.error_message) {
 		fn->api->error_message(fn->api->context, parser.error_message);
 	}
 	C_parser_destroy(&parser);
@@ -3024,7 +2881,7 @@ Lexit:
 	raviX_buffer_free(&canned_code);
 	raviX_buffer_free(&user_code_copy);
 
-	return analysis.status;
+	return status;
 }
 
 /* Load variables from Ravi/Lua to C */
