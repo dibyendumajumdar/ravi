@@ -740,7 +740,7 @@ compile time, and are now accepted and checked at run time. `x = a or 10`, with 
 
 **Tests.** `tests/language/bug10_and_or_types.lua`, run by `tests/run_tests.sh` with the JIT disabled and enabled.
 
-### Bug-11 P1 — An expression of known type used as a condition overwrites a local variable
+### Bug-11 #337 P1 — An expression of known type used as a condition overwrites a local variable
 
 Found 2026-12-27 at commit `cdcfd6ea`. It is older than the fixes for Bug-9 and Bug-10.
 

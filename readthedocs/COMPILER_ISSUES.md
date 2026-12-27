@@ -66,8 +66,8 @@ P3 = minor divergence or diagnostic quality.
 | Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Fixed  |
 | Bug-30 #328  | P2 | `@integer f()` and `@number f()` fail to compile | Fixed |
 | Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Open   |
-| Bug-32       | P1 | Right shift of a negative constant gives a wrong result | Open   |
-| Bug-33       | P2 | A typed number used as a condition fails to compile | Open   |
+| Bug-32 #335  | P1 | Right shift of a negative constant gives a wrong result | Open   |
+| Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
