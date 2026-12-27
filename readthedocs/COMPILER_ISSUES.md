@@ -47,7 +47,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-10 #283 | P2 | Constant-folded infinity and NaN are emitted as identifiers | Fixed  |
 | Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Fixed  |
 | Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Open   |
-| Bug-13 #286 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) | Fixed, awaiting review |
+| Bug-13 #286 | P2 | Out-of-bounds read in chibicc `C_equal` (ASAN) | Fixed  |
 | Bug-14 #287 | P1 | Local `_ENV` uses the wrong register; string key on a typed array uses the wrong instruction | Fixed   |
 | Bug-15 #288 | P3 | Large decimal integer literals become floats | Fixed  |
 | Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Open   |
@@ -1297,7 +1297,7 @@ Reproduce: run `tests/comptests/test.lua` with a Debug/ASAN build; it aborts
 at the first embedded-C test (`54_embed_C.lua`). As a consequence the compiler
 test suite could not complete under ASAN.
 
-Fixed, awaiting review. The fix is described under CC-1 in `CHIBICC_ISSUES.md`.
+Fixed. The fix is described under CC-1 in `CHIBICC_ISSUES.md`.
 
 ### Bug-14 P1 — Local `_ENV` uses the wrong register; string key on a typed array uses the wrong instruction
 

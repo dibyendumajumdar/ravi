@@ -197,7 +197,7 @@ All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new tes
 Found 2026-12-25 at commit `71216d59` while designing the fix for GC-3 (#316) in
 `GC_ISSUES.md`.
 
-Status: implemented in `src/lvm.h` and `src/lvm.c`, awaiting review. Line numbers and the
+Status: fixed in `src/lvm.h` and `src/lvm.c`. Line numbers and the
 description below refer to the code before the fix.
 
 Location: `src/lvm.h`, the macros `luaV_fastget` (line 83) and `luaV_fastgeti`
@@ -451,7 +451,7 @@ both modes.
 
 Found 2026-12-27 at commit `914eb2f0` while checking the open entries in the bug lists.
 
-Status: implemented in `src/lvm.c` and `src/ravi_jitshared.c`, awaiting review. The
+Status: fixed in `src/lvm.c` and `src/ravi_jitshared.c`. The
 description below refers to the code before the fix.
 
 Location: `src/lvm.c`, `luaV_execute`. JIT-compiled bytecode has the same fault, in
