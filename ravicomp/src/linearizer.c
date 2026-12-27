@@ -281,6 +281,8 @@ void raviX_destroy_linearizer(LinearizerState *linearizer)
 static void add_C_declaration(LinearizerState *linearizer, const StringObject *str)
 {
 	raviX_buffer_add_string(&linearizer->C_declarations, str->str);
+	/* Ends any line comment, so that it does not hide what follows */
+	raviX_buffer_add_string(&linearizer->C_declarations, "\n");
 }
 
 /**

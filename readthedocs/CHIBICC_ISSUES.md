@@ -3,7 +3,7 @@
 Tested 2026-12-24 at commit `e8cc6341`.
 Scope: `ravicomp/src/chibicc/`, and the code in `ravicomp/src/codegen.c` that calls it. This is a
 companion to `COMPILER_ISSUES.md`; it uses its own ids (`CC-n`) so that the numbering of the two
-files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 is fixed; the
+files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 to CC-4 are fixed; the
 other issues are open.
 
 ## How Ravi uses chibicc
@@ -62,9 +62,9 @@ diagnostic quality.
 | Id | Pri | Issue | Prototyped |
 |---|---|---|---|
 | CC-1 (Bug-13 #286) | P2 | Out-of-bounds read in `C_equal` (ASAN) | fixed |
-| CC-2 #301 | P2 | A `//` comment at the end of embedded C crashes the compiler | yes, see note |
-| CC-3 #301 | P2 | A missing `}` in `C__unsafe` crashes the compiler | yes |
-| CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | yes |
+| CC-2 #301 | P2 | A `//` comment at the end of embedded C crashes the compiler | fixed, awaiting review |
+| CC-3 #301 | P2 | A missing `}` in `C__unsafe` crashes the compiler | fixed, awaiting review |
+| CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | fixed, awaiting review |
 | CC-5 #302 | P2 | `return` and function calls are not detected in loops, `switch` and member access | yes |
 | CC-6 #301 | P2 | A call through a function pointer, or a variable length array, crashes | yes |
 | CC-7 #303 | P2 | Initialising a large array overflows the C stack | yes |
@@ -167,12 +167,19 @@ return 1
 2. The loop that skips a line comment stops only at a newline. In `C__decl` the comment may be the last
    thing in the buffer, so the loop runs past the terminating NUL (ASAN: heap-buffer-overflow).
 
-**Proposed fix.** Stop at NUL as well as at newline in `C_tokenize`, and emit a newline after the user's text in
-`emit_op_C__unsafe`. Also add a newline after each `C__decl` text. The right place for this is
-`add_C_declaration` in `linearizer.c`: otherwise a trailing comment in one `C__decl` hides
-the start of the next one.
-Note: the prototype added the newline in `codegen.c`, where the declarations are used, because `linearizer.c` was
-being changed elsewhere at the time. That does not cover a second `C__decl`.
+Status: implemented, awaiting review. The description above refers to the code before the fix.
+
+**Fix.** Three small changes:
+
+1. `chibicc_tokenize.c`, `C_tokenize`: the comment loop also stops at the end of the text,
+   `while (*p && *p != '\n')`.
+2. `codegen.c`, `emit_op_C__unsafe`: emit `"\n }\n"` instead of `" }\n"` after the user's code.
+3. `linearizer.c`, `add_C_declaration`: add `"\n"` after each `C__decl` text. Otherwise a comment at the end of one
+   `C__decl` hides the start of the next.
+
+This adds a line break to the generated C after each snippet, so `expected/codegen_ops.c` was updated. Nothing else in it
+changed. It also stops the reproducer of CC-24 reading past the end of the text: the backslash is now followed by a newline,
+which C treats as a line continuation, so the code is accepted.
 
 ### CC-3 P2 — A missing `}` in `C__unsafe` crashes the compiler
 
@@ -191,8 +198,35 @@ return i
 end-of-input token has no next token, so the enclosing block continues with a NULL token.
 Ending at end of input is only meant for the outermost block, which Ravi passes without its opening brace.
 
-**Proposed fix.** After the loop, if the token is `TK_EOF` and this is not the outermost block
-(`parser->scope->next->next != NULL`), report `expected '}'`.
+Status: implemented, awaiting review. The description above refers to the code before the fix.
+
+**Fix**, in `chibicc_parse.c`. The special case is only needed because `C_parse_compound_statement` passes the
+opening `{` to `compound_stmt`, which expects it to have been read already. So:
+
+1. `C_parse_compound_statement` reads the `{`, and checks that nothing follows the matching `}`:
+
+```c
+tok = C_skip(parser, tok, "{");
+C_Node *node = compound_stmt(parser, &tok, tok);
+if (tok->kind != TK_EOF)
+  C_error_tok(parser, tok, "unexpected code after the closing '}'");
+return node;
+```
+
+2. The loop in `compound_stmt` is the same as in upstream chibicc again, plus a check for the end of input:
+
+```c
+while (!C_equal(tok, "}")) {
+  if (tok->kind == TK_EOF)
+    C_error_tok(parser, tok, "expected '}'");
+```
+
+An extra `}` is now reported clearly as well. Before, chibicc stopped at it and did not check the rest of the code. That
+gave a misleading error, or passed the code to c2mir unchecked: in `C__unsafe(i) [[ } } } printf("x"); { { { ]]` the call was not
+detected, and only c2mir's syntax errors stopped it.
+
+The earlier suggestion, to report an error in `compound_stmt` unless it is the outermost block, also fixes the crash, but keeps
+the special case and does not detect an extra `}`.
 
 ### CC-4 P2 — An invalid number crashes
 
@@ -209,8 +243,26 @@ return i
 `setjmp`, but `C_convert_pp_tokens` is called between them and does not. The jump goes back into
 `C_tokenize_buffer`, which has already returned. That is undefined behaviour.
 
-**Proposed fix.** Make `C_convert_pp_tokens` call `setjmp` itself and return `false` on error, and check
-the result in the four callers, as is done for the other two functions.
+Status: implemented, awaiting review. The description above refers to the code before the fix.
+
+**Fix.** The conversion is now called at the end of `C_tokenize_buffer`, where the `setjmp` is still valid, and the four calls in
+`codegen.c` are removed. The function is now static, as `convert_pp_tokens`. All four callers did the conversion straight after
+`C_tokenize_buffer`, and already check that for `NULL`, so nothing else is needed.
+
+The earlier suggestion, to give `C_convert_pp_tokens` its own `setjmp` and check its result in four places, also works but is more code.
+
+### Results and tests for CC-2, CC-3 and CC-4
+
+- The reproducers above now give the right result or an error message, on Windows (Release) and Linux (Release and Debug/ASAN).
+- The new test passes in the same builds. Without the fixes the compiler crashes.
+- A snippet that uses structs, strings, loops and `switch` was cut short at every character, and each piece tried as it is, with
+  `//` added and with `}` added. This gave 912 programs. None of them crashed or gave an ASAN report.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/102_embed_C_errors.lua`: valid code that ends in a comment, nested blocks and numbers; and
+eleven snippets with a missing or extra brace or an invalid number, which must raise an error and leave the compiler working.
+It is listed in `tests.lua` with `stop = true`.
 
 ### CC-5 P2 — `return` and function calls are not detected in loops, `switch` and member access
 
@@ -809,9 +861,9 @@ support variable length arrays in any case.
 
 ## Related problems outside chibicc
 
-These were found by the same tests, but the cause is elsewhere. The first and third have GitHub issues.
+These were found by the same tests, but the cause is elsewhere. Those with a GitHub issue show its number.
 
-- **Copying a struct ends the process (#305).** P2. Fixed, awaiting review. See the next section.
+- **Copying a struct ends the process (#305).** P2. Fixed. See the next section.
 - **c2mir also divides without checking for overflow.** `i = (-9223372036854775807LL-1) / -1;` raises SIGFPE in `c2mir.c`. This should
   be reported upstream. `i = 1/0;` is handled correctly.
 - **`raviX_buffer_addc` has an off-by-one assertion (#306)** (`ravicomp/src/membuf.h:50`). It checks `pos < capacity` after the increment, so it fails when a
@@ -820,10 +872,14 @@ These were found by the same tests, but the cause is elsewhere. The first and th
 - **A `static` function declared inside embedded C crashes c2mir.** `static int f(int); r = (long long)f;` in `C__unsafe` is not
   valid C, but chibicc and c2mir both accept it. c2mir then generates a reference to nothing, and MIR's code generator crashes
   (`mir.c:2711`). Found while designing the fix for #305, which does not change it. Has no GitHub issue.
+- **The `len` of a userdata is wrong in embedded C (#332).** `C__unsafe(u, i) [[ i = u.len; ]]` gives 32815 for a userdata of 16 bytes.
+  `emit_userdata_C_variable_load` in `codegen.c` (line 3070) generates `sizeudata(gco2u(raviX__u))`, which treats the Lua value itself as
+  the userdata, so it reads unrelated memory. It should use `uvalue(raviX__u)->len`; `sizeudata` would also add the size of the
+  header. Found while testing the fix for CC-2, which does not change it.
 
 ### Copying a struct ends the process (#305)
 
-Status: implemented in `src/ravi_mirjit.c`, awaiting review. The description below refers to the code before the fix.
+Status: fixed in `src/ravi_mirjit.c`. The description below refers to the code before the fix.
 
 Location: `src/ravi_mirjit.c`, `Lua_functions` and `mir_compile_C_module`.
 

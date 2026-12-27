@@ -509,7 +509,7 @@ static void convert_pp_number(C_Parser *tokenizer, C_Token *tok) {
   tok->ty = ty;
 }
 
-void C_convert_pp_tokens(C_Parser *tokenizer, C_Token *tok) {
+static void convert_pp_tokens(C_Parser *tokenizer, C_Token *tok) {
   for (C_Token *t = tok; t->kind != TK_EOF; t = t->next) {
     if (is_keyword(tokenizer, t))
       t->kind = TK_KEYWORD;
@@ -560,7 +560,7 @@ C_Token *C_tokenize(C_Parser *tokenizer, C_File *file) {
     // Skip line comments.
     if (startswith(p, "//")) {
       p += 2;
-      while (*p != '\n')
+      while (*p && *p != '\n')
         p++;
       tokenizer->has_space = true;
       continue;
@@ -877,5 +877,8 @@ C_Token *C_tokenize_buffer(C_Parser *tokenizer, char *p) {
   tokenizer->input_files[file_no + 1] = NULL;
   file_no++;
 
-  return C_tokenize(tokenizer, file);
+  C_Token *tok = C_tokenize(tokenizer, file);
+  // Must be done here as errors are reported by a jump to the setjmp() above
+  convert_pp_tokens(tokenizer, tok);
+  return tok;
 }

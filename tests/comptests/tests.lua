@@ -117,6 +117,7 @@ return {
     { '99_integer_constants.lua', compile = true },
     { '100_large_integer_literals.lua', compile = true },
     { '101_embed_C_imports.lua', stop = true },
+    { '102_embed_C_errors.lua', stop = true },
     { 'codegen_ops.lua', compile = true, code = true },
     { 'lua-Harness-001-if.t', compile = true },
     { 'lua-Harness-002-table.t', compile = true },

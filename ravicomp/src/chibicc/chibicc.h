@@ -146,7 +146,6 @@ void C_warn_tok(C_Parser *tokenizer, C_Token *tok, char *fmt, ...) __attribute__
 bool C_equal(C_Token *tok, char *op);
 C_Token *C_skip(C_Parser *parser, C_Token *tok, char *op);
 bool C_consume(C_Token **rest, C_Token *tok, char *str);
-void C_convert_pp_tokens(C_Parser *tokenizer, C_Token *tok);
 C_File *C_new_file(C_Parser *tokenizer, char *name, int file_no, char *contents);
 C_Token *C_tokenize(C_Parser *tokenizer, C_File *file);
 C_Token *C_tokenize_buffer(C_Parser *tokenizer, char *p);

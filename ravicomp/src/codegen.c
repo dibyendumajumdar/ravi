@@ -2983,7 +2983,6 @@ static int analyze_C_code(Function *fn, TextBuffer *user_code)
 		analysis.status = -1;
 		goto Lexit;
 	}
-	C_convert_pp_tokens(&parser, tok);
 	if (C_parse(global_scope, &parser, tok) == NULL) {
 		analysis.status = -1;
 		goto Lexit;
@@ -2995,7 +2994,6 @@ static int analyze_C_code(Function *fn, TextBuffer *user_code)
 		analysis.status = -1;
 		goto Lexit;
 	}
-	C_convert_pp_tokens(&parser, tok);
 	/* Note user supplied code is parsed as compound statement in global scope - i.e.
 	 * not inside a function! */
 	C_Node *node = C_parse_compound_statement(global_scope, &parser, tok);
@@ -3148,7 +3146,8 @@ static int emit_op_C__unsafe(Function *fn, Instruction *insn)
 	assert(C_code->type == PSEUDO_CONSTANT && C_code->constant->type == RAVI_TSTRING);
 	raviX_buffer_add_string(&fn->body, " {\n");
 	raviX_buffer_add_string(&fn->body, C_code->constant->s->str);
-	raviX_buffer_add_string(&fn->body, " }\n");
+	/* The newline ends any line comment at the end of the user's code */
+	raviX_buffer_add_string(&fn->body, "\n }\n");
 
 	// Store values back to Ravi/Lua variables
 	for (unsigned int i = 0; i < get_num_operands(insn); i++) {
@@ -3224,7 +3223,6 @@ static int emit_op_C__new(Function *fn, Instruction *insn)
 	if (tok == NULL) {
 		goto Lexit;
 	}
-	C_convert_pp_tokens(&parser, tok);
 	if (C_parse(global_scope, &parser, tok) == NULL) {
 		goto Lexit;
 	}
@@ -3771,7 +3769,6 @@ static int emit_C__decl(LinearizerState *linearizer, struct Ravi_CompilerInterfa
 		analysis.status = -1;
 		goto Lexit;
 	}
-	C_convert_pp_tokens(&parser, tok);
 	if (C_parse(global_scope, &parser, tok) == NULL) {
 		analysis.status = -1;
 		goto Lexit;

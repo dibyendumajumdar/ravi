@@ -1766,7 +1766,10 @@ static C_Node *compound_stmt(C_Parser *parser, C_Token **rest, C_Token *tok) {
 
   enter_scope(parser);
 
-  while ((!parser->embedded_mode || (parser->embedded_mode && tok->kind != TK_EOF)) && !C_equal(tok, "}")) {
+  while (!C_equal(tok, "}")) {
+    if (tok->kind == TK_EOF)
+      C_error_tok(parser, tok, "expected '}'");
+
     if (is_typename(parser, tok) && !C_equal(tok->next, ":")) {
       VarAttr attr = {0};
       C_Type *basety = declspec(parser, &tok, tok, &attr);
@@ -3370,7 +3373,11 @@ C_Node *C_parse_compound_statement(C_Scope *globalScope, C_Parser *parser, C_Tok
     return NULL;
   }
   parser->scope = globalScope;
-  return compound_stmt(parser, &tok, tok);
+  tok = C_skip(parser, tok, "{");
+  C_Node *node = compound_stmt(parser, &tok, tok);
+  if (tok->kind != TK_EOF)
+    C_error_tok(parser, tok, "unexpected code after the closing '}'");
+  return node;
 }
 #endif
 

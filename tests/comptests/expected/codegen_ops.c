@@ -2,6 +2,7 @@
 typedef struct {
     int a, b;
 } CodegenOpsStruct;
+
 static int __ravifunc_1(lua_State *L) {
 int raviX__error_code = 0;
 int result = 0;
@@ -4707,7 +4708,8 @@ raviX__i_0 = 0LL;
         CodegenOpsStruct *s = (CodegenOpsStruct *) u.ptr;
         s->b = i + 1;
         j = s->b;
-     }
+    
+ }
  {
    TValue *raviX__var = R(0);
 setivalue(raviX__var, i);
