@@ -87,7 +87,7 @@ diagnostic quality.
 | CC-24 #301 | P3 | A trailing backslash in `C__decl` reads past the end of the buffer | fixed |
 | CC-25 #301 | P3 | A long error message is garbled (`va_list` used twice) | fixed |
 | CC-26 #301 | P3 | Reporting an error crashes for two constructs | fixed |
-| CC-27 #304 | P3 | Static mutable state: data races, and growth with each compile | fixed, awaiting review |
+| CC-27 #304 | P3 | Static mutable state: data races, and growth with each compile | fixed |
 | CC-28 #301 | P3 | Nested parentheses take exponential time, or overflow the stack | fixed |
 | CC-29 #303 | P2 | A cast to a pointer to a variable length array crashes when indexed | fixed |
 
@@ -1089,7 +1089,7 @@ for all three. This matters only to programs that compile in several Lua states 
   they are set again.
 - `id` only makes names for labels that Ravi does not use.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 **Correction.** The second item is worse than described: valid code fails to compile. The parser reads `ty->name` soon after `declarator` sets it, and by
 then another thread may have replaced it. The test program has four threads, each with its own Lua state, which compile the same embedded C 15 times. In a
