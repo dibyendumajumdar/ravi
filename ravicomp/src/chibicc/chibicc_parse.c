@@ -1521,6 +1521,12 @@ write_gvar_data(C_Parser *parser, C_Relocation *cur, Initializer *init, C_Type *
     return cur;
   }
 
+  if (ty->kind == TY_LDOUBLE) {
+    // The data is not used. Only check that the value is constant.
+    eval_double(parser, init->expr);
+    return cur;
+  }
+
   char **label = NULL;
   uint64_t val = eval2(parser, init->expr, &label);
 
@@ -2917,6 +2923,8 @@ static C_Node *new_inc_dec(C_Parser *parser, C_Node *node, C_Token *tok, int add
 //              | "++"
 //              | "--"
 static C_Node *postfix(C_Parser *parser, C_Token **rest, C_Token *tok) {
+  C_Node *node;
+
   if (C_equal(tok, "(") && is_typename(parser, tok->next)) {
     // Compound literal
     C_Token *start = tok;
@@ -2925,17 +2933,17 @@ static C_Node *postfix(C_Parser *parser, C_Token **rest, C_Token *tok) {
 
     if (parser->scope->next == NULL) {
       C_Obj *var = new_anon_gvar(parser, ty);
-      gvar_initializer(parser, rest, tok, var);
-      return new_var_node(parser,var, start);
+      gvar_initializer(parser, &tok, tok, var);
+      node = new_var_node(parser,var, start);
+    } else {
+      C_Obj *var = new_lvar(parser, "", ty);
+      C_Node *lhs = lvar_initializer(parser, &tok, tok, var);
+      C_Node *rhs = new_var_node(parser, var, start);
+      node = new_binary(parser, ND_COMMA, lhs, rhs, start);
     }
-
-    C_Obj *var = new_lvar(parser, "", ty);
-    C_Node *lhs = lvar_initializer(parser, rest, tok, var);
-    C_Node *rhs = new_var_node(parser, var, tok);
-    return new_binary(parser, ND_COMMA, lhs, rhs, start);
+  } else {
+    node = primary(parser, &tok, tok);
   }
-
-  C_Node *node = primary(parser, &tok, tok);
 
   for (;;) {
     if (C_equal(tok, "(")) {

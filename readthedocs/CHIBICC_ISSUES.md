@@ -3,8 +3,8 @@
 Tested 2026-12-24 at commit `e8cc6341`.
 Scope: `ravicomp/src/chibicc/`, and the code in `ravicomp/src/codegen.c` that calls it. This is a
 companion to `COMPILER_ISSUES.md`; it uses its own ids (`CC-n`) so that the numbering of the two
-files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-19, CC-21 to CC-23 and
-CC-27 are open; the other issues are fixed.
+files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-27 is open; the other
+issues are fixed.
 
 ## How Ravi uses chibicc
 
@@ -70,26 +70,26 @@ diagnostic quality.
 | CC-7 #303 | P2 | Initialising a large array overflows the C stack | fixed |
 | CC-8 #301 | P2 | Division by zero in a constant expression raises SIGFPE | fixed |
 | CC-9 #301 | P2 | A struct that contains itself causes infinite recursion | fixed |
-| CC-10 #303 | P2 | An unnamed bit-field crashes member lookup | fixed, awaiting review |
+| CC-10 #303 | P2 | An unnamed bit-field crashes member lookup | fixed |
 | CC-11 #301 | P2 | `number - pointer` crashes | fixed |
 | CC-12 #301 | P2 | A negative array designator reads out of bounds | fixed |
-| CC-13 #303 | P2 | Initialising a wider array from a string reads out of bounds | fixed, awaiting review |
+| CC-13 #303 | P2 | Initialising a wider array from a string reads out of bounds | fixed |
 | CC-14 #301 | P2 | Initialising a union that has no members crashes | fixed |
 | CC-15 #301 | P2 | An address in an integer constant expression crashes | fixed |
 | CC-16 #301 | P2 | Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE | fixed |
 | CC-17 #301 | P2 | `C__new` crashes without a `C__decl`, or on an empty or incomplete struct | fixed |
 | CC-18 #302 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | fixed |
-| CC-19 #303 | P2 | Adjacent string literals are rejected | no |
-| CC-20 #303 | P2 | An array size that uses `%` is treated as variable length | fixed, awaiting review |
-| CC-21 #303 | P2 | A compound literal cannot be followed by `[ ]`, `.` or `->` | yes |
-| CC-22 #303 | P3 | `static long double` with an initialiser is an internal error | no |
-| CC-23 #303 | P2 | A block comment in `C__decl` makes every later `C__unsafe` fail | no |
+| CC-19 #303 | P2 | Adjacent string literals are rejected | fixed, awaiting review |
+| CC-20 #303 | P2 | An array size that uses `%` is treated as variable length | fixed |
+| CC-21 #303 | P2 | A compound literal cannot be followed by `[ ]`, `.` or `->` | fixed, awaiting review |
+| CC-22 #303 | P3 | `static long double` with an initialiser is an internal error | fixed, awaiting review |
+| CC-23 #303 | P2 | A block comment in `C__decl` makes every later `C__unsafe` fail | fixed, awaiting review |
 | CC-24 #301 | P3 | A trailing backslash in `C__decl` reads past the end of the buffer | fixed |
 | CC-25 #301 | P3 | A long error message is garbled (`va_list` used twice) | fixed |
 | CC-26 #301 | P3 | Reporting an error crashes for two constructs | fixed |
 | CC-27 #304 | P3 | Static mutable state: data races, and growth with each compile | no |
 | CC-28 #301 | P3 | Nested parentheses take exponential time, or overflow the stack | fixed |
-| CC-29 #303 | P2 | A cast to a pointer to a variable length array crashes when indexed | fixed, awaiting review |
+| CC-29 #303 | P2 | A cast to a pointer to a variable length array crashes when indexed | fixed |
 
 GitHub issues: #301 invalid input crashes the compiler; #302 forbidden code is accepted; #303 valid C is
 rejected or crashes; #304 static mutable state. Two related problems outside chibicc are #305 and #306, see
@@ -590,7 +590,7 @@ This is valid C, and usual when describing a hardware register or a packed forma
 **Cause.** `mem->name` is NULL for an unnamed bit-field, and both functions read `mem->name->len`.
 Members before the unnamed one can be found; any later one crashes.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+Status: fixed. The description above refers to the code before the fix. Results are
 below CC-29.
 
 **Fix**, in `chibicc_parse.c`:
@@ -673,7 +673,7 @@ return i
 **Cause.** The string data is read using the element size of the array, not of the string. Here it reads
 27 `int` values from a 27-byte buffer. The overflow stays inside the arena, so the normal ASAN build does not report it.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+Status: fixed. The description above refers to the code before the fix. Results are
 below CC-29.
 
 **Fix.** In `string_initializer`, report `invalid initializer` if the element type of the array is not an integer, or if the two
@@ -884,8 +884,14 @@ return i
 
 **Cause.** Upstream joins adjacent literals in `preprocess.c`, which Ravi does not include.
 
-**Proposed fix.** Join them at the end of `C_convert_pp_tokens`, as upstream's `join_adjacent_string_literals` does.
-Not prototyped.
+Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+below CC-23.
+
+**Fix**, in `chibicc_tokenize.c`. `C_tokenize_buffer` now calls `join_adjacent_string_literals`, taken from upstream's
+`preprocess.c`, after `convert_pp_tokens`. The function it needs, `tokenize_string_literal`, was already there, but disabled by `#if 0`. It now also
+keeps the line number, for error messages.
+
+As upstream, a string without a prefix can be joined with any other, and two different prefixes are an error.
 
 ### CC-20 P2 — An array size that uses `%` is treated as variable length
 
@@ -903,7 +909,7 @@ return i
 
 **Cause.** `ND_MOD` is missing from the list of binary operators.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+Status: fixed. The description above refers to the code before the fix. Results are
 below CC-29.
 
 **Fix.** Add `ND_MOD` to the list. The same omission made `static int x[17 % 10];` crash.
@@ -923,7 +929,10 @@ return i
 
 **Cause.** The compound literal case returns at once and does not reach the loop that handles postfix operators.
 
-**Proposed fix.** Assign the result to `node` and continue into the loop.
+Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+below CC-23.
+
+**Fix.** In `postfix`, assign the result to `node` and continue into the loop.
 
 ### CC-22 P3 — `static long double` with an initialiser is an internal error
 
@@ -941,8 +950,11 @@ return i
 
 **Cause.** `write_gvar_data` handles `float` and `double` but not `long double`, which reaches `write_buf` with size 16.
 
-**Proposed fix.** Add a `TY_LDOUBLE` case. The data is not used by Ravi, so it is enough to evaluate the expression.
-Not prototyped.
+Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+below CC-23.
+
+**Fix.** Add a `TY_LDOUBLE` case to `write_gvar_data`. The data is not used by Ravi, so it only evaluates the expression. A value that is
+not constant is reported as `not a compile-time constant`.
 
 ### CC-23 P2 — A block comment in `C__decl` makes every later `C__unsafe` fail
 
@@ -967,9 +979,26 @@ generated code around it, which is also C. This does not appear to be possible: 
 emitted, and a comment that is not closed is already reported as `unclosed block comment`. A comment that is closed
 ends within the user's text.
 
-**Proposed fix.** Allow block comments by removing the `embedded_mode` check in `C_tokenize`. Test a comment in each of
-`C__decl` and `C__unsafe`, a comment at the very end of the text, and an unclosed comment, which must give an error. Not
-prototyped. A `//` comment at the end of the text does affect the generated code; that is CC-2.
+Status: implemented, awaiting review. The description above refers to the code before the fix.
+
+**Fix.** Block comments are allowed. The `embedded_mode` check in `C_tokenize` was removed. The owner's concern was tested:
+
+- A comment that is not closed is an error, in `C__decl` and in `C__unsafe`. For `C__unsafe` this relies on the check for `return` and `goto` (CC-5),
+  which reads the user's text on its own. A comment therefore cannot continue into the generated code.
+- `i = 4; } /* { */` is still rejected: braces in a comment do not count.
+- `return` in a comment is allowed, and after a comment it is still rejected.
+
+All `C__decl` text in a chunk is joined, so a comment that starts in one `C__decl` can end in the next one. This affects only the user's own declarations.
+
+### Results and tests for CC-19, CC-21, CC-22 and CC-23
+
+- The programs above give the expected results.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN), and fails without the fixes.
+- No expected output of `test_codegen.lua` changes.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/111_embed_C_literals.lua`: twenty snippets that must be accepted, and twelve that must be rejected.
 
 ### CC-24 P3 — A trailing backslash in `C__decl` reads past the end of the buffer
 
@@ -1102,7 +1131,8 @@ A long sum overflows the stack in c2mir, not in chibicc. See "Related" below.
 - `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
   Debug/ASAN with no ASAN reports.
 
-`chibicc.h` changed, so all files that include it must be recompiled. On Windows an incremental build did not do this, and the result crashed.
+`chibicc.h` changed, so all files that include it must be recompiled. An incremental build on Windows did not do this, and the result crashed. The build
+folder was under the Temp directory, where Visual Studio warns (MSB8029) that incremental builds may not work.
 
 **Tests.** `tests/comptests/inputs/109_embed_C_errors2.lua`: thirteen snippets that must be accepted, and thirteen that must be rejected.
 
@@ -1125,7 +1155,7 @@ This is a common way to index a matrix held in a flat buffer.
 **Cause.** The size variable of a variable length array type (`vla_size`) is created only for declarations and `sizeof`, not
 for casts. `new_add` uses it without checking.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 **Fix.** A new function, `vla_size_node`, returns the size variable, or reports `variable size arrays are not supported` if there is
 none. This is the message of c2mir, which does not support these arrays in any case. It is used in `new_add` and `new_sub`, and
@@ -1162,6 +1192,9 @@ These were found by the same tests, but the cause is elsewhere. Those with a Git
 - **A local array initialised from `u"..."` or `U"..."` has wrong values.** `unsigned short a[] = u"abc"; i = a[2];` gives 0, not 99.
   `gen_initializer` in `c2mir.c` (line 12289) passes the number of characters to `gen_memcpy`, which needs the number of bytes. `static` arrays and
   pointers are correct. Should be reported upstream. Has no GitHub issue.
+- **c2mir rejects or misreads some valid literals.** `static unsigned short a[] = "ab" u"cd";` is rejected, although `u"ab" "cd"` works. `"\x1" "1"` is
+  joined before the escape is read, and becomes the single character `\x11`. `i = (int){4} + 5;` is rejected with `braces around scalar initializer`.
+  Should be reported upstream. Has no GitHub issue.
 - **A large local array crashes on Windows.** See the section below. Has no GitHub issue.
 - **The `len` of a userdata is wrong in embedded C (#332).** P1. Fixed. See "The `len` of a userdata is wrong" below.
 
