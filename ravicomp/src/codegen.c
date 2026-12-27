@@ -2815,6 +2815,7 @@ static void walk_node(struct Ravi_CompilerInterface *api, C_Code_Analysis *analy
 			walk_node(api, analysis, node->cond);
 		if (node->inc)
 			walk_node(api, analysis, node->inc);
+		walk_node(api, analysis, node->then);
 		break;
 	}
 	case ND_DO: {
@@ -2824,33 +2825,14 @@ static void walk_node(struct Ravi_CompilerInterface *api, C_Code_Analysis *analy
 	}
 	case ND_SWITCH: {
 		walk_node(api, analysis, node->cond);
-		for (C_Node *n = node->case_next; n; n = n->case_next) {
-			walk_node(api, analysis, n);
-		}
-		if (node->default_case)
-			walk_node(api, analysis, node->default_case);
+		walk_node(api, analysis, node->then); /* includes all the cases */
 		break;
 	}
 	case ND_CASE:
 		walk_node(api, analysis, node->lhs);
 		break;
-	case ND_GOTO:
-		//api->error_message(api->context, "Goto statements not allowed in embedded C code\n");
-		//analysis->status--;
-		break;
-	case ND_GOTO_EXPR:
-		api->error_message(api->context, "Computed gotos not allowed in embedded C code\n");
-		analysis->status--;
-		walk_node(api, analysis, node->lhs);
-		break;
 	case ND_LABEL:
 		walk_node(api, analysis, node->lhs);
-		break;
-	case ND_RETURN:
-		api->error_message(api->context, "Trying to return from embedded C code is not allowed\n");
-		analysis->status--;
-		if (node->lhs)
-			walk_node(api, analysis, node->lhs);
 		break;
 	case ND_EXPR_STMT:
 		walk_node(api, analysis, node->lhs);
@@ -2867,6 +2849,7 @@ static void walk_node(struct Ravi_CompilerInterface *api, C_Code_Analysis *analy
 	case ND_VAR:
 		break;
 	case ND_MEMBER:
+		walk_node(api, analysis, node->lhs);
 		break;
 	case ND_DEREF:
 		walk_node(api, analysis, node->lhs);
@@ -2922,9 +2905,11 @@ static void walk_node(struct Ravi_CompilerInterface *api, C_Code_Analysis *analy
 	case ND_LABEL_VAL:
 		break;
 	case ND_CAS:
+		walk_node(api, analysis, node->cas_addr);
+		walk_node(api, analysis, node->cas_old);
+		walk_node(api, analysis, node->cas_new);
 		break;
 	case ND_EXCH:
-		break;
 	case ND_ADD:
 	case ND_SUB:
 	case ND_MUL:
@@ -2947,7 +2932,25 @@ static void walk_node(struct Ravi_CompilerInterface *api, C_Code_Analysis *analy
 	}
 }
 
-static int analyze_C_code(Function *fn, TextBuffer *user_code)
+/* Checks that the user's code does not leave the block we put it in. This must look at the user's code on its own,
+ * because the code we generate around it uses goto. */
+static int check_C_keywords(C_Parser *parser, char *user_code)
+{
+	int status = 0;
+	C_Token *tok = C_tokenize_buffer(parser, user_code);
+	if (tok == NULL)
+		return -1;
+	for (; tok->kind != TK_EOF; tok = tok->next) {
+		if (tok->kind == TK_KEYWORD && (C_equal(tok, "return") || C_equal(tok, "goto"))) {
+			C_warn_tok(parser, tok, "'%.*s' is not allowed in embedded C code", tok->len, tok->loc);
+			status = -1;
+		}
+	}
+	return status;
+}
+
+/* user_code is the C code supplied by the user, and code is the same with the code we generate around it */
+static int analyze_C_code(Function *fn, const char *user_code, TextBuffer *code)
 {
 	static const char *addition_decls = "\n"
 					    "TValue ival0;\n"
@@ -2978,6 +2981,14 @@ static int analyze_C_code(Function *fn, TextBuffer *user_code)
 	C_parser_init(&parser, &allocator);
 	parser.embedded_mode = true;
 
+	TextBuffer user_code_copy; /* as the tokenizer changes its input */
+	raviX_buffer_init(&user_code_copy, 1024);
+	raviX_buffer_add_string(&user_code_copy, user_code);
+	if (check_C_keywords(&parser, user_code_copy.buf) != 0) {
+		analysis.status = -1;
+		goto Lexit;
+	}
+
 	C_Scope *global_scope = C_global_scope(&parser);
 	C_Token *tok = C_tokenize_buffer(&parser, canned_code.buf);
 	if (tok == NULL) {
@@ -2990,7 +3001,7 @@ static int analyze_C_code(Function *fn, TextBuffer *user_code)
 	}
 
 	/* Now parse the user supplied code */
-	tok = C_tokenize_buffer(&parser, user_code->buf);
+	tok = C_tokenize_buffer(&parser, code->buf);
 	if (tok == NULL) {
 		analysis.status = -1;
 		goto Lexit;
@@ -3011,6 +3022,7 @@ Lexit:
 	C_parser_destroy(&parser);
 	allocator.destroy_arena(allocator.arena);
 	raviX_buffer_free(&canned_code);
+	raviX_buffer_free(&user_code_copy);
 
 	return analysis.status;
 }
@@ -3161,7 +3173,7 @@ static int emit_op_C__unsafe(Function *fn, Instruction *insn)
 	TextBuffer code = fn->body;
 	fn->body = saved; // Restore original output buffer
 
-	if (analyze_C_code(fn, &code) != 0) {
+	if (analyze_C_code(fn, C_code->constant->s->str, &code) != 0) {
 		return -1;
 	}
 	raviX_buffer_add_string(&fn->body, code.buf);

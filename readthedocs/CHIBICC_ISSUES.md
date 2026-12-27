@@ -3,7 +3,7 @@
 Tested 2026-12-24 at commit `e8cc6341`.
 Scope: `ravicomp/src/chibicc/`, and the code in `ravicomp/src/codegen.c` that calls it. This is a
 companion to `COMPILER_ISSUES.md`; it uses its own ids (`CC-n`) so that the numbering of the two
-files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 to CC-4 are fixed; the
+files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 to CC-5 are fixed; the
 other issues are open.
 
 ## How Ravi uses chibicc
@@ -65,7 +65,7 @@ diagnostic quality.
 | CC-2 #301 | P2 | A `//` comment at the end of embedded C crashes the compiler | fixed |
 | CC-3 #301 | P2 | A missing `}` in `C__unsafe` crashes the compiler | fixed |
 | CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | fixed |
-| CC-5 #302 | P2 | `return` and function calls are not detected in loops, `switch` and member access | yes |
+| CC-5 #302 | P2 | `return` and function calls are not detected in loops, `switch` and member access | fixed, awaiting review |
 | CC-6 #301 | P2 | A call through a function pointer, or a variable length array, crashes | yes |
 | CC-7 #303 | P2 | Initialising a large array overflows the C stack | yes |
 | CC-8 #301 | P2 | Division by zero in a constant expression raises SIGFPE | yes |
@@ -304,18 +304,62 @@ Outside a loop the same `return` and call are correctly rejected.
 - `ND_SWITCH` visits only the statement attached to each `case`, so later statements in the case are missed.
 - `ND_MEMBER` does not visit the expression before the `.`, so the call in `f().a` is missed.
 
-**Proposed fix.** Visit `node->then` for `ND_FOR` and `ND_SWITCH`, and `node->lhs` for `ND_MEMBER`.
 `ND_CAS` and `ND_EXCH` also do not visit their operands.
 
-**`goto`.** `goto` in user code, for example `goto Lraise_error`, is also accepted, although `ravi-reference.rst`
+`goto` in user code, for example `goto Lraise_error`, is also accepted, although `ravi-reference.rst`
 says it is not allowed. Owner's decision: it must be rejected. The check in `walk_node` is commented out
 because the code that Ravi generates around the user's text also uses `goto` (`emit_userdata_C_variable_load`
-emits `goto Lraise_error`), and the two are parsed together, so they need to be told apart.
+emits `goto Lraise_error`), and the two are parsed together.
 
-Proposed fix, not prototyped: in `emit_op_C__unsafe`, record where the user's text starts and ends in the buffer and pass
-this to `analyze_C_code`. In `walk_node`, reject an `ND_GOTO` whose token (`node->tok->loc`) lies in that range. This does not
-depend on label names, so a user cannot avoid the check by using the wrapper's label. It relies on the `ND_FOR` and `ND_SWITCH`
-changes above to find a `goto` inside a loop or `switch`.
+Status: implemented, awaiting review. The description above refers to the code before the fix.
+
+**Fix**, in `codegen.c`. `return` and `goto` are now checked in a different way from function calls.
+
+1. **`return` and `goto`.** These are keywords, so it is enough to look for them in the tokens of the user's text. A new function
+   calls `C_tokenize_buffer` on a copy of the text, before anything is added to it, and reports each one:
+
+```c
+static int check_C_keywords(C_Parser *parser, char *user_code)
+{
+	int status = 0;
+	C_Token *tok = C_tokenize_buffer(parser, user_code);
+	if (tok == NULL)
+		return -1;
+	for (; tok->kind != TK_EOF; tok = tok->next) {
+		if (tok->kind == TK_KEYWORD && (C_equal(tok, "return") || C_equal(tok, "goto"))) {
+			C_warn_tok(parser, tok, "'%.*s' is not allowed in embedded C code", tok->len, tok->loc);
+			status = -1;
+		}
+	}
+	return status;
+}
+```
+
+   `analyze_C_code` calls it first, so it gets the user's text as an extra argument. The cases for `ND_RETURN`, `ND_GOTO` and
+   `ND_GOTO_EXPR` in `walk_node` were no longer needed and are removed.
+
+2. **Function calls.** `walk_node` now visits `node->then` for `ND_FOR` and `ND_SWITCH` (which includes all the cases), `node->lhs` for
+   `ND_MEMBER`, and the operands of `ND_CAS` and `ND_EXCH`.
+
+- **Why not check `return` and `goto` in `walk_node`.** chibicc drops some code from the tree, such as an initialiser that is replaced
+  by a later one. `int a[1] = { [0] = ({ return 0; 1; }), [0] = 2 };` returns when run, but `walk_node` cannot see it.
+- **Why not find `goto` by its position in the generated code.** This was the earlier suggestion. The tokenizer changes the text in
+  place, so recorded positions move. Also, chibicc uses `ND_GOTO` for `break` and `continue`, so these would have been
+  rejected in loops.
+- The message now shows the line, numbered from the start of the user's text. Names, strings and comments that contain
+  `return` or `goto` are still accepted.
+
+**Not fixed by this.** A function call in a dropped initialiser is still not detected:
+`int a[1] = { [0] = lua_absindex(0, 5), [0] = 2 };`. See CC-6. A name that is the start of a built-in name, such as `f`, is still
+accepted, which is CC-18.
+
+**Results.** The three programs above are rejected with the expected
+kind of message. The new test passes on Windows (Release) and Linux (Release and Debug/ASAN), and fails without the fix. No expected
+output of `test_codegen.lua` changes. `tests/run_tests.sh` passes on Windows and Linux in Release, and
+`tests/comptests/test.lua` on Linux in Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/104_embed_C_jumps.lua`: nine uses of `return`, four of `goto` and five function calls that must be
+rejected; and loops, `switch`, `break`, `continue` and names like `returned` that must still work.
 
 ### CC-6 P2 — A call through a function pointer, or a variable length array, crashes
 
@@ -350,6 +394,9 @@ to allocate a variable length array.
 
 **Proposed fix.** Look at the called expression instead of the type: allow the call only if `node->lhs` is an
 `ND_VAR` whose `var->name` is a built-in. This also makes a pointer to a built-in function count as a call.
+
+Consider making this check in `funcall` in `chibicc_parse.c`, when the call is parsed, and not in `walk_node`. That would also find
+calls that chibicc drops from the tree, see CC-5.
 
 ### CC-7 P2 — Initialising a large array overflows the C stack
 
@@ -872,7 +919,7 @@ These were found by the same tests, but the cause is elsewhere. Those with a Git
 - **A `static` function declared inside embedded C crashes c2mir.** `static int f(int); r = (long long)f;` in `C__unsafe` is not
   valid C, but chibicc and c2mir both accept it. c2mir then generates a reference to nothing, and MIR's code generator crashes
   (`mir.c:2711`). Found while designing the fix for #305, which does not change it. Has no GitHub issue.
-- **The `len` of a userdata is wrong in embedded C (#332).** P1. Fixed, awaiting review. See "The `len` of a userdata is wrong" below.
+- **The `len` of a userdata is wrong in embedded C (#332).** P1. Fixed. See "The `len` of a userdata is wrong" below.
 
 ### Copying a struct ends the process (#305)
 
@@ -950,7 +997,7 @@ leave both compilers working. The bytecode JIT is turned on for that part, as th
 
 Found 2026-12-27 while testing the fix for CC-2.
 
-Status: implemented in `codegen.c`, awaiting review. The description below refers to the code before the fix.
+Status: fixed in `codegen.c`. The description below refers to the code before the fix.
 
 Location: `codegen.c`, `emit_userdata_C_variable_load`.
 
