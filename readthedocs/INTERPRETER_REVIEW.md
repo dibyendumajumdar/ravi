@@ -8,7 +8,10 @@ The pre-existing untracked 5.4.4 patch was included in the patch assessment.
 
 ## Findings
 
-### Bug-1 P1 — Coroutine error recovery uses a stale stack pointer after running defer
+### Bug-1 #267 P1 — Coroutine error recovery uses a stale stack pointer after running defer
+
+Status: fixed in `44ab8fe3`, with tests in `tests/language/defer_tests.ravi`. Line numbers and the
+description below refer to the code before the fix.
 
 Location: `src/ldo.c:687–702`, particularly the call at line 694 and subsequent
 `luaD_seterrorobj`.
@@ -45,7 +48,10 @@ Restore `oldtop` from a saved offset after `luaF_close`; audit this recovery
 path's frame restoration against the protected-call path as well. Add this
 case to defer tests: normal-return stack growth does not exercise it.
 
-### Bug-2 P2 — Fixed-size arrays can grow into unused allocation capacity
+### Bug-2 #268 P2 — Fixed-size arrays can grow into unused allocation capacity
+
+Status: fixed in `427c24bf`, with tests in `tests/language/bug2_fixed_arrays.ravi`. Line numbers and the
+description below refer to the code before the fix.
 
 Location: `src/ltable.c:867–875` and `890–898`.
 
@@ -64,7 +70,10 @@ This violates the documented fixed-length contract and makes acceptance depend
 on spare capacity. Check fixed/slice flags before accepting an append, in both
 integer and floating-point setters. Existing indices must remain writable.
 
-### Bug-3 P2 — Narrowing indices and sizes before validation silently aliases values
+### Bug-3 #269 P2 — Narrowing indices and sizes before validation silently aliases values
+
+Status: fixed in `c7877f77`, with tests in `tests/language/bug3_array_bounds.ravi`. Line numbers and the
+description below refer to the code before the fix.
 
 Locations: `src/ltable.h:167,178,189,200`, `src/ltable.c:859,882`, and
 `src/ltablib.c:428,436,442–443`.
@@ -84,7 +93,10 @@ before the underlying API validates them. `#table.intarray(4294967297, 0)` retur
 small array. Validate the full-width value first, preserving documented index
 zero access, and narrow only after the representable range is established.
 
-### Bug-4 P2 — Typed integer-array stores silently truncate fractional values
+### Bug-4 #270 P2 — Typed integer-array stores silently truncate fractional values
+
+Status: fixed in `bf74e522`, with tests in `tests/language/bug4_integer_array_conversion.ravi`. Line numbers and the
+description below refer to the code before the fix.
 
 Location: `src/lvm.c:2313–2319`.
 
@@ -110,7 +122,7 @@ The direct C cast also lacks a safe range check for non-finite/out-of-range inpu
 Found 2026-12-25 while investigating Bug-27 in `COMPILER_ISSUES.md`.
 
 Status: implemented in `src/lvm.c` with tests in
-`tests/language/bug5_array_constructor.ravi`; awaiting review. Line numbers and the
+`tests/language/bug5_array_constructor.ravi`. Line numbers and the
 description below refer to the code before the fix.
 
 Location: `src/lvm.c`, `OP_SETLIST` in `luaV_execute` (line 1960), and the copy of it
@@ -356,6 +368,81 @@ A regression test in `tests/language/defer_tests.ravi`, which `tests/run_tests.s
 the JIT disabled and enabled. The deferred functions run the collector and inspect the call
 stack, with and without raising an error of their own. Without the fix the test crashes in
 both modes.
+
+### Bug-8 P3 — Some run-time errors report the wrong line number
+
+Found 2026-12-27 at commit `914eb2f0` while checking the open entries in the bug lists.
+
+Status: open.
+
+Location: `src/lvm.c`, `luaV_execute`. JIT-compiled bytecode has the same fault, in
+`src/ravi_jitshared.c`; see below.
+
+Many errors raised by the VM itself are reported at line 0, or at the line of an earlier
+operation. Here the error is on line 5:
+
+```lua
+local function f(a, b)
+  local s = tostring(a)
+  s = s .. "!"
+
+  return a // b
+end
+print(pcall(f, 1, 0))
+-- expected: line 5     actual: line 3, "attempt to divide by zero"
+```
+
+If nothing earlier in the function has recorded a position, the line is 0. Here the error is
+on line 3:
+
+```lua
+local t = table.intarray(3, 1)
+local function g(i)
+  return t[i]
+end
+print(pcall(g, 9))
+-- expected: line 3     actual: line 0, "array out of bounds"
+```
+
+`debug.traceback` shows the same wrong line. Lua 5.3 reports the right line for the first
+example.
+
+**Cause.** `luaG_runerror` finds the line from `ci->u.l.savedpc`. Lua 5.3 advances
+`savedpc` as it fetches each instruction. Ravi keeps the position in the local variable `pc`,
+since `0eb44641` (2017-11-05), and copies it to `savedpc` only in `savepc`, which `Protect`
+calls. These operations can raise an error without doing that, so `savedpc` still has the value from
+the last operation that did.
+
+Affected, tested with `ravi.jit(false)` and `ravi.auto(true,1)`:
+
+| Operation that fails | Interpreter | JIT |
+| --- | --- | --- |
+| Integer `// 0` and `% 0` | wrong | right |
+| Array index out of bounds, or wrong type of value stored, with an array that has no type annotation | wrong | right |
+| The same with an `integer[]` or `number[]` variable | wrong | wrong |
+| Value of the wrong type in a typed local declaration or assignment, or a cast such as `@integer(x)` | wrong | wrong |
+| Value of the wrong type assigned to a typed upvalue | wrong | wrong |
+| Value of the wrong type in an array constructor | right | wrong |
+| Limit, step or initial value of a numeric `for` that is not a number | right | wrong |
+| Arithmetic, comparison, concatenation, index or call on a value that does not support it | right | right |
+
+The typed locals tested were `integer`, `number`, `table`, `integer[]`, `string` and
+`closure`. The typed upvalues were `integer`, `number` and `table`.
+
+**JIT.** The generated code has to store `savedpc` itself, with `emit_update_savedpc`. The
+checks that jump to `Lraise_error` do not do this, so the line is that of an earlier operation. For
+example, this reports line 3 instead of 5, both interpreted and compiled:
+
+```lua
+local t = table.intarray(3, 1)
+local function g(x)
+  local s = tostring(x)
+
+  local n: integer = x
+  return n
+end
+print(pcall(g, 1.5))
+```
 
 ## GC and upvalue assessment
 
