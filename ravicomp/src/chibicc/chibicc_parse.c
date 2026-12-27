@@ -1329,13 +1329,26 @@ static C_Node *init_desg_expr(C_Parser *parser, InitDesg *desg, C_Token *tok) {
   return new_unary(parser, ND_DEREF, new_add(parser, lhs, rhs, tok), tok);
 }
 
+// Adds the initialization of an element or member to those before it.
+static C_Node *append_lvar_init(C_Parser *parser, C_Node *node, C_Node *rhs, C_Token *tok) {
+  // Nothing to do if there is no value
+  if (rhs->kind == ND_NULL_EXPR)
+    return node;
+
+  // Set the type now, as otherwise C_add_type() will recurse once for each element
+  // when it is called for the whole initializer, and overflow the stack if there are many.
+  node = new_binary(parser, ND_COMMA, node, rhs, tok);
+  C_add_type(parser, node);
+  return node;
+}
+
 static C_Node *create_lvar_init(C_Parser *parser, Initializer *init, C_Type *ty, InitDesg *desg, C_Token *tok) {
   if (ty->kind == TY_ARRAY) {
     C_Node *node = new_node(parser, ND_NULL_EXPR, tok);
     for (int i = 0; i < ty->array_len; i++) {
       InitDesg desg2 = {desg, i};
       C_Node *rhs = create_lvar_init(parser, init->children[i], ty->base, &desg2, tok);
-      node = new_binary(parser, ND_COMMA, node, rhs, tok);
+      node = append_lvar_init(parser, node, rhs, tok);
     }
     return node;
   }
@@ -1346,7 +1359,7 @@ static C_Node *create_lvar_init(C_Parser *parser, Initializer *init, C_Type *ty,
     for (C_Member *mem = ty->members; mem; mem = mem->next) {
       InitDesg desg2 = {desg, 0, mem};
       C_Node *rhs = create_lvar_init(parser, init->children[mem->idx], mem->ty, &desg2, tok);
-      node = new_binary(parser, ND_COMMA, node, rhs, tok);
+      node = append_lvar_init(parser, node, rhs, tok);
     }
     return node;
   }

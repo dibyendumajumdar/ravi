@@ -3,7 +3,7 @@
 Tested 2026-12-24 at commit `e8cc6341`.
 Scope: `ravicomp/src/chibicc/`, and the code in `ravicomp/src/codegen.c` that calls it. This is a
 companion to `COMPILER_ISSUES.md`; it uses its own ids (`CC-n`) so that the numbering of the two
-files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 to CC-6 and CC-18 are fixed; the
+files does not clash. CC-1 is the same issue as Bug-13 (#286). CC-1 to CC-7 and CC-18 are fixed; the
 other issues are open.
 
 ## How Ravi uses chibicc
@@ -66,8 +66,8 @@ diagnostic quality.
 | CC-3 #301 | P2 | A missing `}` in `C__unsafe` crashes the compiler | fixed |
 | CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | fixed |
 | CC-5 #302 | P2 | `return` and function calls are not detected in loops, `switch` and member access | fixed |
-| CC-6 #301 | P2 | A call through a function pointer, or a variable length array, crashes | fixed, awaiting review |
-| CC-7 #303 | P2 | Initialising a large array overflows the C stack | yes |
+| CC-6 #301 | P2 | A call through a function pointer, or a variable length array, crashes | fixed |
+| CC-7 #303 | P2 | Initialising a large array overflows the C stack | fixed, awaiting review |
 | CC-8 #301 | P2 | Division by zero in a constant expression raises SIGFPE | yes |
 | CC-9 #301 | P2 | A struct that contains itself causes infinite recursion | yes |
 | CC-10 #303 | P2 | An unnamed bit-field crashes member lookup | yes |
@@ -78,7 +78,7 @@ diagnostic quality.
 | CC-15 #301 | P2 | An address in an integer constant expression crashes | yes |
 | CC-16 #301 | P2 | Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE | yes |
 | CC-17 #301 | P2 | `C__new` crashes without a `C__decl`, or on an empty or incomplete struct | yes |
-| CC-18 #302 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | fixed, awaiting review |
+| CC-18 #302 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | fixed |
 | CC-19 #303 | P2 | Adjacent string literals are rejected | no |
 | CC-20 #303 | P2 | An array size that uses `%` is treated as variable length | yes |
 | CC-21 #303 | P2 | A compound literal cannot be followed by `[ ]`, `.` or `->` | yes |
@@ -392,7 +392,7 @@ return i
 function type, and is NULL for a function pointer and for the built-in `alloca`, which chibicc calls
 to allocate a variable length array.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 **Fix.** The call is now checked in `funcall` in `chibicc_parse.c`, when it is parsed:
 
@@ -436,9 +436,45 @@ is fine at 1,000,000 elements.
 **Cause.** One comma expression is built per element, each nested inside the next, even for elements that have no
 initialiser. `C_add_type`, and later `walk_node`, recurse once per element.
 
-**Proposed fix.** In the array case of `create_lvar_init`, skip elements for which the result is
-`ND_NULL_EXPR`. This fixes `{0}` and other sparse initialisers. An array with more than 100,000 explicit values
-would still overflow. chibicc generates no code here, so nothing depends on the skipped nodes.
+Status: implemented, awaiting review. The description above refers to the code before the fix.
+
+**Fix**, in `chibicc_parse.c`. Both loops in `create_lvar_init`, for arrays and for structs, now add each value through a new function:
+
+```c
+static C_Node *append_lvar_init(C_Parser *parser, C_Node *node, C_Node *rhs, C_Token *tok) {
+  if (rhs->kind == ND_NULL_EXPR)
+    return node;
+  node = new_binary(parser, ND_COMMA, node, rhs, tok);
+  C_add_type(parser, node);
+  return node;
+}
+```
+
+- Elements without a value are skipped, so `{0}` adds one node instead of one per element.
+- `C_add_type` returns at once for a node that already has a type. Setting the type as each value is added means that it never
+  recurses through the whole list. An array with many explicit values therefore works too, which the
+  earlier suggestion of only skipping elements did not achieve.
+- `walk_node`, the other function that recursed, was removed by the fix for CC-6.
+- `ND_MEMZERO` still represents setting the whole variable to zero. chibicc generates no code here: c2mir compiles
+  the original text, so the values in the array do not depend on this change.
+
+**Results:**
+
+- The program above compiles. So do 1,000,000 elements with `{0}`, 200,000 explicit values, and large arrays of structs and arrays of arrays.
+- On Linux in Release this also holds with a 1 MB stack. In Debug/ASAN 25,000 explicit values pass with a 1 MB stack; 200,000 took more
+  than the 100 seconds allowed.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN). Without the fix the compiler crashes.
+- Removing `walk_node` for CC-6 has already raised the limit: without this fix, 200,000 values now compile on Linux with an 8 MB stack, but
+  still crash with 1 MB. 1,000,000 elements with `{0}` still crash on Windows, where `ravi.exe` has a 16 MB stack.
+- No expected output of `test_codegen.lua` changes.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+On Windows, running the program above can still crash, for another reason. See "A large local array crashes on Windows" below.
+
+**Tests.** `tests/comptests/inputs/106_embed_C_initializers.lua`: the values of small arrays, structs and unions with
+partial and designated initialisers, and large sparse initialisers, which are only compiled. A long list of explicit values cannot be
+included until #306 is fixed, because the long string stops a Debug build.
 
 ### CC-8 P2 — Division by zero in a constant expression raises SIGFPE
 
@@ -699,7 +735,7 @@ unions pass. `is_builtin` compares only `keylen` characters, so any name that is
 built-in and is not checked: `T` (`TValue`), `t` (`ttisstring`), `i` (`int64_t`), `s`, `R` and so on. `walk_node` uses the same
 function to allow calls.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 **Fix**, in `codegen.c`:
 
@@ -956,7 +992,35 @@ These were found by the same tests, but the cause is elsewhere. Those with a Git
 - **A `static` function declared inside embedded C crashes c2mir.** `static int f(int); r = (long long)f;` in `C__unsafe` is not
   valid C, but chibicc and c2mir both accept it. c2mir then generates a reference to nothing, and MIR's code generator crashes
   (`mir.c:2711`). Found while designing the fix for #305, which does not change it. Has no GitHub issue.
+- **A large local array crashes on Windows.** See the section below. Has no GitHub issue.
 - **The `len` of a userdata is wrong in embedded C (#332).** P1. Fixed. See "The `len` of a userdata is wrong" below.
+
+### A large local array crashes on Windows
+
+Status: open. Found while designing the fix for CC-7, which does not change it.
+
+Location: `mir/mir-gen-x86_64.c`, `target_make_prolog_epilog`.
+
+```lua
+local i: integer = 3
+C__unsafe(i) [[
+ char a[240000];
+ a[0] = 4;
+ i = a[0];
+]]
+return i
+-- expected: 4      Windows: crash, access violation      Linux: 4
+```
+
+60,000 bytes work and 100,000 crash. The limit depends on how much stack the process has used before: the same function works if something
+else has already used that much.
+
+**Cause.** Windows adds stack memory one page at a time, when the guard page below the used part is touched. A
+function with more than a page of local variables must therefore touch each page in order, which C compilers do by calling `__chkstk`. The code
+that MIR generates subtracts the whole size from the stack pointer without touching the pages, so an access beyond the guard page fails.
+
+**Possible fix.** Touch each page in the function's entry code on Windows. This is a change to MIR, and should also be
+reported upstream. The same applies to `alloca`, but embedded C cannot use it.
 
 ### Copying a struct ends the process (#305)
 

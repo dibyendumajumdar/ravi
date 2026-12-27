@@ -121,6 +121,7 @@ return {
     { '103_embed_C_len.lua', compile = true },
     { '104_embed_C_jumps.lua', stop = true },
     { '105_embed_C_restrictions.lua', stop = true },
+    { '106_embed_C_initializers.lua', stop = true },
     { 'codegen_ops.lua', compile = true, code = true },
     { 'lua-Harness-001-if.t', compile = true },
     { 'lua-Harness-002-table.t', compile = true },
