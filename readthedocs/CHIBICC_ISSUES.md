@@ -79,11 +79,11 @@ diagnostic quality.
 | CC-16 #301 | P2 | Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE | fixed |
 | CC-17 #301 | P2 | `C__new` crashes without a `C__decl`, or on an empty or incomplete struct | fixed |
 | CC-18 #302 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | fixed |
-| CC-19 #303 | P2 | Adjacent string literals are rejected | fixed, awaiting review |
+| CC-19 #303 | P2 | Adjacent string literals are rejected | fixed |
 | CC-20 #303 | P2 | An array size that uses `%` is treated as variable length | fixed |
-| CC-21 #303 | P2 | A compound literal cannot be followed by `[ ]`, `.` or `->` | fixed, awaiting review |
-| CC-22 #303 | P3 | `static long double` with an initialiser is an internal error | fixed, awaiting review |
-| CC-23 #303 | P2 | A block comment in `C__decl` makes every later `C__unsafe` fail | fixed, awaiting review |
+| CC-21 #303 | P2 | A compound literal cannot be followed by `[ ]`, `.` or `->` | fixed |
+| CC-22 #303 | P3 | `static long double` with an initialiser is an internal error | fixed |
+| CC-23 #303 | P2 | A block comment in `C__decl` makes every later `C__unsafe` fail | fixed |
 | CC-24 #301 | P3 | A trailing backslash in `C__decl` reads past the end of the buffer | fixed |
 | CC-25 #301 | P3 | A long error message is garbled (`va_list` used twice) | fixed |
 | CC-26 #301 | P3 | Reporting an error crashes for two constructs | fixed |
@@ -473,8 +473,8 @@ static C_Node *append_lvar_init(C_Parser *parser, C_Node *node, C_Node *rhs, C_T
 On Windows, running the program above can still crash, for another reason. See "A large local array crashes on Windows" below.
 
 **Tests.** `tests/comptests/inputs/106_embed_C_initializers.lua`: the values of small arrays, structs and unions with
-partial and designated initialisers, and large sparse initialisers, which are only compiled. A long list of explicit values cannot be
-included until #306 is fixed, because the long string stops a Debug build.
+partial and designated initialisers, and large sparse initialisers, which are only compiled. A long list of explicit values is not
+included, because of #306; it is part of the test for that issue.
 
 ### CC-8 P2 — Division by zero in a constant expression raises SIGFPE
 
@@ -884,7 +884,7 @@ return i
 
 **Cause.** Upstream joins adjacent literals in `preprocess.c`, which Ravi does not include.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+Status: fixed. The description above refers to the code before the fix. Results are
 below CC-23.
 
 **Fix**, in `chibicc_tokenize.c`. `C_tokenize_buffer` now calls `join_adjacent_string_literals`, taken from upstream's
@@ -929,7 +929,7 @@ return i
 
 **Cause.** The compound literal case returns at once and does not reach the loop that handles postfix operators.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+Status: fixed. The description above refers to the code before the fix. Results are
 below CC-23.
 
 **Fix.** In `postfix`, assign the result to `node` and continue into the loop.
@@ -950,7 +950,7 @@ return i
 
 **Cause.** `write_gvar_data` handles `float` and `double` but not `long double`, which reaches `write_buf` with size 16.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix. Results are
+Status: fixed. The description above refers to the code before the fix. Results are
 below CC-23.
 
 **Fix.** Add a `TY_LDOUBLE` case to `write_gvar_data`. The data is not used by Ravi, so it only evaluates the expression. A value that is
@@ -979,7 +979,7 @@ generated code around it, which is also C. This does not appear to be possible: 
 emitted, and a comment that is not closed is already reported as `unclosed block comment`. A comment that is closed
 ends within the user's text.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 **Fix.** Block comments are allowed. The `embedded_mode` check in `C_tokenize` was removed. The owner's concern was tested:
 
@@ -1180,9 +1180,8 @@ These were found by the same tests, but the cause is elsewhere. Those with a Git
 - **Copying a struct ends the process (#305).** P2. Fixed. See the next section.
 - **c2mir also divides without checking for overflow.** `i = (-9223372036854775807LL-1) / -1;` raises SIGFPE in `c2mir.c`. This should
   be reported upstream. `i = 1/0;` is handled correctly.
-- **`raviX_buffer_addc` has an off-by-one assertion (#306)** (`ravicomp/src/membuf.h:50`). It checks `pos < capacity` after the increment, so it fails when a
-  token exactly fills the lexer's buffer. The write itself is in bounds. In Debug builds a string constant of 5,000 characters, which
-  includes a long `C__unsafe` block, aborts; so does `21_matrixmul.lua` in the test suite. The check should come before the increment.
+- **`raviX_buffer_addc` has an off-by-one assertion (#306)** (`ravicomp/src/membuf.h:50`). Fixed, awaiting review. See
+  "Fix for #306" below.
 - **A `static` function declared inside embedded C crashes c2mir.** `static int f(int); r = (long long)f;` in `C__unsafe` is not
   valid C, but chibicc and c2mir both accept it. c2mir then generates a reference to nothing, and MIR's code generator crashes
   (`mir.c:2711`). Found while designing the fix for #305, which does not change it. Has no GitHub issue.
@@ -1359,3 +1358,40 @@ userdata between two others, to check that they are not changed; and the `len` o
 
 Embedded C in ahead-of-time output; macOS and Windows, where `long` is 32 bits but chibicc assumes 64 (number parsing
 was fixed with CC-8); 32-bit builds; failure to allocate memory, which chibicc does not check for.
+
+### Fix for #306
+
+```lua
+compiler.load('return "' .. ('x'):rep(1022) .. '"')
+-- Debug build: membuf.h:50: raviX_buffer_addc: Assertion `mb->pos < mb->capacity' failed.
+```
+
+Status: implemented, awaiting review. The cause below refers to the code before the fix.
+
+**Cause.** `raviX_buffer_addc` stores the character, increments `pos`, and then checks `pos < capacity`. When a token exactly fills the lexer's
+buffer, `pos` equals `capacity`, which is valid. The write is in bounds, and `save` in `lexer.c`, the only caller, grows the buffer before the next
+character. The buffer starts with 1,024 bytes and doubles, so any token of 1,024 bytes or more, including its quotes, aborts. Such tokens include long
+strings, comments, names and `C__unsafe` blocks. Only builds with assertions are affected.
+
+`compiler.loadfile` of `21_matrixmul.lua` in the test suite also aborts. The test runners do not show this, because they load the file itself with
+the interpreter.
+
+**Fix.** The check is now before the write:
+
+```c
+assert(mb->pos < mb->capacity);
+mb->buf[mb->pos++] = (char)c;
+```
+
+This also makes the check useful: a write past the end is now caught before it happens, not after. Release builds do not change.
+
+**Results.**
+
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN). Without the fix it aborts in the Debug build. It passes in
+  Release with or without the fix, as assertions are disabled there.
+- `test_codegen.lua` passes in Debug/ASAN, and no expected output changes.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/112_long_tokens.lua`: strings, comments, names, numbers and `C__unsafe` blocks of each length around 1,024, 2,048 and
+4,096 bytes, tokens of these lengths in error messages, and an embedded C initialiser with 2,000 values, which could not be tested before (CC-7).

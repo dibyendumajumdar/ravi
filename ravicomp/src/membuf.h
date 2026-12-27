@@ -46,8 +46,8 @@ extern void raviX_buffer_add_escaped_string(TextBuffer *mb, const char *s, size_
 /* Unchecked - user must first resize */
 static inline void raviX_buffer_addc(TextBuffer *mb, int c)
 {
-	mb->buf[mb->pos++] = (char)c;
 	assert(mb->pos < mb->capacity);
+	mb->buf[mb->pos++] = (char)c;
 }
 static inline void raviX_buffer_remove(TextBuffer *mb, int i) { mb->pos -= i; }
 
