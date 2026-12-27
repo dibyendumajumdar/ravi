@@ -133,6 +133,8 @@ return {
     { '115_constant_shift_count.lua', stop = true },
     { '116_utf8_escape.lua', stop = true },
     { '117_constant_division_by_zero.lua', stop = true },
+    { '118_constant_shift_unsigned.lua', stop = true },
+    { '119_number_condition.lua', stop = true },
     { 'codegen_ops.lua', compile = true, code = true },
     { 'lua-Harness-001-if.t', compile = true },
     { 'lua-Harness-002-table.t', compile = true },

@@ -1,0 +1,7 @@
+==== chunk 1
+define Proc%1
+L0 (entry)
+	RET {9223372036854775807 Kint(0)} {L1}
+L1 (exit)
+
+==== 1 chunks compiled

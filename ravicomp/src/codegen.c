@@ -1337,7 +1337,9 @@ static int emit_op_cbr(Function *fn, Instruction *insn)
 	Pseudo *cond_pseudo = get_operand(insn, 0);
 	if (cond_pseudo->type == PSEUDO_FALSE || cond_pseudo->type == PSEUDO_NIL) {
 		emit_jump(fn, get_target(insn, 1));
-	} else if (cond_pseudo->type == PSEUDO_TRUE || cond_pseudo->type == PSEUDO_CONSTANT) {
+	} else if (cond_pseudo->type == PSEUDO_TRUE || cond_pseudo->type == PSEUDO_CONSTANT ||
+		   cond_pseudo->type == PSEUDO_TEMP_INT || cond_pseudo->type == PSEUDO_TEMP_FLT) {
+		/* a number is always true, including 0 */
 		emit_jump(fn, get_target(insn, 0));
 	} else if (cond_pseudo->type == PSEUDO_TEMP_BOOL) {
 		raviX_buffer_add_string(&fn->body, "{");
@@ -2437,8 +2439,13 @@ static int emit_op_not(Function *fn, Instruction *insn)
 		raviX_buffer_add_string(&fn->body, " = (0 == ");
 		emit_varname_or_constant(fn, operand);
 		raviX_buffer_add_string(&fn->body, "); }\n");
-	} else if (target->type == PSEUDO_TEMP_BOOL && operand->type != PSEUDO_TEMP_BOOL) {
-		assert(operand->type != PSEUDO_TEMP_FLT && operand->type != PSEUDO_TEMP_INT);
+	} else if (target->type == PSEUDO_TEMP_BOOL &&
+		   (operand->type == PSEUDO_TEMP_INT || operand->type == PSEUDO_TEMP_FLT)) {
+		/* a number is always true, including 0 */
+		raviX_buffer_add_string(&fn->body, "{ ");
+		emit_varname(fn, target);
+		raviX_buffer_add_string(&fn->body, " = 0; }\n");
+	} else if (target->type == PSEUDO_TEMP_BOOL) {
 		raviX_buffer_add_string(&fn->body, "{\n");
 		raviX_buffer_add_string(&fn->body, " TValue *rb = ");
 		emit_reg_accessor(fn, get_first_operand(insn), 0);

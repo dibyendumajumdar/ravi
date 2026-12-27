@@ -219,6 +219,7 @@ static lua_Number luaV_modf(lua_Number m, lua_Number n)
 
 /*
 ** Shift left operation. (Shift right just negates 'y'.)
+** Shifts as unsigned: a right shift must fill the free bits with zeros.
 */
 static lua_Integer luaV_shiftl(lua_Integer x, lua_Integer y)
 {
@@ -226,12 +227,12 @@ static lua_Integer luaV_shiftl(lua_Integer x, lua_Integer y)
 		if (y <= -NBITS)
 			return 0;
 		else
-			return x >> (-y);
+			return l_castU2S(l_castS2U(x) >> (-y));
 	} else { /* shift left */
 		if (y >= NBITS)
 			return 0;
 		else
-			return x << y;
+			return l_castU2S(l_castS2U(x) << y);
 	}
 }
 

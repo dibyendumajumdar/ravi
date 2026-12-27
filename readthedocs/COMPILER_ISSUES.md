@@ -66,8 +66,8 @@ P3 = minor divergence or diagnostic quality.
 | Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Fixed  |
 | Bug-30 #328  | P2 | `@integer f()` and `@number f()` fail to compile | Fixed |
 | Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Open   |
-| Bug-32 #335  | P1 | Right shift of a negative constant gives a wrong result | Open   |
-| Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Open   |
+| Bug-32 #335  | P1 | Right shift of a negative constant gives a wrong result | Fixed, awaiting review |
+| Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Fixed, awaiting review |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -2721,7 +2721,7 @@ The interpreter converts to unsigned first (`intop`). Compiling the generated C 
 
 Found 2026-12-27 at commit `cdcfd6ea` while designing the fix for Bug-12.
 
-Status: open.
+Status: implemented, awaiting review. The description refers to the code before the fix.
 
 Location: `ravicomp/src/ast_simplify.c`, `luaV_shiftl`.
 
@@ -2736,13 +2736,34 @@ correct.
 **Cause.** In Lua a right shift fills the free bits with zeros. The function that calculates constant expressions shifts a signed integer, which copies the sign bit.
 The interpreter converts to unsigned first.
 
+**Fix.** Convert the operand to unsigned before the shift, and the result back, in both directions:
+
+```c
+return l_castU2S(l_castS2U(x) >> (-y));
+...
+return l_castU2S(l_castS2U(x) << y);
+```
+
+The left shift gives the same results as before, but a left shift of a negative signed integer is undefined behaviour in C.
+
+**Results.**
+
+- 720 random shifts of constants give the same results as the interpreter. The operands include the smallest and largest integers and floats, and the counts
+  include 0, 63, 64, negative counts and the smallest integer.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN), and fails without the fix.
+- `test_codegen.lua` passes; the expected output of the existing tests does not change.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/118_constant_shift_unsigned.lua`.
+
 ### Bug-33 P2 — A typed number used as a condition fails to compile
 
 Found 2026-12-27 at commit `cdcfd6ea` while designing the fix for Bug-17.
 
-Status: open.
+Status: implemented, awaiting review. The description refers to the code before the fix.
 
-Location: `ravicomp/src/codegen.c`, `emit_op_cbr`.
+Location: `ravicomp/src/codegen.c`, `emit_op_cbr` and `emit_op_not`.
 
 ```lua
 local x: integer = 4
@@ -2750,10 +2771,32 @@ if x then return 1 end
 -- interpreter: 1     compiled: "emit_op_cbr: Unexpected pseudo: Tint(0)", chunk does not compile
 ```
 
-The same happens with `x + 1`, `-x`, `#t`, an element of an `integer[]`, expressions of type `number`, and in `while`. `not (x + 1)` fails to compile as well.
+The same happens with `x + 1`, `-x`, `#t`, an element of an `integer[]`, expressions of type `number`, and in `while`.
 `x + 1 and 5` and `x + 1 or 5` are correct.
 
+`not (x + 1)` stops Ravi with a failed assertion in `emit_op_not` in a Debug build. In a Release build it gives the correct result.
+
 **Cause.** `emit_op_cbr` has no case for a value that is held in a C variable of type integer or float. Such a value is always true.
+`emit_op_not` asserts that it is not given such a value.
+
+**Fix.**
+
+- `emit_op_cbr`: for a value of type integer or float, generate a jump to the "true" block, as is already done for constants.
+- `emit_op_not`: for such a value, set the result to false, in place of the assertion.
+
+The value is calculated by an earlier instruction, which does not change. Errors, as in `if x // 0 then`, and calls, as in `if @integer(f()) then`, still happen.
+
+**Results.**
+
+- 61 snippets with conditions and shifts were compared with the interpreter. Two differ, as before: the text of the error for an array index that is out of bounds,
+  and `@integer(n)` where `n` is known to be a string, which the new compiler rejects at compile time.
+- 1,200 random programs with conditions, `and`, `or`, `not` and casts compile and give the same results as in the interpreter. Without the fix, 257 do not compile.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN), and fails without the fix.
+- `test_codegen.lua` passes; the expected output of the existing tests does not change.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/119_number_condition.lua`.
 
 ## Limitations not listed in `ravi-compiler.rst`
 

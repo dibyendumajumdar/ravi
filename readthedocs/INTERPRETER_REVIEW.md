@@ -744,7 +744,7 @@ compile time, and are now accepted and checked at run time. `x = a or 10`, with 
 
 Found 2026-12-27 at commit `cdcfd6ea`. It is older than the fixes for Bug-9 and Bug-10.
 
-Status: implemented, awaiting review. The description below refers to the code before the fix.
+Status: fixed. The description below refers to the code before the fix.
 
 Location: `src/lcode.c`, `luaK_goiftrue` and `luaK_goiffalse`; used by `if`, `while`, `repeat ... until`, `and` and `or`. JIT-compiled bytecode has the same fault.
 
