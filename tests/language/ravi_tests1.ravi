@@ -1749,8 +1749,8 @@ do
     local c: integer,d: integer = @integer a, @integer b
     assert(c == a and b == d)
   end
-  check(x, 'LOADK', 'LOADK', 'TOINT', 'MOVE',
-    'TOINT', 'MOVE', 'GETTABUP_SK', 'EQ', 'JMP',
+  check(x, 'LOADK', 'LOADK', 'MOVEI', 'MOVEI',
+    'GETTABUP_SK', 'EQ', 'JMP',
     'EQ', 'JMP', 'LOADBOOL', 'LOADBOOL', 'CALL',
     'RETURN')
   x()
@@ -1777,9 +1777,9 @@ do
   y,z = x()
   assert(y == 61 and math.abs(z - 19.9) < 1e-10)
   check(x, 'LOADK', 'LOADK', 'LOADK', 'GETTABUP_SK',
-    'GETI', 'TOINT', 'GETTABUP', 'TOINT', 'TOINT',
+    'GETI', 'TOINT', 'GETTABUP', 'TOINT', 'MOVEI',
     'MULII', 'ADDII', 'LOADK', 'GETTABUP_SK', 'GETI',
-    'TOFLT', 'GETTABUP', 'TOFLT', 'MULFF', 'TOFLT',
+    'TOFLT', 'GETTABUP', 'TOFLT', 'MULFF', 'MOVEF',
     'SUBFF', 'MOVE', 'MOVE', 'RETURN', 'RETURN')
 end
 print 'Test 67 OK'

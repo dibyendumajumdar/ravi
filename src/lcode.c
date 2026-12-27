@@ -889,6 +889,8 @@ static void check_valid_store(FuncState *fs, expdesc *var, expdesc *ex) {
     if (ex_ravi_type_map == RAVI_TM_FLOAT)
       return;
     if (ex_ravi_type_map == RAVI_TM_ANY) {
+      if (ex->k == VLOCAL && !hasjumps(ex))
+        return; /* MOVEF converts the value, without changing the other variable */
       int e = luaK_exp2RK(fs, ex);
       luaK_codeABC(fs, OP_RAVI_TOFLT, e, 0, 0);
       return;
@@ -903,7 +905,9 @@ static void check_valid_store(FuncState *fs, expdesc *var, expdesc *ex) {
     if (ex_ravi_type_map == RAVI_TM_INTEGER)
       return;
     if (ex_ravi_type_map == RAVI_TM_ANY) {
-       int e = luaK_exp2RK(fs, ex);
+      if (ex->k == VLOCAL && !hasjumps(ex))
+        return; /* MOVEI converts the value, without changing the other variable */
+      int e = luaK_exp2RK(fs, ex);
       luaK_codeABC(fs, OP_RAVI_TOINT, e, 0, 0);
       return;
     }
@@ -1601,7 +1605,15 @@ static void code_type_assertion(FuncState *fs, UnOpr op, expdesc *e, TString *us
         return;
       }
       /* Must already be NONRELOC */
-      if (opcode == OP_RAVI_TOTYPE) {
+      if ((opcode == OP_RAVI_TOFLT || opcode == OP_RAVI_TOINT) && e->u.info < fs->nactvar) {
+        /* TOFLT and TOINT convert the value in place, but the value of a local variable must not change,
+         * so put the converted value in a new register.
+         */
+        luaK_reserveregs(fs, 1);
+        luaK_codeABC(fs, opcode == OP_RAVI_TOFLT ? OP_RAVI_MOVEF : OP_RAVI_MOVEI, fs->freereg - 1, e->u.info, 0);
+        e->u.info = fs->freereg - 1;
+      }
+      else if (opcode == OP_RAVI_TOTYPE) {
         luaK_codeABx(fs, opcode, e->u.info, luaK_stringK(fs, usertype));
       }
       else 

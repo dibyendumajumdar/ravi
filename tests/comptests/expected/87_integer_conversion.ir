@@ -181,8 +181,7 @@ L0 (entry)
 	CALL {T(0), Tint(0), 2 Kint(1), 'cast table element' Ks(32)} {T(0..), 1 Kint(0)}
 	GETik {local(t, 3), 1 Kint(0)} {T(0)}
 	MOV {T(0)} {local(y, 4)}
-	TOINT {local(y, 4)}
-	MOV {local(y, 4)} {Tint(0)}
+	MOVfi {local(y, 4)} {Tint(0)}
 	MOV {Tint(0)} {local(x, 5)}
 	MOV {local(check, 0)} {T(0)}
 	MOV {local(x, 5)} {T(1)}
@@ -507,16 +506,12 @@ L5
 	RET {T(0)} {L1}
 define Proc%13
 L0 (entry)
-	MOV {Upval(0, Proc%1, y)} {T(0)}
-	TOINT {T(0)}
-	MOV {T(0)} {Tint(0)}
+	MOVfi {Upval(0, Proc%1, y)} {Tint(0)}
 	RET {Tint(0)} {L1}
 L1 (exit)
 define Proc%14
 L0 (entry)
-	MOV {Upval(0, Proc%1, z)} {T(0)}
-	TOFLT {T(0)}
-	MOV {T(0)} {Tflt(0)}
+	MOVif {Upval(0, Proc%1, z)} {Tflt(0)}
 	RET {Tflt(0)} {L1}
 L1 (exit)
 define Proc%15
@@ -534,8 +529,7 @@ L0 (entry)
 L1 (exit)
 define Proc%17
 L0 (entry)
-	TOINT {local(v, 0)}
-	MOV {local(v, 0)} {Tint(0)}
+	MOVfi {local(v, 0)} {Tint(0)}
 	RET {Tint(0)} {L1}
 L1 (exit)
 define Proc%18

@@ -54,8 +54,7 @@ L9
 	MOV {2 Kint(6)} {local(s, 2)}
 	MOV {1 Kint(3)} {Tint(3)}
 	MOV {7 Kint(7)} {Tint(4)}
-	TOINT {local(s, 2)}
-	MOV {local(s, 2)} {Tint(8)}
+	MOVfi {local(s, 2)} {Tint(8)}
 	MOV {Tint(8)} {Tint(5)}
 	LTii {0 Kint(0), Tint(5)} {Tbool(6)}
 	SUBii {Tint(3), Tint(5)} {Tint(3)}
@@ -82,8 +81,7 @@ L14
 	MOV {-2 Kint(9)} {local(s, 2)}
 	MOV {7 Kint(7)} {Tint(3)}
 	MOV {1 Kint(3)} {Tint(4)}
-	TOINT {local(s, 2)}
-	MOV {local(s, 2)} {Tint(8)}
+	MOVfi {local(s, 2)} {Tint(8)}
 	MOV {Tint(8)} {Tint(5)}
 	LTii {0 Kint(0), Tint(5)} {Tbool(6)}
 	SUBii {Tint(3), Tint(5)} {Tint(3)}

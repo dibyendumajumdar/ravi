@@ -90,8 +90,7 @@ define Proc%4
 L0 (entry)
 	MOV {1 Kint(0)} {local(a, 1)}
 	MOV {1 Kint(0)} {Tint(0)}
-	TOINT {local(n, 0)}
-	MOV {local(n, 0)} {Tint(4)}
+	MOVfi {local(n, 0)} {Tint(4)}
 	MOV {Tint(4)} {Tint(1)}
 	MOV {1 Kint(0)} {Tint(2)}
 	SUBii {Tint(0), Tint(2)} {Tint(0)}

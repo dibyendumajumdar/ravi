@@ -4320,8 +4320,7 @@ L0 (entry)
 	GETik {Upval(1, Proc%1, h), 1 Kint(2)} {T(0)}
 	TOINT {T(0)}
 	MOV {T(0)} {Tint(4)}
-	TOINT {local(c, 0)}
-	MOV {local(c, 0)} {Tint(5)}
+	MOVfi {local(c, 0)} {Tint(5)}
 	MULii {Tint(4), Tint(5)} {Tint(3)}
 	ADDii {Tint(2), Tint(3)} {Tint(1)}
 	MOVi {Tint(1)} {Tint(0)}
@@ -4334,8 +4333,7 @@ L0 (entry)
 	TOFLT {T(0)}
 	MOV {T(0)} {Tflt(4)}
 	MULff {Tflt(3), Tflt(4)} {Tflt(2)}
-	TOFLT {local(c, 0)}
-	MOV {local(c, 0)} {Tflt(3)}
+	MOVif {local(c, 0)} {Tflt(3)}
 	SUBff {Tflt(2), Tflt(3)} {Tflt(1)}
 	MOVf {Tflt(1)} {Tflt(0)}
 	RET {Tint(0), Tflt(0)} {L1}
@@ -4680,9 +4678,7 @@ L12
 L13
 define Proc%157
 L0 (entry)
-	MOV {Upval(0, Proc%1, y)} {T(0)}
-	TOINT {T(0)}
-	MOV {T(0)} {Tint(0)}
+	MOVfi {Upval(0, Proc%1, y)} {Tint(0)}
 	RET {Tint(0)} {L1}
 L1 (exit)
 define Proc%158
@@ -4703,16 +4699,12 @@ L0 (entry)
 L1 (exit)
 define Proc%161
 L0 (entry)
-	MOV {Upval(0, Proc%1, y)} {T(0)}
-	TOFLT {T(0)}
-	MOV {T(0)} {Tflt(0)}
+	MOVif {Upval(0, Proc%1, y)} {Tflt(0)}
 	RET {Tflt(0)} {L1}
 L1 (exit)
 define Proc%162
 L0 (entry)
-	MOV {56 Kint(0)} {T(0)}
-	TOFLT {T(0)}
-	MOV {T(0)} {Tflt(0)}
+	MOVif {56 Kint(0)} {Tflt(0)}
 	RET {Tflt(0)} {L1}
 L1 (exit)
 define Proc%163
@@ -4766,11 +4758,9 @@ L1 (exit)
 define Proc%172
 L0 (entry)
 	NEWIARRAY {T(0)}
-	TOINT {local(a, 0)}
-	MOV {local(a, 0)} {Tint(0)}
+	MOVfi {local(a, 0)} {Tint(0)}
 	IAPUTiv {Tint(0)} {T(0), 1 Kint(0)}
-	TOINT {local(b, 1)}
-	MOV {local(b, 1)} {Tint(0)}
+	MOVfi {local(b, 1)} {Tint(0)}
 	IAPUTiv {Tint(0)} {T(0), 2 Kint(1)}
 	MOV {T(0)} {local(z, 2)}
 	MOV {local(z, 2)} {T(0)}
@@ -4779,11 +4769,9 @@ L1 (exit)
 define Proc%173
 L0 (entry)
 	NEWFARRAY {T(0)}
-	TOFLT {local(a, 0)}
-	MOV {local(a, 0)} {Tflt(0)}
+	MOVif {local(a, 0)} {Tflt(0)}
 	FAPUTfv {Tflt(0)} {T(0), 1 Kint(0)}
-	TOFLT {local(b, 1)}
-	MOV {local(b, 1)} {Tflt(0)}
+	MOVif {local(b, 1)} {Tflt(0)}
 	FAPUTfv {Tflt(0)} {T(0), 2 Kint(1)}
 	MOV {T(0)} {local(z, 2)}
 	MOV {local(z, 2)} {T(0)}

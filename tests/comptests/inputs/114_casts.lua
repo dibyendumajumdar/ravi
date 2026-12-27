@@ -64,5 +64,12 @@ check('local x: integer = 9007199254740993 return @number x, x', 900719925474099
 check('local x: integer = 5 local function q() return x end local y = @number x return y, q(), x // 2', 5.0, 5, 2)
 check('local x: integer = 5 local function q() x = x + 1 return x end local y = @number x return y, q(), x + 1', 5.0, 6, 7)
 check('local x: integer = 5 local function q() local y: number = @number x return y, x end return q()', 5.0, 5)
+-- nor may a variable without a type
+check('local function q(x) local y = @number x return y, x end return q(5)', 5.0, 5)
+check('local function q(x) local y = @integer x return y, x end return q(5.0)', 5, 5.0)
+check('local function q(x) local function r() return x end local y = @integer x return y, r() end return q(5.0)', 5, 5.0)
+check('local function q(x) x = @number x return x end return q(5)', 5.0)
+check_error 'local function q(x) return @integer x end return q("5")'
+check_error 'local function q(x) return @number x end return q("5")'
 
 print 'OK'

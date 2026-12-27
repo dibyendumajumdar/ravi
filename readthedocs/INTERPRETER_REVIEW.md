@@ -608,11 +608,11 @@ of a block, and by a finalizer.
 Without the fix, more than 170 checks fail in each mode. With it, the test passes on Linux in
 Release, Debug with the address sanitizer, and Debug with `ltests`, and on Windows in Release.
 
-### Bug-9 P1 — A cast to `number` or `integer` changes the variable that is cast
+### Bug-9 #333 P1 — A cast to `number` or `integer` changes the variable that is cast
 
 Found 2026-12-27 at commit `e86f47fd` while designing the fixes for #291 and #328.
 
-Status: open. No GitHub issue yet.
+Status: implemented, awaiting review. The description below refers to the code before the fix.
 
 Location: `src/lcode.c`, `code_type_assertion`; `OP_RAVI_TOFLT` and `OP_RAVI_TOINT` in `src/lvm.c`. JIT-compiled bytecode has the same fault.
 
@@ -633,7 +633,73 @@ they read the bits of the float as an integer.
 A variable without a type is changed as well: after `@number x`, an `x` of 5 is 5.0. This does not lead to a wrong number, as such code checks the type, but
 `math.type(x)` and the output of `print(x)` change.
 
-The new compiler does not have the fault for variables of type `integer`, once #291 is fixed.
+An assignment to a typed variable has the same effect on the variable that is assigned: with `x` an `integer` and `y` a variable without a type that holds 2.0,
+`x = y` changes `y` to 2. The code is in `check_valid_store`.
+
+The new compiler does not have the fault for variables of type `integer` (#291), but it also converts variables without a type in place.
+
+**Fix.**
+
+- `code_type_assertion`: if the operand of `@number` or `@integer` is a local variable, it generates `OP_RAVI_MOVEF` or `OP_RAVI_MOVEI` to a new register, instead of
+  `OP_RAVI_TOFLT` or `OP_RAVI_TOINT`. These instructions exist already, and check and convert the value while they copy it. There are no extra instructions, and
+  `local c: integer = @integer a` needs one less. A value in a temporary register is still converted in place.
+- `check_valid_store`: if a local variable without a type is assigned to an `integer` or `number` variable, it does not generate `OP_RAVI_TOINT` or `OP_RAVI_TOFLT`. The
+  assignment itself is already an `OP_RAVI_MOVEI` or `OP_RAVI_MOVEF`, so there is one instruction less.
+- New compiler, `linearize_unary_operator` in `ravicomp/src/linearizer.c`: a cast of any variable uses `MOVfi` or `MOVif`, as #291 does for integers. This
+  replaces the copy that was made for upvalues.
+
+The error for a failed cast of a local variable in interpreted code starts with `MOVEI:` or `MOVEF:`, where it was `TOINT:` or `TOFLT:`. The rest of the text is the same.
+
+**Results.**
+
+- 48 snippets with casts and assignments were run in the interpreter and with the bytecode JIT. All that Ravi accepts now give the right result in both. Before, 26
+  changed the source variable.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN), with the JIT disabled and enabled, and fails without the fix.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
+- Tests 66 and 67 in `tests/language/ravi_tests1.ravi` list the exact bytecode, which included the conversion in place. The lists were updated to
+  `MOVEI` and `MOVEF` for casts of local variables. The results that these tests check did not change.
+- Five expected files of `test_codegen.lua` change: a `TOINT` or `TOFLT` and a `MOV` become one `MOVfi` or `MOVif`.
+
+**Tests.** `tests/language/bug9_casts.lua`, run by `tests/run_tests.sh` with the JIT disabled and enabled, and more cases in
+`tests/comptests/inputs/114_casts.lua` for the new compiler.
+
+### Bug-10 P1 — Casts and typed assignments of `and` / `or` expressions check only the last operand
+
+Found 2026-12-27 at commit `fa8a846d` while designing the fix for Bug-9.
+
+Status: open. No GitHub issue yet.
+
+Location: `src/lcode.c`, `code_type_assertion` and `check_valid_store`.
+
+```lua
+local function f(a, b)
+  local x: integer[] = @integer[](a or b)
+  return x[1]
+end
+f(5, nil)
+-- expected: an error     actual: crash
+```
+
+With numbers the result is wrong:
+
+```lua
+local function f(a, b)
+  local x: integer = 1
+  x = a or b
+  return x + 1
+end
+print(f(2.0, 3))
+-- expected: 3     actual: 4611686018427387905
+```
+
+`@integer`, `@number`, `@string` and `@table` casts are affected in the same way. A string in place of the number gives a memory address.
+
+**Cause.** In `a or b`, the code for `a` jumps past the code for `b`, to a place that is filled in later. The type check is generated right after `b`, before that place, so
+it is skipped if the value is that of `a`. The value then has the wrong type, in a register that the rest of the code treats as typed.
+
+The new compiler checks both operands. A declaration, `local x: integer = a or b`, and an assignment to a typed upvalue are not affected in the
+interpreter either, as the value is put in a register first. The casts and assignments above could do the same.
 
 ## GC and upvalue assessment
 

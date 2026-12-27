@@ -823,14 +823,6 @@ static Pseudo *linearize_unary_operator(Proc *proc, AstNode *node)
 		targetop = subexpr_type != RAVI_TNUMINT ? op_toint : op_nop;
 		break;
 	case UNOPR_TO_NUMBER:
-		if (subexpr_type == RAVI_TNUMINT) {
-			/* The operand is known to be an integer. It must not be converted in place as it may be a variable
-			 * of integer type.
-			 */
-			instruct_move(proc, op_movif, reserved, subexpr, node->line_number);
-			free_temp_pseudo(proc, subexpr, false);
-			return reserved;
-		}
 		targetop = subexpr_type != RAVI_TNUMFLT ? op_toflt : op_nop;
 		break;
 	case UNOPR_TO_CLOSURE:
@@ -867,6 +859,15 @@ static Pseudo *linearize_unary_operator(Proc *proc, AstNode *node)
 	if (targetop == op_nop) {
 		return subexpr;
 	}
+	if ((targetop == op_toint || targetop == op_toflt) &&
+	    (subexpr->type == PSEUDO_SYMBOL || subexpr_type == RAVI_TNUMINT)) {
+		/* op_toint and op_toflt convert the value in place. A variable must not be changed by a cast, and an
+		 * integer may not be held in a Lua value, so convert the value while moving it.
+		 */
+		instruct_move(proc, targetop == op_toint ? op_movfi : op_movif, reserved, subexpr, node->line_number);
+		free_temp_pseudo(proc, subexpr, false);
+		return reserved;
+	}
 	Instruction *insn = allocate_instruction(proc, targetop, node->line_number);
 	Pseudo *target = subexpr;
 	Pseudo *tofree1 = NULL;
@@ -889,15 +890,6 @@ static Pseudo *linearize_unary_operator(Proc *proc, AstNode *node)
 	 */
 	if (target->type == PSEUDO_INDEXED) {
 		target = indexed_load(proc, target);
-	}
-	/* op_toint and op_toflt convert the value in place. An upvalue must not be changed by a cast
-	 * so convert a copy. The copy must be of type ANY as the value is not converted yet.
-	 */
-	if ((targetop == op_toint || targetop == op_toflt) && target->type == PSEUDO_SYMBOL &&
-	    target->symbol->symbol_type == SYM_UPVALUE) {
-		Pseudo *copy = allocate_temp_pseudo(proc, RAVI_TANY, true);
-		instruct_move(proc, op_mov, copy, target, node->line_number);
-		target = copy;
 	}
 	add_instruction_target(proc, insn, target);
 	add_instruction(proc, insn);

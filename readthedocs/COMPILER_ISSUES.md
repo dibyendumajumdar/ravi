@@ -52,7 +52,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-15 #288 | P3 | Large decimal integer literals become floats | Fixed  |
 | Bug-16 #289 | P3 | `\u{XXX}` escape is rejected by the lexer | Open   |
 | Bug-17 #290 | P3 | Constant `1//0` and `1%0` are compile-time errors | Open   |
-| Bug-18 #291 | P3 | `@number` cast of an integer-typed expression fails to compile | Fixed, awaiting review |
+| Bug-18 #291 | P3 | `@number` cast of an integer-typed expression fails to compile | Fixed |
 | Bug-19 #295 | P1 | Local values are read too late in return lists and call arguments | Fixed  |
 | Bug-20 #296 | P2 | Indexed or global left operand of a binary operator is loaded after the right operand is evaluated | Fixed  |
 | Bug-21 #297 | P2 | Method call passes a local or upvalue receiver as `self` after the arguments are evaluated | Fixed  |
@@ -64,7 +64,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-27 #309  | P2 | A typed array constructor rejects values that need conversion | Fixed  |
 | Bug-28 #312  | P1 | Swapping typed locals (`a, b = b, a`) loses a value | Fixed  |
 | Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Fixed  |
-| Bug-30 #328  | P2 | `@integer f()` and `@number f()` fail to compile | Fixed, awaiting review |
+| Bug-30 #328  | P2 | `@integer f()` and `@number f()` fail to compile | Fixed |
 | Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Open   |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
@@ -1513,7 +1513,7 @@ rejected at compile time (`local x = 5.0 local y: integer = @integer x` →
 "Cannot convert type to integer"). This may be intended, but it differs from
 the interpreter, where the first of these succeeds.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 The fix is described together with the fix for Bug-30, under Bug-30.
 
 A cast can also give wrong values. If the integer variable is captured by a closure, it is held in a Lua register, so the code
@@ -2618,7 +2618,7 @@ It also fails in arithmetic, as an array index, as a `for` loop bound and in a m
 assignment. Writing `@integer(f())` works, and so do `@integer t[1]` and
 `local x: integer = f()`.
 
-Status: implemented, awaiting review. The description above refers to the code before the fix.
+Status: fixed. The description above refers to the code before the fix.
 
 The other unary operators have the same cause, but give wrong values instead of an error. They keep the range, so more than one
 value is used where the operator must give one:

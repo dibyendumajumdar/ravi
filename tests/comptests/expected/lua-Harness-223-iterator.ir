@@ -525,8 +525,7 @@ L5
 	BR {L7}
 L6
 	MOV {1 Kint(0)} {Tint(0)}
-	TOINT {local(n, 1)}
-	MOV {local(n, 1)} {Tint(4)}
+	MOVfi {local(n, 1)} {Tint(4)}
 	MOV {Tint(4)} {Tint(1)}
 	MOV {1 Kint(0)} {Tint(2)}
 	SUBii {Tint(0), Tint(2)} {Tint(0)}
@@ -611,8 +610,7 @@ L5
 	BR {L7}
 L6
 	MOV {1 Kint(0)} {Tint(0)}
-	TOINT {local(n, 1)}
-	MOV {local(n, 1)} {Tint(4)}
+	MOVfi {local(n, 1)} {Tint(4)}
 	MOV {Tint(4)} {Tint(1)}
 	MOV {1 Kint(0)} {Tint(2)}
 	SUBii {Tint(0), Tint(2)} {Tint(0)}
