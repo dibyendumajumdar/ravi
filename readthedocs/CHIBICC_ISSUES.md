@@ -883,11 +883,15 @@ loaded, so it does not affect code compiled later.
 
 **Results:**
 
-@@RESULTS@@
+- The program above prints `42`. Undefined symbols raise `Failed to compile`, and code compiled afterwards works.
+- The new test passes on Windows (Release) and Linux (Release and Debug/ASAN). Without the fix it ends the process.
+- `tests/run_tests.sh` passes on Windows and Linux in Release. `tests/comptests/test.lua` passes on Linux in
+  Debug/ASAN with no ASAN reports.
 
 **Tests.** `tests/comptests/inputs/101_embed_C_imports.lua`: structs of eight sizes copied between locals, and copied
 through userdata; arrays initialised from strings; and three snippets with undefined symbols, which must raise an error and
-leave both compilers working. `test_codegen.lua` cannot interpret embedded C, so it is listed in `tests.lua` with `stop = true`.
+leave both compilers working. The bytecode JIT is turned on for that part, as the test suite turns it off.
+`test_codegen.lua` cannot interpret embedded C, so it is listed in `tests.lua` with `stop = true`.
 
 ## Limitations
 
