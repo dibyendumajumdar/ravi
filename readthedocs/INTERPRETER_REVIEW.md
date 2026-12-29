@@ -6,6 +6,25 @@ GC/upvalues, defer, and feasibility of updating the standalone Lua defer patches
 JIT implementations and ravicomp are excluded. No implementation files changed.
 The pre-existing untracked 5.4.4 patch was included in the patch assessment.
 
+## Summary
+
+Priorities are as in `COMPILER_ISSUES.md`.
+
+| Id | Pri | Issue | Status |
+|---|---|---|---|
+| Bug-1 #267 | P1 | Coroutine error recovery uses a stale stack pointer after running defer | Fixed |
+| Bug-2 #268 | P2 | Fixed-size arrays can grow into unused allocation capacity | Fixed |
+| Bug-3 #269 | P2 | Narrowing indices and sizes before validation silently aliases values | Fixed |
+| Bug-4 #270 | P2 | Typed integer-array stores silently truncate fractional values | Fixed |
+| Bug-5 #310 | P1 | Typed array constructors with more than 50 elements read the wrong values | Fixed |
+| Bug-6 #323 | P1 | Typed array is treated as a Lua table when reached through a metatable or the C API | Fixed |
+| Bug-7 #330 | P1 | Deferred functions run with an inconsistent call stack during coroutine error recovery | Fixed |
+| Bug-8 #331 | P3 | Some run-time errors report the wrong line number | Fixed |
+| Bug-9 #333 | P1 | A cast to `number` or `integer` changes the variable that is cast | Fixed |
+| Bug-10 #334 | P1 | Casts and typed assignments of `and` / `or` expressions check only the last operand | Fixed |
+| Bug-11 #337 | P1 | An expression of known type used as a condition overwrites a local variable | Fixed |
+| Bug-12 #338 | P2 | A `for` loop bound that starts with `#` must have an integer value | Fixed |
+
 ## Findings
 
 ### Bug-1 #267 P1 — Coroutine error recovery uses a stale stack pointer after running defer

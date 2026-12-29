@@ -43,7 +43,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-6 #279  | P2 | `integer` parameters and upvalues are not converted from float | Fixed  |
 | Bug-7 #280  | P2 | `(f())` is not adjusted to one value when `f` returns nothing | Fixed  |
 | Bug-8 #281  | P2 | Multiple assignment evaluates target subexpressions too late | Fixed  |
-| Bug-9 #282  | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends | Open   |
+| Bug-9 #282  | P2 | Numeric `for` loop overflows at `math.maxinteger` and never ends | Open (not a compiler bug: the interpreter does the same) |
 | Bug-10 #283 | P2 | Constant-folded infinity and NaN are emitted as identifiers | Fixed  |
 | Bug-11 #284 | P2 | `and` / `or` with a call operand fails to compile | Fixed  |
 | Bug-12 #285 | P2 | Negative constant shift count emits invalid C | Fixed |

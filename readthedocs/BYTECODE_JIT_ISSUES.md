@@ -15,7 +15,7 @@ result with `ravi.auto(true,1)`. Priorities are as in `COMPILER_ISSUES.md`.
 | Bug-1 #325 | P2 | Integral floats are rejected when stored in an `integer` local or `integer[]` element | Fixed  |
 | Bug-2 #326 | P2 | `ravi.jit(false)` does not disable the JIT compiler | Fixed  |
 | Bug-3 #327 | P1 | Some negative integer constants are wrong in JIT code | Fixed  |
-| Bug-4 | P1 | A `for` loop with a float limit gives float loop variables | Open   |
+| Bug-4 #339 | P1 | A `for` loop with a float limit gives float loop variables | Open   |
 
 ## Findings
 

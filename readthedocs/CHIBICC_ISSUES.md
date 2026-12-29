@@ -3,8 +3,8 @@
 Tested 2026-12-24 at commit `e8cc6341`.
 Scope: `ravicomp/src/chibicc/`, and the code in `ravicomp/src/codegen.c` that calls it. This is a
 companion to `COMPILER_ISSUES.md`; it uses its own ids (`CC-n`) so that the numbering of the two
-files does not clash. CC-1 is the same issue as Bug-13 (#286). All the issues are
-fixed.
+files does not clash. CC-1 is the same issue as Bug-13 (#286). All the `CC-n`
+issues are fixed. Some related problems outside chibicc are open; see the summary.
 
 ## How Ravi uses chibicc
 
@@ -59,37 +59,54 @@ diagnostic quality.
 
 ## Summary
 
-| Id | Pri | Issue | Prototyped |
+| Id | Pri | Issue | Status |
 |---|---|---|---|
-| CC-1 (Bug-13 #286) | P2 | Out-of-bounds read in `C_equal` (ASAN) | fixed |
-| CC-2 #301 | P2 | A `//` comment at the end of embedded C crashes the compiler | fixed |
-| CC-3 #301 | P2 | A missing `}` in `C__unsafe` crashes the compiler | fixed |
-| CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | fixed |
-| CC-5 #302 | P2 | `return` and function calls are not detected in loops, `switch` and member access | fixed |
-| CC-6 #301 | P2 | A call through a function pointer, or a variable length array, crashes | fixed |
-| CC-7 #303 | P2 | Initialising a large array overflows the C stack | fixed |
-| CC-8 #301 | P2 | Division by zero in a constant expression raises SIGFPE | fixed |
-| CC-9 #301 | P2 | A struct that contains itself causes infinite recursion | fixed |
-| CC-10 #303 | P2 | An unnamed bit-field crashes member lookup | fixed |
-| CC-11 #301 | P2 | `number - pointer` crashes | fixed |
-| CC-12 #301 | P2 | A negative array designator reads out of bounds | fixed |
-| CC-13 #303 | P2 | Initialising a wider array from a string reads out of bounds | fixed |
-| CC-14 #301 | P2 | Initialising a union that has no members crashes | fixed |
-| CC-15 #301 | P2 | An address in an integer constant expression crashes | fixed |
-| CC-16 #301 | P2 | Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE | fixed |
-| CC-17 #301 | P2 | `C__new` crashes without a `C__decl`, or on an empty or incomplete struct | fixed |
-| CC-18 #302 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | fixed |
-| CC-19 #303 | P2 | Adjacent string literals are rejected | fixed |
-| CC-20 #303 | P2 | An array size that uses `%` is treated as variable length | fixed |
-| CC-21 #303 | P2 | A compound literal cannot be followed by `[ ]`, `.` or `->` | fixed |
-| CC-22 #303 | P3 | `static long double` with an initialiser is an internal error | fixed |
-| CC-23 #303 | P2 | A block comment in `C__decl` makes every later `C__unsafe` fail | fixed |
-| CC-24 #301 | P3 | A trailing backslash in `C__decl` reads past the end of the buffer | fixed |
-| CC-25 #301 | P3 | A long error message is garbled (`va_list` used twice) | fixed |
-| CC-26 #301 | P3 | Reporting an error crashes for two constructs | fixed |
-| CC-27 #304 | P3 | Static mutable state: data races, and growth with each compile | fixed |
-| CC-28 #301 | P3 | Nested parentheses take exponential time, or overflow the stack | fixed |
-| CC-29 #303 | P2 | A cast to a pointer to a variable length array crashes when indexed | fixed |
+| CC-1 (Bug-13 #286) | P2 | Out-of-bounds read in `C_equal` (ASAN) | Fixed |
+| CC-2 #301 | P2 | A `//` comment at the end of embedded C crashes the compiler | Fixed |
+| CC-3 #301 | P2 | A missing `}` in `C__unsafe` crashes the compiler | Fixed |
+| CC-4 #301 | P2 | An invalid number crashes: `longjmp` to a function that has returned | Fixed |
+| CC-5 #302 | P2 | `return` and function calls are not detected in loops, `switch` and member access | Fixed |
+| CC-6 #301 | P2 | A call through a function pointer, or a variable length array, crashes | Fixed |
+| CC-7 #303 | P2 | Initialising a large array overflows the C stack | Fixed |
+| CC-8 #301 | P2 | Division by zero in a constant expression raises SIGFPE | Fixed |
+| CC-9 #301 | P2 | A struct that contains itself causes infinite recursion | Fixed |
+| CC-10 #303 | P2 | An unnamed bit-field crashes member lookup | Fixed |
+| CC-11 #301 | P2 | `number - pointer` crashes | Fixed |
+| CC-12 #301 | P2 | A negative array designator reads out of bounds | Fixed |
+| CC-13 #303 | P2 | Initialising a wider array from a string reads out of bounds | Fixed |
+| CC-14 #301 | P2 | Initialising a union that has no members crashes | Fixed |
+| CC-15 #301 | P2 | An address in an integer constant expression crashes | Fixed |
+| CC-16 #301 | P2 | Bit-field of an empty struct, and `aligned(0)`, raise SIGFPE | Fixed |
+| CC-17 #301 | P2 | `C__new` crashes without a `C__decl`, or on an empty or incomplete struct | Fixed |
+| CC-18 #302 | P2 | `C__decl` restrictions are not applied to arrays, or to short names | Fixed |
+| CC-19 #303 | P2 | Adjacent string literals are rejected | Fixed |
+| CC-20 #303 | P2 | An array size that uses `%` is treated as variable length | Fixed |
+| CC-21 #303 | P2 | A compound literal cannot be followed by `[ ]`, `.` or `->` | Fixed |
+| CC-22 #303 | P3 | `static long double` with an initialiser is an internal error | Fixed |
+| CC-23 #303 | P2 | A block comment in `C__decl` makes every later `C__unsafe` fail | Fixed |
+| CC-24 #301 | P3 | A trailing backslash in `C__decl` reads past the end of the buffer | Fixed |
+| CC-25 #301 | P3 | A long error message is garbled (`va_list` used twice) | Fixed |
+| CC-26 #301 | P3 | Reporting an error crashes for two constructs | Fixed |
+| CC-27 #304 | P3 | Static mutable state: data races, and growth with each compile | Fixed |
+| CC-28 #301 | P3 | Nested parentheses take exponential time, or overflow the stack | Fixed |
+| CC-29 #303 | P2 | A cast to a pointer to a variable length array crashes when indexed | Fixed |
+
+Related problems outside chibicc. Except for the fixed ones, these have no GitHub issue. Details are under
+"Related problems outside chibicc" below.
+
+| Id | Pri | Issue | Where | Status |
+|---|---|---|---|---|
+| #305 | P2 | Copying a struct ends the process | `src/ravi_mirjit.c` | Fixed |
+| #306 | — | A token that exactly fills the lexer's buffer fails an assertion | `membuf.h` | Fixed |
+| #332 | P1 | The `len` of a userdata is wrong in embedded C | `codegen.c` | Fixed |
+| — | — | A large local array crashes on Windows | MIR | Open |
+| — | — | Dividing the smallest integer by -1 in a constant expression raises SIGFPE | c2mir | Open |
+| — | — | A `static` function declared inside embedded C crashes | c2mir | Open |
+| — | — | A long expression or deeply nested blocks overflow the stack | c2mir | Open |
+| — | — | A local array initialised from `u"..."` or `U"..."` has wrong values | c2mir | Open |
+| — | — | Some valid literals are rejected or misread | c2mir | Open |
+| — | — | Data race when two threads create the first allocator of the process | `src/ravi_alloc.c` | Open |
+| — | — | Data race in `patterns_init`; all threads write the same values | MIR | Open |
 
 GitHub issues: #301 invalid input crashes the compiler; #302 forbidden code is accepted; #303 valid C is
 rejected or crashes; #304 static mutable state. Two related problems outside chibicc are #305 and #306, see
