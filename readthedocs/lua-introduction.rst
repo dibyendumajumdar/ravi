@@ -48,7 +48,9 @@ In the rest of this document I will expand on each of these aspects of Lua.
 
 Lua versions matter
 ===================
-For all practical purposes only Lua versions 5.1, 5.2 and 5.3 matter. Note however that each of these is considered a major version and therefore is not fully backward compatible (e.g. Lua 5.3 cannot necessarily run Lua 5.1 code) although there is a large common subset. 
+This guide covers Lua versions 5.1, 5.2 and 5.3. There are newer versions, 5.4 and 5.5, which are not covered here; 
+Note that each of these is considered a major version and therefore is not fully backward compatible (e.g. Lua 5.3 
+cannot necessarily run Lua 5.1 code) although there is a large common subset. 
 
 * Lua 5.2 has a new mechanism for resolving undeclared variables compared to 5.1
 * Lua 5.3 has integer number subtype and bitwise operators that did not exist in 5.1 or 5.2 
@@ -258,7 +260,7 @@ In Lua 5.3, there is a special division operator ``//`` that does integer divisi
   x = 4
   y = 3
   
-  print(x//y) -- integer division results in 0
+  print(x//y) -- integer division results in 1
   print(x/y) -- floating division results in 1.3333333333333
   
 Note that officially the ``//`` operator does floor division, hence if one or both of its operands is floating point then the result is also a floating point representing the floor of the division of its operands.
@@ -320,7 +322,7 @@ A useful use case for tables is as modules. Thus a standard library module like 
   
 Finally, you can emulate an object oriented syntax using the ``:`` operator::
 
-  x:foo('hello')                   -- syntactic sugar for foo(x, 'hello')
+  x:foo('hello')                   -- syntactic sugar for x.foo(x, 'hello')
   
 As we shall see, this feature enables Lua to support object orientation.
 
@@ -443,7 +445,7 @@ Lua has a meta mechanism that enables a DIY class / object system
 =================================================================
 Firstly simple object oriented method calls can be emulated in Lua by relying upon the ``:`` operator described earlier. Recollect that::
 
-  object:method(arg)                        -- is syntactic sugar for method(object, arg)
+  object:method(arg)                        -- is syntactic sugar for object.method(object, arg)
   
 The next bit of syntactic sugar is shown below::
 
@@ -463,7 +465,7 @@ As the object is passed as the ``self`` argument, the method can access other pr
 
 ::
 
-    object:method('hello')                  -- calls method(object, 'hello')
+    object:method('hello')                  -- calls object.method(object, 'hello')
 
 This mechanism is fine for Lua code but doesn't work for user defined values created in C. Lua supports another more sophisticated approach that makes use of a facility in Lua called metatables. A ``metatable`` is simply an ordinary table that you can associate with any table or user defined type created in C code. The advantage of using the ``metatable`` approach is that it also works for user defined types created in C code. Here we will look at how it can be applied to Lua code.
 

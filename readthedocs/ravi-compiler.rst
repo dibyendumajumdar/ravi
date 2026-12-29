@@ -28,8 +28,8 @@ JIT Compilation
 AOT Compilation
 ---------------
   
-``compiler.compile(filename: string, mainfunc: string)``
-  Compiles the contents of the given filename and generates C code. The function returns the generated code as a string. The supplied ``mainfunc`` will be the name of the main function in the generated code. The generated C code can be compiled using a C compiler to produce a shared library. Note that on Windows, you will need to provide the Ravi Import library as an argument to the linker when generating the shared library. See examples below.
+``compiler.compile(code: string, mainfunc: string)``
+  Compiles a chunk of Ravi source code and generates C code. The first argument is the source code itself, not the name of a file. The function returns the generated code as a string. The supplied ``mainfunc`` will be the name of the main function in the generated code. The generated C code can be compiled using a C compiler to produce a shared library. Note that on Windows, you will need to provide the Ravi Import library as an argument to the linker when generating the shared library. See examples below.
 ``package.load_ravi_lib(filename: string, mainfunc: string)``
   Loads the shared library with the given filename, and returns the function identified as ``mainfunc``. The returned function can be executed to effectively run the contents of the original input file.
 
@@ -43,7 +43,7 @@ There are some limitations in this approach that you need to be aware of.
 * There is no support for Lua hooks in the generated code, as there are no Lua bytecodes.
 * Coroutines are not supported; the generated code can only be executed on the main thread, and moreover cannot yield either.
 * Var args are not yet supported. 
-* The 'defer' statement is not yet implemented.
+* The 'defer' statement is not supported since the compiler does not always preserve values on Lua stack / optimizes to use C stack.
 * The Lua debug interface cannot be used to manipulate objects inside the compiled code.
 * The compiler is still in early stages of development, hence bugs can be expected.
 

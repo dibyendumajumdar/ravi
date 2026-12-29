@@ -15,12 +15,13 @@ Contents:
    ravi-reference
    ravi-mir-instructions
    ravi-compiler
+   ravi-compiler-ir
    lua-introduction
    lua_bytecode_reference
    lua-parser
    ravi-internals
    ravi-jit-compilation-hook
-
+   lua-closures-and-upvalues
 
 Indices and tables
 ==================

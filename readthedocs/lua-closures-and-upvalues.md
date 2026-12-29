@@ -1,7 +1,9 @@
+# Lua Closures and Upvalues
+
 The following description is obtained from [Closures in Lua](https://pdfs.semanticscholar.org/73a2/e3c03f799956aa5a3188e4eb35c90977a471.pdf).
 
 The UpVal structure mediates the connection between a
-closure and a variable. An upvalue may be two states: open or closed.
+closure and a variable. An upvalue may be in two states: open or closed.
 When the upvalue is created, it is open, and its pointer points to the corresponding
 variable in the Lua stack. That is, an open upvalue is one that's v is pointing to
 the stack. When the upvalue is closed, the value is moved from the stack to the
@@ -24,7 +26,8 @@ For instance
    function foo()
      local a, b, c, d
      local f1 = function() return d + b end
-     local f2 = function() return f() + a end
+     local f2 = function() return f1() + a end
+   end
 ```
 
 When Lua instantiates `f2` it will traverse exactly three upvalues before realizing
@@ -38,7 +41,7 @@ upvalues up to this level, at the end of the block.
 
 ## Implementation
 
-The instructioon `op_close` is emitted to close up-values in following scenarios:
+The instruction `op_close` is emitted to close up-values in following scenarios:
 
 * block scope ended
 * there was a goto or break statement 
@@ -48,4 +51,4 @@ See commit [issue #31](https://github.com/dibyendumajumdar/ravi-compiler/commit/
 
 ## Links
 
-* [Lua Closure Walkthough](https://jbush001.github.io/2017/01/12/lua-closure-walkthrough.html)
+* [Lua Closure Walkthrough](https://jbush001.github.io/2017/01/12/lua-closure-walkthrough.html)

@@ -226,9 +226,9 @@ Type Assertions
 Ravi does not support defining new types, or structured types based on tables. This creates some practical issues when dynamic types are mixed with static types. For example::
 
   local t = { 1,2,3 }
-  local i: integer = t[1] -- generates an error
+  local i: integer = t[1] -- checked at runtime
 
-The above code generates an error as the compiler does not know that the value in ``t[1]`` is an integer. However often we as programmers know the type that is expected, it would be nice to be able to tell the compiler what the expected type of ``t[1]`` is above. To enable this Ravi supports type assertion operators. A type assertion is introduced by the '``@``' symbol, which must be followed by the type name. So we can rewrite the above example as::
+The compiler does not know that the value in ``t[1]`` is an integer, so it adds a runtime check to the assignment. The assignment succeeds if the value is an integer, or can be converted to one without loss; otherwise, including when the value is ``nil``, an error is raised. However often we as programmers know the type that is expected, and it is useful to be able to tell the compiler the type of any expression, not just when assigning to a typed variable. To enable this Ravi supports type assertion operators. A type assertion is introduced by the '``@``' symbol, which must be followed by the type name. So we can make the check explicit in the above example::
 
   local t = { 1,2,3 }
   local i: integer = @integer( t[1] )
@@ -240,7 +240,7 @@ The type assertion operator is a unary operator and binds to the expression foll
   local a1: number[] = @number[]( t[1] )
   local a2: integer[] = @integer[]( t[2] )
 
-For a real example of how type assertions can be used, please have a look at the test program `gaussian2.lua <https://github.com/dibyendumajumdar/ravi/blob/master/ravi-tests/gaussian2.lua>`_ 
+For a real example of how type assertions can be used, please have a look at the test program `gaussian2.lua <https://github.com/dibyendumajumdar/ravi/blob/master/tests/extra/gaussian2.lua>`_ 
 
 Array Slices
 ------------
@@ -257,7 +257,7 @@ The type of a slice is the same as that of the underlying array - hence slices g
 
 Each slice holds an internal reference to the underlying array to ensure that the garbage collector does not reclaim the array while there are slices pointing to it.
 
-For an example use of slices please see the `matmul1_ravi.lua <https://github.com/dibyendumajumdar/ravi/blob/master/ravi-tests/matmul1_ravi.lua>`_ benchmark program in the repository. Note that this feature is highly experimental and not very well tested.
+For an example use of slices please see the `matmul1_ravi.lua <https://github.com/dibyendumajumdar/ravi/blob/master/tests/performance/matmul1_ravi.lua>`_ benchmark program in the repository. Note that this feature is highly experimental and not very well tested.
   
 Type Annotation Examples
 ------------------------
@@ -569,8 +569,8 @@ JIT Compilation
 AOT Compilation
 ---------------
   
-``compiler.compile(filename: string, mainfunc: string)``
-  Compiles the contents of the given filename and generates C code. The function returns the generated code as a string. The supplied ``mainfunc`` will be the name of the main function in the generated code. The generated C code can be compiled using a C compiler to produce a shared library. Note that on Windows, you will need to provide the Ravi Import library as an argument to the linker when generating the shared library. See examples below.
+``compiler.compile(code: string, mainfunc: string)``
+  Compiles a chunk of Ravi source code and generates C code. The first argument is the source code itself, not the name of a file. The function returns the generated code as a string. The supplied ``mainfunc`` will be the name of the main function in the generated code. The generated C code can be compiled using a C compiler to produce a shared library. Note that on Windows, you will need to provide the Ravi Import library as an argument to the linker when generating the shared library. See examples below.
 ``package.load_ravi_lib(filename: string, mainfunc: string)``
   Loads the shared library with the given filename, and returns the function identified as ``mainfunc``. The returned function can be executed to effectively run the contents of the original input file.
 

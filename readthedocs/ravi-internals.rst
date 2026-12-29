@@ -5,6 +5,13 @@ Ravi Parsing and ByteCode Implementation Details
 This document covers the enhancements to the Lua parser and byte-code generator.
 The Ravi JIT implementation is described elsewhere.
 
+.. note::
+
+   This document describes the original design. The code has changed since it was written, and the code extracts below
+   do not match the current sources in all details. For example, there are now many more type specific opcodes, and
+   ``OP_RAVI_NEWARRAYI`` and ``OP_RAVI_NEWARRAYF`` are now named ``OP_RAVI_NEW_IARRAY`` and ``OP_RAVI_NEW_FARRAY``.
+   See ``lopcodes.h``, ``lparser.c`` and ``lcode.c`` for the current implementation.
+
 Introduction
 ============
 Since the reason for introducing optional static typing is to enhance performance primarily - not all types benefit from this capability. In fact it is quite hard to extend this to generic recursive structures such as tables without encurring significant overhead. For instance - even to represent a recursive type in the parser will require dynamic memory allocation and add great overhead to the parser.

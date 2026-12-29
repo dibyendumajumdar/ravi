@@ -1,6 +1,12 @@
 LLVM Compilation hooks in Ravi
 ==============================
 
+.. note::
+
+   This is a historical document. It describes the original design, when Ravi used LLVM. Ravi now uses MIR as the JIT
+   backend, and the code has changed since. See ``ravi_jit.h``, ``ravi_mirjit.c`` and ``luaD_precall()`` in ``ldo.c``
+   for the current implementation.
+
 The current approach is Ravi is that a Lua function can be compiled at the function level. (Note that this is the plan - I am working on the implementation).
 
 In terms of changes to support this - we essentially have following. First we have a bunch of C functions - think of these are the compiler API::

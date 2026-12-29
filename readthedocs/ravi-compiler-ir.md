@@ -97,7 +97,7 @@ In this example, we have 3 operand pseuods, and 2 target pseudos.
 * `1 Kint(0)` refers to an integer constant
 
 
-#### `RET` 
+### `RET` 
 
 Returns values to calling function, and sets `L->ci` to parent.
 
@@ -129,6 +129,15 @@ Copies a value from one location to another
 </dl>
 
 * The move operation deals with scalar quantities, table/array store/loads are handled by different operators.
+
+The variants below are used when the target is known to be an integer or a floating point value.
+
+OpCode | Description
+--- | ---
+`MOVi` | Moves a value to an integer target
+`MOVf` | Moves a value to a floating point target
+`MOVif` | Converts an integer to floating point; raises an error if the source value is not compatible
+`MOVfi` | Converts a floating point value to an integer; raises an error if the source value is not compatible
 
 ### `BR`
 
@@ -298,7 +307,7 @@ OpCode  | Operand[0] = source pseudo | Target[0] = table like object | Target[1]
 `PUT` | Register pseudo | a table like interface | Any key type 
 `PUTsk` | Register pseudo | a table like interface | A string key
 `PUTik` | Register pseudo | a table like interface | An integer key
-`TPU` | Register pseudo | Symbol representing table | A key of any type
+`TPUT` | Register pseudo | Symbol representing table | A key of any type
 `TPUTik` | Register pseudo | Symbol representing table | A key of integer type
 `TPUTsk` | Register pseudo | Symbol representing table | A key of string type
 `IAPUT` | Register pseudo | Symbol representing an `integer[]` | An integer key
@@ -369,7 +378,7 @@ OPCode | Operand 1 | Operand 2 | Result
 `MULff` | Floating point | Floating point | Temp floating point
 `MULfi` | Floating point | Integer | Temp floating point
 `DIV` | Any | Any | Temp register 
-`DIVii` | Integer | Integer | Temp integer 
+`DIVii` | Integer | Integer | Temp floating point 
 `DIVff` | Floating point | Floating point | Temp floating point
 `DIVfi` | Floating point | Integer | Temp floating point 
 `DIVif` | Integer | Floating point | Temp floating point
@@ -408,7 +417,7 @@ OPCode | Description | Operand | Result
 `UNMi` | Unary minus | Integer | Temp integer
 `UNMf` | Unary minus | Floating point | Temp floating point
 `NOT` | Logical not | Any | Temp register
-`BNOT` | Bitwise not | Any | Temp integer
+`BNOT` | Bitwise not | Any | Temp register
 `LEN` | Get number of elements | table like object | Temp register
 `LENi` | Get number of elements | table like object | Temp integer
 
@@ -454,6 +463,31 @@ Performs a string concatenation like operation - i.e. handle the `..` Lua operat
     <dt>target</dt>
     <dd>The destination seudo where the result should be stored</dd>
 </dl> 
+
+
+### `C__NEW`
+
+Creates a userdata object of a C struct type. This implements the `C__new()` operator.
+
+<dl>
+    <dt>operand[0]</dt>
+    <dd>A string constant, the name of the C type</dd>
+    <dt>operand[1]</dt>
+    <dd>The size argument</dd>
+    <dt>target</dt>
+    <dd>The register where the userdata will be stored</dd>
+</dl>
+
+### `C__UNSAFE`
+
+Inserts a snippet of C code. This implements the `C__unsafe()` statement.
+
+<dl>
+    <dt>operands[]</dt>
+    <dd>0 or more pseudos for the local variables that are visible in the C code</dd>
+    <dt>target</dt>
+    <dd>A string constant that holds the C code. It is printed as <code>{ C code }</code>.</dd>
+</dl>
 
 
 ## Code Generation Patterns
