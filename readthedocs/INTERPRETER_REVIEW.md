@@ -831,7 +831,7 @@ The alternative is to remove the check of the type, so that the test is always g
 
 Found 2026-12-28 at commit `a5c013bf`, while running [Luvi](https://github.com/luvit/luvi) with Ravi. The fault dates from commit `64a6a237` (2018, issue #146).
 
-Status: implemented, awaiting review. The description refers to the code before the fix.
+Status: fixed in commit `89c52090`. The description refers to the code before the fix.
 
 Location: `src/lparser.c`, `exp1`, called by `fornum`. JIT-compiled bytecode has the same fault.
 
