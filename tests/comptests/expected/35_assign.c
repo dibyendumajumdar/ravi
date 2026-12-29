@@ -133,8 +133,8 @@ EXPORT LClosure *mymain(lua_State *L) {
   setsvalue2n(L, o, luaS_newlstr(L, "x", 1));
  }
  {
-  TValue *o = &f->k[4];
-  setsvalue2n(L, o, luaS_newlstr(L, "z", 1));
+  TValue *o = &f->k[1];
+  setsvalue2n(L, o, luaS_newlstr(L, "y", 1));
  }
  {
   TValue *o = &f->k[2];
@@ -145,8 +145,8 @@ EXPORT LClosure *mymain(lua_State *L) {
   setsvalue2n(L, o, luaS_newlstr(L, "d", 1));
  }
  {
-  TValue *o = &f->k[1];
-  setsvalue2n(L, o, luaS_newlstr(L, "y", 1));
+  TValue *o = &f->k[4];
+  setsvalue2n(L, o, luaS_newlstr(L, "z", 1));
  }
  f->upvalues = luaM_newvector(L, 1, Upvaldesc);
  f->sizeupvalues = 1;

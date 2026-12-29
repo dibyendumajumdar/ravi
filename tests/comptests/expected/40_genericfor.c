@@ -292,16 +292,16 @@ EXPORT LClosure *mymain(lua_State *L) {
  for (int i = 0; i < 3; i++)
   setnilvalue(&f->k[i]);
  {
+  TValue *o = &f->k[0];
+  setsvalue2n(L, o, luaS_newlstr(L, "pairs", 5));
+ }
+ {
   TValue *o = &f->k[1];
   setsvalue2n(L, o, luaS_newlstr(L, "t", 1));
  }
  {
   TValue *o = &f->k[2];
   setsvalue2n(L, o, luaS_newlstr(L, "print", 5));
- }
- {
-  TValue *o = &f->k[0];
-  setsvalue2n(L, o, luaS_newlstr(L, "pairs", 5));
  }
  f->upvalues = luaM_newvector(L, 1, Upvaldesc);
  f->sizeupvalues = 1;

@@ -346,20 +346,20 @@ EXPORT LClosure *mymain(lua_State *L) {
  for (int i = 0; i < 4; i++)
   setnilvalue(&f->k[i]);
  {
-  TValue *o = &f->k[1];
-  setsvalue2n(L, o, luaS_newlstr(L, "sub", 3));
- }
- {
   TValue *o = &f->k[0];
   setsvalue2n(L, o, luaS_newlstr(L, "add", 3));
  }
  {
-  TValue *o = &f->k[3];
-  setsvalue2n(L, o, luaS_newlstr(L, "div", 3));
+  TValue *o = &f->k[1];
+  setsvalue2n(L, o, luaS_newlstr(L, "sub", 3));
  }
  {
   TValue *o = &f->k[2];
   setsvalue2n(L, o, luaS_newlstr(L, "mul", 3));
+ }
+ {
+  TValue *o = &f->k[3];
+  setsvalue2n(L, o, luaS_newlstr(L, "div", 3));
  }
  f->upvalues = luaM_newvector(L, 0, Upvaldesc);
  f->sizeupvalues = 0;
@@ -715,20 +715,20 @@ EXPORT LClosure *mymain(lua_State *L) {
  for (int i = 0; i < 4; i++)
   setnilvalue(&f->k[i]);
  {
-  TValue *o = &f->k[1];
-  setsvalue2n(L, o, luaS_newlstr(L, "sub", 3));
- }
- {
   TValue *o = &f->k[0];
   setsvalue2n(L, o, luaS_newlstr(L, "add", 3));
  }
  {
-  TValue *o = &f->k[3];
-  setsvalue2n(L, o, luaS_newlstr(L, "div", 3));
+  TValue *o = &f->k[1];
+  setsvalue2n(L, o, luaS_newlstr(L, "sub", 3));
  }
  {
   TValue *o = &f->k[2];
   setsvalue2n(L, o, luaS_newlstr(L, "mul", 3));
+ }
+ {
+  TValue *o = &f->k[3];
+  setsvalue2n(L, o, luaS_newlstr(L, "div", 3));
  }
  f->upvalues = luaM_newvector(L, 0, Upvaldesc);
  f->sizeupvalues = 0;

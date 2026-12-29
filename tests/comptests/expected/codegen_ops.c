@@ -4766,64 +4766,64 @@ EXPORT LClosure *mymain(lua_State *L) {
  for (int i = 0; i < 15; i++)
   setnilvalue(&f->k[i]);
  {
-  TValue *o = &f->k[3];
-  setsvalue2n(L, o, luaS_newlstr(L, "float", 5));
- }
- {
-  TValue *o = &f->k[6];
-  setsvalue2n(L, o, luaS_newlstr(L, "x", 1));
- }
- {
-  TValue *o = &f->k[14];
-  setsvalue2n(L, o, luaS_newlstr(L, "codegen_ops Ok", 14));
- }
- {
-  TValue *o = &f->k[11];
-  setsvalue2n(L, o, luaS_newlstr(L, "__name", 6));
- }
- {
-  TValue *o = &f->k[7];
-  setsvalue2n(L, o, luaS_newlstr(L, "abc", 3));
- }
- {
   TValue *o = &f->k[0];
   setsvalue2n(L, o, luaS_newlstr(L, "assert", 6));
- }
- {
-  TValue *o = &f->k[12];
-  setsvalue2n(L, o, luaS_newlstr(L, "setmetatable", 12));
- }
- {
-  TValue *o = &f->k[2];
-  setsvalue2n(L, o, luaS_newlstr(L, "type", 4));
  }
  {
   TValue *o = &f->k[1];
   setsvalue2n(L, o, luaS_newlstr(L, "math", 4));
  }
  {
-  TValue *o = &f->k[8];
-  setsvalue2n(L, o, luaS_newlstr(L, "debug", 5));
+  TValue *o = &f->k[2];
+  setsvalue2n(L, o, luaS_newlstr(L, "type", 4));
  }
  {
-  TValue *o = &f->k[10];
-  setsvalue2n(L, o, luaS_newlstr(L, "CodegenOpsType", 14));
+  TValue *o = &f->k[3];
+  setsvalue2n(L, o, luaS_newlstr(L, "float", 5));
+ }
+ {
+  TValue *o = &f->k[4];
+  setsvalue2n(L, o, luaS_newlstr(L, "integer", 7));
  }
  {
   TValue *o = &f->k[5];
   setsvalue2n(L, o, luaS_newlstr(L, "pcall", 5));
  }
  {
-  TValue *o = &f->k[13];
-  setsvalue2n(L, o, luaS_newlstr(L, "print", 5));
+  TValue *o = &f->k[6];
+  setsvalue2n(L, o, luaS_newlstr(L, "x", 1));
+ }
+ {
+  TValue *o = &f->k[7];
+  setsvalue2n(L, o, luaS_newlstr(L, "abc", 3));
+ }
+ {
+  TValue *o = &f->k[8];
+  setsvalue2n(L, o, luaS_newlstr(L, "debug", 5));
  }
  {
   TValue *o = &f->k[9];
   setsvalue2n(L, o, luaS_newlstr(L, "getregistry", 11));
  }
  {
-  TValue *o = &f->k[4];
-  setsvalue2n(L, o, luaS_newlstr(L, "integer", 7));
+  TValue *o = &f->k[10];
+  setsvalue2n(L, o, luaS_newlstr(L, "CodegenOpsType", 14));
+ }
+ {
+  TValue *o = &f->k[11];
+  setsvalue2n(L, o, luaS_newlstr(L, "__name", 6));
+ }
+ {
+  TValue *o = &f->k[12];
+  setsvalue2n(L, o, luaS_newlstr(L, "setmetatable", 12));
+ }
+ {
+  TValue *o = &f->k[13];
+  setsvalue2n(L, o, luaS_newlstr(L, "print", 5));
+ }
+ {
+  TValue *o = &f->k[14];
+  setsvalue2n(L, o, luaS_newlstr(L, "codegen_ops Ok", 14));
  }
  f->upvalues = luaM_newvector(L, 1, Upvaldesc);
  f->sizeupvalues = 1;

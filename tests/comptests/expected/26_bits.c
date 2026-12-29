@@ -405,20 +405,20 @@ EXPORT LClosure *mymain(lua_State *L) {
  for (int i = 0; i < 5; i++)
   setnilvalue(&f->k[i]);
  {
-  TValue *o = &f->k[2];
-  setsvalue2n(L, o, luaS_newlstr(L, "<<", 2));
- }
- {
   TValue *o = &f->k[0];
   setsvalue2n(L, o, luaS_newlstr(L, "&", 1));
  }
  {
-  TValue *o = &f->k[3];
-  setsvalue2n(L, o, luaS_newlstr(L, ">>", 2));
- }
- {
   TValue *o = &f->k[1];
   setsvalue2n(L, o, luaS_newlstr(L, "|", 1));
+ }
+ {
+  TValue *o = &f->k[2];
+  setsvalue2n(L, o, luaS_newlstr(L, "<<", 2));
+ }
+ {
+  TValue *o = &f->k[3];
+  setsvalue2n(L, o, luaS_newlstr(L, ">>", 2));
  }
  {
   TValue *o = &f->k[4];

@@ -68,7 +68,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Fixed |
 | Bug-32 #335  | P1 | Right shift of a negative constant gives a wrong result | Fixed |
 | Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Fixed |
-| Bug-34 #340  | P3 | Order of string constants in the generated C depends on the CPU of the build machine | Open |
+| Bug-34 #340  | P3 | Order of string constants in the generated C depends on the CPU of the build machine | Fixed |
 | Bug-35 #341     | P2 | Assigning too few values to a typed variable does not raise an error | Fixed |
 | Bug-36 #214     | P3 | The compiler treats `boolean` as a predefined type, but does not check it | Fixed |
 | Bug-37 #342     | P1 | A captured `integer` or `number` that is declared without a value holds nil | Fixed |
@@ -2884,7 +2884,7 @@ The value is calculated by an earlier instruction, which does not change. Errors
 
 Found 2026-12-29 at commit `35b24381`, when the Linux CI build failed in `test_codegen.lua`.
 
-Status: open.
+Status: fixed. The description refers to the code before the fix.
 
 Location: `ravicomp/src/linearizer.c`, `hash_constant` (line 316), and `ravicomp/src/codegen.c`, the loop over `proc->constants` (line 3452).
 
@@ -2927,6 +2927,33 @@ What was checked:
 - It is not caused by the fix for #338. Linux CI also failed at the commit before it, `a5c013bf`, but the log of that run was not checked.
 
 `COMPILER_CODEGEN_TESTS.md` mentions this conversion as a possible problem on ARM64. The macOS CI job, which runs on ARM64, passed at `a5c013bf`.
+
+#### Fix
+
+1. **Write the string constants in index order.** `generate_lua_proc` in `codegen.c` first collects the string constants from the hash table into an array, using
+   `constant->index`, and then writes them from `f->k[0]` upwards. The array is allocated from the compiler's arena. The index is given to each constant when it is first
+   used in the function, so the order depends only on the source code.
+2. **Remove the undefined conversion.** `hash_constant` in `linearizer.c` hashes the bits of a float:
+
+   ```c
+   return fnv1_hash_data(&c1->n, sizeof c1->n);
+   ```
+
+The first change is the one that fixes the bug. With it the hash function has no effect on the output, as this loop is the only code that goes through the table. The second
+is still needed, as the conversion is undefined behaviour. It is not enough alone: the output would still depend on the order of a hash table.
+
+- **What does not change.** The index of each constant, the IR, and the code generated for functions. Only the order of the assignments to `f->k` changes.
+- **Expected files.** 18 of the `.c` files in `tests/comptests/expected` were written again with `test_codegen.lua --update`. No `.ir` file changes. A script confirmed
+  that only the order of the assignments differs, and that the new order is by index.
+
+**Results.**
+
+- `test_codegen.lua` gives the same output with six different hash functions: the new one, the same hash for every constant, two that change every hash, and two that give every
+  float the value from the table above for one kind of CPU. With only the second change, 2 to 20 of the 202 files differ.
+- Every test in `tests/run_tests.sh` passes on Windows and Linux, in Release builds. `test_codegen.lua` passes on Linux in Debug/ASAN with no ASAN reports.
+- It was not run on a CPU with AVX-512, or on ARM64. CI will show the result on those machines.
+
+**Tests.** No new test is needed: `test_codegen.lua` is the test that failed. The note about ARM64 in `COMPILER_CODEGEN_TESTS.md` is updated.
 
 ### Bug-35 #341 P2 — Assigning too few values to a typed variable does not raise an error
 

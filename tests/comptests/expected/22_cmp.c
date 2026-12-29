@@ -208,12 +208,12 @@ EXPORT LClosure *mymain(lua_State *L) {
  for (int i = 0; i < 2; i++)
   setnilvalue(&f->k[i]);
  {
-  TValue *o = &f->k[1];
-  setsvalue2n(L, o, luaS_newlstr(L, "a", 1));
- }
- {
   TValue *o = &f->k[0];
   setsvalue2n(L, o, luaS_newlstr(L, "b", 1));
+ }
+ {
+  TValue *o = &f->k[1];
+  setsvalue2n(L, o, luaS_newlstr(L, "a", 1));
  }
  f->upvalues = luaM_newvector(L, 1, Upvaldesc);
  f->sizeupvalues = 1;

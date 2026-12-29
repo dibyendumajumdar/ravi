@@ -276,12 +276,12 @@ EXPORT LClosure *mymain(lua_State *L) {
  for (int i = 0; i < 3; i++)
   setnilvalue(&f->k[i]);
  {
-  TValue *o = &f->k[1];
-  setsvalue2n(L, o, luaS_newlstr(L, "numarray", 8));
- }
- {
   TValue *o = &f->k[0];
   setsvalue2n(L, o, luaS_newlstr(L, "table", 5));
+ }
+ {
+  TValue *o = &f->k[1];
+  setsvalue2n(L, o, luaS_newlstr(L, "numarray", 8));
  }
  {
   TValue *o = &f->k[2];

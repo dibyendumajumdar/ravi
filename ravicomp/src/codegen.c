@@ -3464,13 +3464,22 @@ static int generate_lua_proc(Proc *proc, TextBuffer *mb)
 	raviX_buffer_add_fstring(mb, " for (int i = 0; i < %u; i++)\n", proc->num_strconstants);
 	raviX_buffer_add_string(
 	    mb, "  setnilvalue(&f->k[i]);\n"); // Do this in case there is a problem allocating the strings
-	SetEntry *entry;
-	set_foreach(proc->constants, entry)
-	{
-		const Constant *constant = (Constant *)entry->key;
-		// We only need to register string constants
-		if (constant->type == RAVI_TSTRING) {
-			raviX_buffer_add_fstring(mb, " {\n  TValue *o = &f->k[%u];\n", constant->index);
+	// We only need to register string constants. Output them by index and not in the order of the hash table,
+	// so that the generated code does not depend on the hash function
+	if (proc->num_strconstants > 0) {
+		C_MemoryAllocator *allocator = proc->linearizer->compiler_state->allocator;
+		const Constant **strconstants = (const Constant **)allocator->calloc(
+		    allocator->arena, proc->num_strconstants, sizeof(const Constant *));
+		SetEntry *entry;
+		set_foreach(proc->constants, entry)
+		{
+			const Constant *constant = (const Constant *)entry->key;
+			if (constant->type == RAVI_TSTRING)
+				strconstants[constant->index] = constant;
+		}
+		for (unsigned k = 0; k < proc->num_strconstants; k++) {
+			const Constant *constant = strconstants[k];
+			raviX_buffer_add_fstring(mb, " {\n  TValue *o = &f->k[%u];\n", k);
 			raviX_buffer_add_string(mb, "  setsvalue2n(L, o, luaS_newlstr(L, \"");
 			output_string_literal(mb, constant->s->str, constant->s->len);
 			raviX_buffer_add_fstring(mb, "\", %u));\n", constant->s->len);

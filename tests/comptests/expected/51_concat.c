@@ -432,40 +432,40 @@ EXPORT LClosure *mymain(lua_State *L) {
  for (int i = 0; i < 9; i++)
   setnilvalue(&f->k[i]);
  {
-  TValue *o = &f->k[5];
-  setsvalue2n(L, o, luaS_newlstr(L, "Friday", 6));
+  TValue *o = &f->k[0];
+  setsvalue2n(L, o, luaS_newlstr(L, "Sunday", 6));
  }
  {
   TValue *o = &f->k[1];
   setsvalue2n(L, o, luaS_newlstr(L, "Monday", 6));
  }
  {
+  TValue *o = &f->k[2];
+  setsvalue2n(L, o, luaS_newlstr(L, "Tuesday", 7));
+ }
+ {
   TValue *o = &f->k[3];
   setsvalue2n(L, o, luaS_newlstr(L, "Wednesday", 9));
  }
  {
-  TValue *o = &f->k[8];
-  setsvalue2n(L, o, luaS_newlstr(L, "pairs", 5));
+  TValue *o = &f->k[4];
+  setsvalue2n(L, o, luaS_newlstr(L, "Thursday", 8));
  }
  {
-  TValue *o = &f->k[2];
-  setsvalue2n(L, o, luaS_newlstr(L, "Tuesday", 7));
+  TValue *o = &f->k[5];
+  setsvalue2n(L, o, luaS_newlstr(L, "Friday", 6));
  }
  {
   TValue *o = &f->k[6];
   setsvalue2n(L, o, luaS_newlstr(L, "Saturda", 7));
  }
  {
-  TValue *o = &f->k[0];
-  setsvalue2n(L, o, luaS_newlstr(L, "Sunday", 6));
- }
- {
   TValue *o = &f->k[7];
   setsvalue2n(L, o, luaS_newlstr(L, "", 0));
  }
  {
-  TValue *o = &f->k[4];
-  setsvalue2n(L, o, luaS_newlstr(L, "Thursday", 8));
+  TValue *o = &f->k[8];
+  setsvalue2n(L, o, luaS_newlstr(L, "pairs", 5));
  }
  f->upvalues = luaM_newvector(L, 1, Upvaldesc);
  f->sizeupvalues = 1;

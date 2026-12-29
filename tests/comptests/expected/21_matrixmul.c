@@ -1183,16 +1183,16 @@ EXPORT LClosure *mymain(lua_State *L) {
  for (int i = 0; i < 3; i++)
   setnilvalue(&f->k[i]);
  {
+  TValue *o = &f->k[0];
+  setsvalue2n(L, o, luaS_newlstr(L, "T", 1));
+ }
+ {
   TValue *o = &f->k[1];
   setsvalue2n(L, o, luaS_newlstr(L, "mul", 3));
  }
  {
   TValue *o = &f->k[2];
   setsvalue2n(L, o, luaS_newlstr(L, "gen", 3));
- }
- {
-  TValue *o = &f->k[0];
-  setsvalue2n(L, o, luaS_newlstr(L, "T", 1));
  }
  f->upvalues = luaM_newvector(L, 1, Upvaldesc);
  f->sizeupvalues = 1;
@@ -1218,12 +1218,12 @@ EXPORT LClosure *mymain(lua_State *L) {
  for (int i = 0; i < 2; i++)
   setnilvalue(&f->k[i]);
  {
-  TValue *o = &f->k[1];
-  setsvalue2n(L, o, luaS_newlstr(L, "numarray", 8));
- }
- {
   TValue *o = &f->k[0];
   setsvalue2n(L, o, luaS_newlstr(L, "table", 5));
+ }
+ {
+  TValue *o = &f->k[1];
+  setsvalue2n(L, o, luaS_newlstr(L, "numarray", 8));
  }
  f->upvalues = luaM_newvector(L, 1, Upvaldesc);
  f->sizeupvalues = 1;
@@ -1251,16 +1251,16 @@ EXPORT LClosure *mymain(lua_State *L) {
   setsvalue2n(L, o, luaS_newlstr(L, "assert", 6));
  }
  {
-  TValue *o = &f->k[3];
-  setsvalue2n(L, o, luaS_newlstr(L, "numarray", 8));
- }
- {
   TValue *o = &f->k[1];
   setsvalue2n(L, o, luaS_newlstr(L, "T", 1));
  }
  {
   TValue *o = &f->k[2];
   setsvalue2n(L, o, luaS_newlstr(L, "table", 5));
+ }
+ {
+  TValue *o = &f->k[3];
+  setsvalue2n(L, o, luaS_newlstr(L, "numarray", 8));
  }
  f->upvalues = luaM_newvector(L, 2, Upvaldesc);
  f->sizeupvalues = 2;

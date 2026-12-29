@@ -188,12 +188,8 @@ Step 3 must come before step 4. Otherwise wrong output can be saved as expected.
   valid generated C.
 - An assertion failure or crash in the compiler ends the whole run. The harness prints
   each test's name before starting it, so that the cause is clear.
-- ARM64 is untested. `hash_constant` in `linearizer.c` converts a float to `uint32_t`,
-  which is undefined for negative and very large values. ARM64 and x86-64 may give
-  different results, which could change the order in which string constants are written.
-  The macOS CI job will show whether this happens. The fix would be to write constants
-  in index order. This has since happened between x86-64 CPUs, see Bug-34 in
-  `COMPILER_ISSUES.md`.
+- ARM64 is untested. The order in which string constants are written used to depend on the
+  CPU. They are now written in index order, see Bug-34 in `COMPILER_ISSUES.md`.
 
 So the full execution tests stay in `run_tests.sh` and CI.
 

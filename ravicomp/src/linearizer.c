@@ -313,7 +313,8 @@ static uint32_t hash_constant(const void *c)
 	if (c1->type == RAVI_TNUMINT)
 		return (uint32_t)c1->i;
 	else if (c1->type == RAVI_TNUMFLT)
-		return (uint32_t)c1->n; // FIXME maybe use Lua's hash gen
+		/* Hash the bits, as converting to uint32_t is undefined for negative and large values */
+		return fnv1_hash_data(&c1->n, sizeof c1->n);
 	else
 		return (uint32_t)c1->s->hash;
 }

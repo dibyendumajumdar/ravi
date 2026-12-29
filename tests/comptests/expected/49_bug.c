@@ -574,12 +574,20 @@ EXPORT LClosure *mymain(lua_State *L) {
  for (int i = 0; i < 8; i++)
   setnilvalue(&f->k[i]);
  {
-  TValue *o = &f->k[3];
-  setsvalue2n(L, o, luaS_newlstr(L, "__tostring", 10));
+  TValue *o = &f->k[0];
+  setsvalue2n(L, o, luaS_newlstr(L, "setmetatable", 12));
  }
  {
   TValue *o = &f->k[1];
   setsvalue2n(L, o, luaS_newlstr(L, "__name", 6));
+ }
+ {
+  TValue *o = &f->k[2];
+  setsvalue2n(L, o, luaS_newlstr(L, "matrix", 6));
+ }
+ {
+  TValue *o = &f->k[3];
+  setsvalue2n(L, o, luaS_newlstr(L, "__tostring", 10));
  }
  {
   TValue *o = &f->k[4];
@@ -588,14 +596,6 @@ EXPORT LClosure *mymain(lua_State *L) {
  {
   TValue *o = &f->k[5];
   setsvalue2n(L, o, luaS_newlstr(L, "ravitype", 8));
- }
- {
-  TValue *o = &f->k[0];
-  setsvalue2n(L, o, luaS_newlstr(L, "setmetatable", 12));
- }
- {
-  TValue *o = &f->k[2];
-  setsvalue2n(L, o, luaS_newlstr(L, "matrix", 6));
  }
  {
   TValue *o = &f->k[6];
@@ -633,20 +633,20 @@ EXPORT LClosure *mymain(lua_State *L) {
   setsvalue2n(L, o, luaS_newlstr(L, "{", 1));
  }
  {
-  TValue *o = &f->k[2];
-  setsvalue2n(L, o, luaS_newlstr(L, "concat", 6));
+  TValue *o = &f->k[1];
+  setsvalue2n(L, o, luaS_newlstr(L, "table", 5));
  }
  {
-  TValue *o = &f->k[4];
-  setsvalue2n(L, o, luaS_newlstr(L, "}", 1));
+  TValue *o = &f->k[2];
+  setsvalue2n(L, o, luaS_newlstr(L, "concat", 6));
  }
  {
   TValue *o = &f->k[3];
   setsvalue2n(L, o, luaS_newlstr(L, ",", 1));
  }
  {
-  TValue *o = &f->k[1];
-  setsvalue2n(L, o, luaS_newlstr(L, "table", 5));
+  TValue *o = &f->k[4];
+  setsvalue2n(L, o, luaS_newlstr(L, "}", 1));
  }
  f->upvalues = luaM_newvector(L, 2, Upvaldesc);
  f->sizeupvalues = 2;
