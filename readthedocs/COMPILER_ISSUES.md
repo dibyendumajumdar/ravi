@@ -69,7 +69,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-32 #335  | P1 | Right shift of a negative constant gives a wrong result | Fixed |
 | Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Fixed |
 | Bug-34 #340  | P3 | Order of string constants in the generated C depends on the CPU of the build machine | Open |
-| Bug-35 #341     | P2 | Assigning too few values to a typed variable does not raise an error | Open |
+| Bug-35 #341     | P2 | Assigning too few values to a typed variable does not raise an error | Fixed |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -2894,12 +2894,12 @@ What was checked:
 
 Found 2026-12-25 while testing the fix for Bug-28, and noted there and under Bug-29. Documented 2026-12-29 at commit `72decd16` (Windows x64, MSVC Release build, MIR backend).
 
-Status: open.
+Status: fixed. The description refers to the code before the fix.
 
 Location: `ravicomp/src/linearizer.c`, `linearize_assignment` (line 1939), and `ravicomp/src/codegen.c`, `emit_op_init` (line 2684).
 
-If an assignment has more variables than values, the remaining variables are assigned nil. For a variable whose type does not allow nil, the interpreter and the
-bytecode JIT raise an error. Compiled code continues with a wrong value:
+If an assignment has more variables than values, the missing values are nil. A variable whose type does not allow nil can never be assigned such a value, so the
+interpreter and the bytecode JIT raise an error. Compiled code continues with a wrong value:
 
 ```lua
 local a: integer, b: integer = 1, 2
@@ -2937,10 +2937,11 @@ Results by type, where the last variable has no value:
 |---|---|---|---|
 | `integer` | error | 0 | old value |
 | `number` | error | 0.0 | old value |
-| `boolean` | error | nil | nil |
 | `table`, `integer[]`, `number[]` | error | new, empty | new, empty |
-| `closure` | local: nil, upvalue: error | nil | error |
-| `string` | nil | nil | nil |
+| `string`, `closure` | nil | nil | nil |
+| `boolean` | error | nil | nil |
+
+`boolean` variables are never checked by the new compiler, which is a separate problem.
 
 These are correct:
 
@@ -2954,6 +2955,48 @@ These are correct:
 - For a `table` or array it generates a table constructor.
 - For other types it generates `op_init`. If the variable is held in a C variable, `emit_op_init` sets it to 0. If it is held in a Lua register or an upvalue,
   `emit_op_init` calls `setnilvalue`, which changes only the type tag. Code that reads an `integer` or `number` variable does not check the tag, so it still finds the old value.
+
+#### Fix
+
+A variable whose type is `integer`, `number`, `table`, `integer[]` or `number[]` can never be nil. The compiler already rejects `b = nil` for these types. An
+assignment that has no value for such a variable is the same error, so it is now also rejected at compile time:
+
+```
+1: No value for variable b in assignment, integer expected
+```
+
+The check is in the type checker, so no code is generated for the assignment. The linearizer and the code generator do not change.
+
+1. `typecheck_expr_statement` in `ravicomp/src/typechecker.c` already compares each variable with its value. The variables that are left over are now checked by a
+   new function, `typecheck_missing_value`.
+2. If the last expression is a call, as in `a, b = g()`, the number of values is only known at run time. These assignments are not checked by the new function. They
+   already raise the error at run time if the call returns too few values.
+3. A new function in `ravicomp/src/parser.c`, `raviX_has_multiple_results`, tells whether an expression is such a call. It uses the existing `has_function_call` and
+   `open_call`, so `(g())`, `g().y` and `g() or 1` count as one value.
+
+- **Difference from the interpreter.** The interpreter raises the error when the assignment is run. The compiler rejects the whole chunk, also if the assignment
+  would never be run, as in `if x then x, b = 1 end`. This is by decision: such an assignment can never succeed.
+- **What does not change.** Declarations, variables without a type, and types that allow nil. For fields, elements and globals see Bug-29: `x, a[1] = 1`, where `a` is
+  an `integer[]`, still raises the error at run time.
+- **`boolean` is not covered.** The compiler and the interpreter both accept `b = nil` for a `boolean`. The new compiler has no run-time check for `boolean` variables
+  either: `b = g()` stores 1 if `g` returns 1, where the interpreter raises an error. That is a separate problem.
+
+An earlier version of this design raised the error at run time. It was dropped because it generated a store that could never be reached, and because an error at
+compile time is found sooner.
+
+**Results.**
+
+- 576 generated programs were compared with the interpreter: 18 forms of assignment, for 7 types and for variables without a type, where the variable is a local, a
+  captured local, an upvalue or a parameter. `boolean` is not included. The interpreter raises an error for 260. Of these, 220 are now rejected at compile time, and
+  the other 40, where the last expression is a call, raise the error at run time as before. Another 20 are rejected although the interpreter accepts them, as the
+  assignment is not run. The other 296 give the same results as the interpreter. The numbers are the same on Windows and Linux.
+- The expected files of the existing tests do not change in `test_codegen.lua`.
+- Every test in `tests/run_tests.sh` passes on Windows and Linux, in Release builds. On Linux in Debug/ASAN, `test_codegen.lua`, the new test and four existing
+  tests of assignments pass with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/121_missing_typed_values.lua`, with the expected IR in `expected/121_missing_typed_values.ir`: eleven assignments that must be rejected for
+each type, as a local and as an upvalue; parameters; calls that return too few values, which must raise an error at run time; and types that allow nil, fields, globals and
+declarations, which must be accepted. It fails without the fix.
 
 ## Limitations not listed in `ravi-compiler.rst`
 

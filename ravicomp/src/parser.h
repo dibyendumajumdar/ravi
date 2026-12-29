@@ -464,6 +464,8 @@ void raviX_dump_ast_node(TextBuffer *buf, AstNode *node, int level);
 void raviX_dump_ast_to_buffer(CompilerState *compiler_state, TextBuffer *mbuf);
 const char *raviX_get_type_name(ravitype_t tt);
 AstNode *raviX_cast_to_integer(CompilerState *compiler_state, AstNode *subexpr);
+/* Can the expression, as the last one in a list, return more than one value? */
+bool raviX_has_multiple_results(AstNode *expr);
 
 int raviX_ast_simplify(CompilerState* compiler_state);
 int raviX_ast_lower(CompilerState *compiler_state);

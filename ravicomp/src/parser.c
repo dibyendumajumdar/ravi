@@ -598,6 +598,14 @@ static AstNode *has_function_call(AstNode *expr)
 	}
 }
 
+bool raviX_has_multiple_results(AstNode *expr)
+{
+	if (expr->type == EXPR_LITERAL && expr->literal_expr.type.type_code == RAVI_TVARARGS)
+		return true;
+	AstNode *call_expr = has_function_call(expr);
+	return call_expr && call_expr->function_call_expr.open_call;
+}
+
 /* If a call expr appears as the last in the expression list then mark it as multi-return (-1)
  * i.e. the caller wants all available returns.
  */

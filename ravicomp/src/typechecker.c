@@ -400,6 +400,36 @@ static void typecheck_local_statement(CompilerState *compiler_state, AstNode *fu
 	}
 }
 
+/* Checks a variable that has no value in an assignment, e.g. b in 'a, b = 1'. The missing value is nil, so this is an
+ * error if the type of the variable does not allow nil, just as 'b = nil' is.
+ */
+static void typecheck_missing_value(CompilerState *compiler_state, AstNode *var)
+{
+	/* The parser wraps a name in a suffixed expression that has no suffixes */
+	while (var->type == EXPR_SUFFIXED && !var->suffixed_expr.suffix_list)
+		var = var->suffixed_expr.primary_expr;
+	if (var->type != EXPR_SYMBOL)
+		return; /* A field, element or global; checked at run time */
+	const VariableType *var_type = &var->common_expr.type;
+	switch (var_type->type_code) {
+	case RAVI_TNUMINT:
+	case RAVI_TNUMFLT:
+	case RAVI_TTABLE:
+	case RAVI_TARRAYINT:
+	case RAVI_TARRAYFLT:
+		break;
+	default:
+		return;
+	}
+	const LuaSymbol *symbol = var->symbol_expr.var;
+	if (symbol->symbol_type == SYM_UPVALUE)
+		symbol = symbol->upvalue.target_variable;
+	char tempbuf[256];
+	snprintf(tempbuf, sizeof tempbuf, "%d: No value for variable %.100s in assignment, %s expected\n",
+		 var->line_number, symbol->variable.var_name->str, raviX_get_type_name(var_type->type_code));
+	handle_error(compiler_state, tempbuf);
+}
+
 static void typecheck_expr_statement(CompilerState *compiler_state, AstNode *function, AstNode *node)
 {
 	if (node->expression_stmt.var_expr_list)
@@ -411,6 +441,7 @@ static void typecheck_expr_statement(CompilerState *compiler_state, AstNode *fun
 
 	AstNode *var;
 	AstNode *expr;
+	AstNode *last_expr = NULL;
 	PREPARE_PTR_LIST(node->expression_stmt.var_expr_list, AstNode, var);
 	PREPARE_PTR_LIST(node->local_stmt.expr_list, AstNode, expr);
 
@@ -423,8 +454,16 @@ static void typecheck_expr_statement(CompilerState *compiler_state, AstNode *fun
 
 		typecheck_var_assignment(compiler_state, var_type, expr, var_name);
 
+		last_expr = expr;
 		NEXT_PTR_LIST(AstNode, var);
 		NEXT_PTR_LIST(AstNode, expr);
+	}
+	/* If the last expression is a call then the number of values is only known at run time */
+	if (var && last_expr && raviX_has_multiple_results(last_expr))
+		return;
+	while (var) {
+		typecheck_missing_value(compiler_state, var);
+		NEXT_PTR_LIST(AstNode, var);
 	}
 }
 

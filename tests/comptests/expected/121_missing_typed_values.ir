@@ -1,0 +1,74 @@
+==== chunk 1
+failed to compile
+==== chunk 2
+failed to compile
+==== chunk 3
+failed to compile
+==== chunk 4
+failed to compile
+==== chunk 5
+failed to compile
+==== chunk 6
+failed to compile
+==== chunk 7
+failed to compile
+==== chunk 8
+failed to compile
+==== chunk 9
+failed to compile
+==== chunk 10
+failed to compile
+==== chunk 11
+failed to compile
+==== chunk 12
+failed to compile
+==== chunk 13
+failed to compile
+==== chunk 14
+failed to compile
+==== chunk 15
+failed to compile
+==== chunk 16
+failed to compile
+==== chunk 17
+failed to compile
+==== chunk 18
+failed to compile
+==== chunk 19
+failed to compile
+==== chunk 20
+failed to compile
+==== chunk 21
+failed to compile
+==== chunk 22
+failed to compile
+==== chunk 23
+failed to compile
+==== chunk 24
+define Proc%1
+L0 (entry)
+	CLOSURE {Proc%2} {T(0)}
+	MOV {T(0)} {local(g, 0)}
+	CLOSURE {Proc%3} {T(0)}
+	MOV {T(0)} {local(g0, 1)}
+	INIT {local(x, 2)}
+	INIT {local(y, 3)}
+	MOVi {1 Kint(0)} {Tint(0)}
+	MOVi {1 Kint(0)} {Tint(1)}
+	MOV {local(g, 0)} {T(0)}
+	CALL {T(0)} {T(0..), 2 Kint(1)}
+	MOV {T(0[0..])} {local(x, 2)}
+	TOINT {T(1[0..])}
+	MOVi {T(1[0..])} {Tint(1)}
+	RET {L1}
+L1 (exit)
+define Proc%2
+L0 (entry)
+	RET {1 Kint(0)} {L1}
+L1 (exit)
+define Proc%3
+L0 (entry)
+	RET {L1}
+L1 (exit)
+
+==== 24 chunks compiled
