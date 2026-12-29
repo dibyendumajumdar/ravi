@@ -70,6 +70,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Fixed |
 | Bug-34 #340  | P3 | Order of string constants in the generated C depends on the CPU of the build machine | Open |
 | Bug-35 #341     | P2 | Assigning too few values to a typed variable does not raise an error | Fixed |
+| Bug-36      | P3 | The compiler treats `boolean` as a predefined type, but does not check it | Fixed |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -2941,7 +2942,7 @@ Results by type, where the last variable has no value:
 | `string`, `closure` | nil | nil | nil |
 | `boolean` | error | nil | nil |
 
-`boolean` variables are never checked by the new compiler, which is a separate problem.
+`boolean` is not a predefined type, but the new compiler treated it as one, without checks. This is a separate problem, see Bug-36.
 
 These are correct:
 
@@ -2978,8 +2979,7 @@ The check is in the type checker, so no code is generated for the assignment. Th
   would never be run, as in `if x then x, b = 1 end`. This is by decision: such an assignment can never succeed.
 - **What does not change.** Declarations, variables without a type, and types that allow nil. For fields, elements and globals see Bug-29: `x, a[1] = 1`, where `a` is
   an `integer[]`, still raises the error at run time.
-- **`boolean` is not covered.** The compiler and the interpreter both accept `b = nil` for a `boolean`. The new compiler has no run-time check for `boolean` variables
-  either: `b = g()` stores 1 if `g` returns 1, where the interpreter raises an error. That is a separate problem.
+- **`boolean` is not covered.** It is not a predefined type. The compiler treated it as one, which is a separate problem, see Bug-36.
 
 An earlier version of this design raised the error at run time. It was dropped because it generated a store that could never be reached, and because an error at
 compile time is found sooner.
@@ -2997,6 +2997,61 @@ compile time is found sooner.
 **Tests.** `tests/comptests/inputs/121_missing_typed_values.lua`, with the expected IR in `expected/121_missing_typed_values.ir`: eleven assignments that must be rejected for
 each type, as a local and as an upvalue; parameters; calls that return too few values, which must raise an error at run time; and types that allow nil, fields, globals and
 declarations, which must be accepted. It fails without the fix.
+
+### Bug-36 P3 — The compiler treats `boolean` as a predefined type, but does not check it
+
+Found 2026-12-29 while designing the fix for Bug-35. Tested at commit `7eeb6a01` (Windows x64, MSVC Release build, MIR backend).
+
+Status: fixed. The description refers to the code before the fix.
+
+Location: `ravicomp/src/parser.c`, `parse_local_variable_declaration` (line 723).
+
+`boolean` is not a predefined type in Ravi. A type name that is not predefined is the name of a user-defined type, and a value must have the metatable that is registered
+under that name. The interpreter treats `boolean` in this way, but the new compiler recognised it as a type of its own, and generated no check for it at run time:
+
+```lua
+local function g() return 1 end
+local b: boolean = g()
+return b
+-- interpreter: error "type mismatch: expected boolean"     compiled: 1
+```
+
+This applied to declarations, assignments, parameters and upvalues. The cast `@boolean(x)` was already treated as a cast to a user-defined type.
+
+**Cause.** A `boolean` type was planned but not completed, see [#214](https://github.com/dibyendumajumdar/ravi/issues/214). Commit `8fd3a1bb` for that issue stopped the
+parser of the interpreter from recognising the name. The new compiler was not changed.
+
+#### Fix
+
+In `parse_local_variable_declaration`, the lines that recognise the name are removed:
+
+```c
+else if (strcmp(str, "boolean") == 0)
+	tt = RAVI_TBOOLEAN;
+```
+
+`boolean` is then a user-defined type name like any other. As no such type is normally registered, the lookup fails and an error is raised at run time:
+
+| Code | Interpreter | Compiled |
+|---|---|---|
+| `local b: boolean = g()`, where `g` returns `true` or 1 | "type mismatch: expected boolean" | "type mismatch: wrong userdata type" |
+| `function f(b: boolean)`, called with `true` or 1 | "type mismatch: expected boolean" | "type mismatch: wrong userdata type" |
+| `local b: boolean = true` | "type mismatch: expected boolean" | error at compile time |
+| `local b: boolean`, or a value that is nil | accepted | accepted |
+
+- The compile-time error for a constant is not new: the compiler reports it for all user-defined types.
+- The interpreter and the bytecode JIT do not change. `RAVI_TBOOLEAN` stays, as the compiler uses it for the type of `true`, `false` and comparisons.
+- Code for the new compiler that declares `boolean` variables worked, without checks, and now raises an error.
+- **Rejecting the name as a syntax error** was considered. It was not done, as it would break the rule that an unknown type name is a user-defined type.
+
+**Results.**
+
+- Every test in `tests/run_tests.sh` passes on Windows and Linux, in Release builds. No expected files change in `test_codegen.lua`.
+- On Linux in Debug/ASAN, the new test and `test_codegen.lua` pass with no ASAN reports.
+
+**Tests.** `tests/language/bug36_boolean_type.lua`, run from `tests/run_tests.sh` with `ravi.jit(false)` and `ravi.auto(true,1)`. It checks that `boolean` behaves like another unknown
+type name, in the interpreter and in the new compiler: declarations, assignments, parameters, upvalues and casts, and a type that is registered under the name. It fails
+without the fix.
 
 ## Limitations not listed in `ravi-compiler.rst`
 
