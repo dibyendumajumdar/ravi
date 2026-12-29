@@ -68,6 +68,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Fixed |
 | Bug-32 #335  | P1 | Right shift of a negative constant gives a wrong result | Fixed |
 | Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Fixed |
+| Bug-34       | P3 | Order of string constants in the generated C depends on the CPU of the build machine | Open |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -2839,6 +2840,54 @@ The value is calculated by an earlier instruction, which does not change. Errors
   Debug/ASAN with no ASAN reports.
 
 **Tests.** `tests/comptests/inputs/119_number_condition.lua`.
+
+### Bug-34 P3 — The order of string constants in the generated C depends on the CPU of the build machine
+
+Found 2026-12-29 at commit `35b24381`, when the Linux CI build failed in `test_codegen.lua`.
+
+Status: open.
+
+Location: `ravicomp/src/linearizer.c`, `hash_constant` (line 316), and `ravicomp/src/codegen.c`, the loop over `proc->constants` (line 3452).
+
+`test_codegen.lua` fails on some machines and passes on others, with the same source code:
+
+```
+FAILED expected/codegen_ops.c
+  first difference is in chunk 1, expected/codegen_ops.c:4773
+  -   TValue *o = &f->k[6];
+  -   setsvalue2n(L, o, luaS_newlstr(L, "x", 1));
+  +   TValue *o = &f->k[10];
+  +   setsvalue2n(L, o, luaS_newlstr(L, "CodegenOpsType", 14));
+```
+
+The generated code is correct in both cases. Each string is stored in the same element of `f->k`, and only the order of the assignments changes. The effects are that
+the test fails, and that the output of the compiler for the same source can differ between machines.
+
+**Cause.** The string constants of a function are written in the order in which they are found in the hash table `proc->constants`. The table also contains the integer
+and float constants, so the hash of a float can change the position of a string. The hash of a float is:
+
+```c
+return (uint32_t)c1->n; // FIXME maybe use Lua's hash gen
+```
+
+In C this conversion is undefined if the value, without its fractional part, does not fit in `uint32_t`, for example if it is -2.5, which is a constant in
+`codegen_ops.lua`. `CMakeLists.txt` compiles with `-march=native` if the C compiler supports it, so the instruction that gcc generates depends on the CPU:
+
+| CPU | Instruction | Hash of -2.5 |
+| --- | --- | --- |
+| x86-64 without AVX-512 | `cvttsd2siq` | 4294967294 |
+| x86-64 with AVX-512 | `vcvttsd2usi` | 4294967295 |
+
+**Reproducer.** On a CPU with AVX-512, run `test_codegen.lua` in a gcc Release build. On any other CPU, change `hash_constant` to return `0xffffffff` for
+floats of -1 or less. With that change the test fails with the difference above, which is the one seen in CI, and the other tests pass.
+
+What was checked:
+
+- The instructions are from the output of gcc 14.2 with `-march=x86-64`, `x86-64-v3` and `x86-64-v4`. The test itself was not run on a CPU with AVX-512.
+- Without the change the test passes on a CPU without AVX-512 (Debian 13), with gcc and clang, and in an ASAN/UBSAN build.
+- It is not caused by the fix for #338. Linux CI also failed at the commit before it, `a5c013bf`, but the log of that run was not checked.
+
+`COMPILER_CODEGEN_TESTS.md` mentions this conversion as a possible problem on ARM64. The macOS CI job, which runs on ARM64, passed at `a5c013bf`.
 
 ## Limitations not listed in `ravi-compiler.rst`
 

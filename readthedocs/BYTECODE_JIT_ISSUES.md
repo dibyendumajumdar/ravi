@@ -15,6 +15,7 @@ result with `ravi.auto(true,1)`. Priorities are as in `COMPILER_ISSUES.md`.
 | Bug-1 #325 | P2 | Integral floats are rejected when stored in an `integer` local or `integer[]` element | Fixed  |
 | Bug-2 #326 | P2 | `ravi.jit(false)` does not disable the JIT compiler | Fixed  |
 | Bug-3 #327 | P1 | Some negative integer constants are wrong in JIT code | Fixed  |
+| Bug-4 | P1 | A `for` loop with a float limit gives float loop variables | Open   |
 
 ## Findings
 
@@ -291,3 +292,64 @@ Tests: `tests/language/jit3_integer_constants.lua`, run with `ravi.jit(false)` a
 `ravi.auto(true,1)`, and `tests/comptests/inputs/99_integer_constants.lua` for the new
 compiler. They use constants at and around -2147483648, -4294967295 and the smallest integer
 in assignments, comparisons, arithmetic, bitwise operations, tables and arrays.
+
+### Bug-4 P1 — A `for` loop with a float limit gives float loop variables in JIT code
+
+Status: open.
+
+Added 2026-12-29, found at commit `89c52090` (Windows x64, MSVC Release build, MIR backend) while
+testing the fix for Bug-12 (#338) in `INTERPRETER_REVIEW.md`. It is not caused by that fix: the
+code before it fails in the same way.
+
+Location: `src/ravi_jitshared.c`, `emit_op_forprep` (line 1742).
+
+If the start and step of a loop are integers, the loop variable is an integer in Lua, whatever
+the type of the limit. In JIT code it is a float if the limit is a float:
+
+```lua
+local n = 4
+for i = 1, n / 2 do print(i) end
+-- ravi.jit(false): 1 2     ravi.auto(true,1): 1.0 2.0
+```
+
+This makes valid code fail, as a float cannot be used as the index of a typed array:
+
+```lua
+local a: number[] = {1, 2, 3, 4}
+local n = 4
+for i = 1, n / 2 do local x = a[i] end
+-- ravi.jit(false): no error
+-- ravi.auto(true,1): error "attempt to index a number value (local 'i')"
+```
+
+Reading an `integer[]` and assigning to an element of a `number[]` fail in the same way.
+
+| Loop | Interpreter | JIT |
+|---|---|---|
+| `for i = 1, 1.5` | 1 | 1.0 |
+| `for i = 1, 3.0` | 1, 2, 3 | 1.0, 2.0, 3.0 |
+| `for i = 3, 1.5, -1` | 3, 2 | 3.0, 2.0 |
+| `for i = 1, math.huge` | 1, 2, 3, ... | 1.0, 2.0, 3.0, ... |
+| `for i = 9007199254740993, 9007199254740995.0` | 4 iterations | does not end |
+| `for i = 1, 0/0, -1` | 1, 0, -1, ... | no iterations |
+| `for i = 1, '3'` | 1, 2, 3 | error "for llimit must be a number" |
+
+In the fifth loop the values are above 2^53, where adding 1 to a float can leave it unchanged.
+
+Only loops that use `OP_FORPREP` are affected. A loop such as `for i = 1, #t / 2`, where the limit
+starts with `#` and the step is a positive constant, uses `OP_RAVI_FORPREP_I1` or
+`OP_RAVI_FORPREP_IP` and is correct since the fix for #338. `for i = 1, (#t) / 2` and
+`for i = 5, #t / 2, -1` are affected.
+
+Cause: the generated code uses an integer loop only if all three values are integers:
+
+```c
+if (ttisinteger(ra) && ttisinteger(rc) && ttisinteger(rb)) {
+```
+
+Otherwise it converts all of them to floats. The interpreter's `OP_FORPREP` (`src/lvm.c`) tests
+only the start and step, and rounds the limit to an integer with `luaV_forlimit`.
+
+Related: the generated code also rejects strings, because it tests the values with `ttisnumber`,
+while the interpreter converts them. This applies to the start value and step as well as the
+limit: `for i = '1', 2` gives the error "for initial value must be a number".
