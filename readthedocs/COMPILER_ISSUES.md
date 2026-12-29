@@ -69,6 +69,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-32 #335  | P1 | Right shift of a negative constant gives a wrong result | Fixed |
 | Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Fixed |
 | Bug-34 #340  | P3 | Order of string constants in the generated C depends on the CPU of the build machine | Open |
+| Bug-35 #341     | P2 | Assigning too few values to a typed variable does not raise an error | Open |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -2888,6 +2889,71 @@ What was checked:
 - It is not caused by the fix for #338. Linux CI also failed at the commit before it, `a5c013bf`, but the log of that run was not checked.
 
 `COMPILER_CODEGEN_TESTS.md` mentions this conversion as a possible problem on ARM64. The macOS CI job, which runs on ARM64, passed at `a5c013bf`.
+
+### Bug-35 #341 P2 — Assigning too few values to a typed variable does not raise an error
+
+Found 2026-12-25 while testing the fix for Bug-28, and noted there and under Bug-29. Documented 2026-12-29 at commit `72decd16` (Windows x64, MSVC Release build, MIR backend).
+
+Status: open.
+
+Location: `ravicomp/src/linearizer.c`, `linearize_assignment` (line 1939), and `ravicomp/src/codegen.c`, `emit_op_init` (line 2684).
+
+If an assignment has more variables than values, the remaining variables are assigned nil. For a variable whose type does not allow nil, the interpreter and the
+bytecode JIT raise an error. Compiled code continues with a wrong value:
+
+```lua
+local a: integer, b: integer = 1, 2
+a, b = b
+return a, b
+-- interpreter: error "integer expected"     compiled: 2 0
+```
+
+The value depends on where the variable is stored. If it is a parameter, an upvalue, or a local that is captured by a closure, it keeps its old value:
+
+```lua
+local function f(a: integer, b: integer) a, b = b return a, b end
+return f(1, 2)
+-- interpreter: error "integer expected"     compiled: 2 2
+
+local t: integer = 5
+local function f() local x x, t = 1 end
+f()
+return t
+-- interpreter: error "upvalue of integer type, cannot be set to non integer value"     compiled: 5
+```
+
+A `table` or array variable is set to a new, empty table or array, so the original contents are no longer reachable through it:
+
+```lua
+local a: integer[], b: integer[] = {1}, {2}
+a, b = b
+return #b
+-- interpreter: error "integer[] expected"     compiled: 0
+```
+
+Results by type, where the last variable has no value:
+
+| Type | Interpreter | Compiled, local | Compiled, upvalue |
+|---|---|---|---|
+| `integer` | error | 0 | old value |
+| `number` | error | 0.0 | old value |
+| `boolean` | error | nil | nil |
+| `table`, `integer[]`, `number[]` | error | new, empty | new, empty |
+| `closure` | local: nil, upvalue: error | nil | error |
+| `string` | nil | nil | nil |
+
+These are correct:
+
+- Variables without a type, which are set to nil.
+- Assignments where the last expression is a call that returns too few values, such as `a, b = g()`, and assignments of a variable that is nil. These raise an error.
+- Declarations, such as `local a: integer, b: integer = 1`. Here `b` is 0 in the interpreter too.
+- Fields, elements and globals, since the fix for Bug-29.
+
+**Cause.** `linearize_assignment` handles both declarations and assignments. A variable that has no value is given the initial value of a declaration in both cases:
+
+- For a `table` or array it generates a table constructor.
+- For other types it generates `op_init`. If the variable is held in a C variable, `emit_op_init` sets it to 0. If it is held in a Lua register or an upvalue,
+  `emit_op_init` calls `setnilvalue`, which changes only the type tag. Code that reads an `integer` or `number` variable does not check the tag, so it still finds the old value.
 
 ## Limitations not listed in `ravi-compiler.rst`
 
