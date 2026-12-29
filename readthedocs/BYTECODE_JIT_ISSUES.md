@@ -293,7 +293,7 @@ Tests: `tests/language/jit3_integer_constants.lua`, run with `ravi.jit(false)` a
 compiler. They use constants at and around -2147483648, -4294967295 and the smallest integer
 in assignments, comparisons, arithmetic, bitwise operations, tables and arrays.
 
-### Bug-4 P1 — A `for` loop with a float limit gives float loop variables in JIT code
+### Bug-4 #339 P1 — A `for` loop with a float limit gives float loop variables in JIT code
 
 Status: open.
 

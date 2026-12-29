@@ -68,7 +68,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Fixed |
 | Bug-32 #335  | P1 | Right shift of a negative constant gives a wrong result | Fixed |
 | Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Fixed |
-| Bug-34       | P3 | Order of string constants in the generated C depends on the CPU of the build machine | Open |
+| Bug-34 #340  | P3 | Order of string constants in the generated C depends on the CPU of the build machine | Open |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
@@ -2030,7 +2030,7 @@ arguments, mutation through a metamethod, chained method calls, and controls
 for field, global and call-result receivers. It fails on a binary built from
 `f857097` and passes with the change.
 
-### Bug-22 P2 — Generic `for` with a field or chained iterator call asks for one value instead of three
+### Bug-22 #311 P2 — Generic `for` with a field or chained iterator call asks for one value instead of three
 
 Found 2026-11-27 while prototyping the Bug-7 fix; present at `3e0be96`.
 
@@ -2336,7 +2336,7 @@ JIT, the compiler at `-O0` to `-O3` (Release and Debug/ASAN) and AOT.
 
 All 24 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
-### Bug-26 P2 — `0.0` and `-0.0` in the same function become the same constant
+### Bug-26 #308 P2 — `0.0` and `-0.0` in the same function become the same constant
 
 Found 2026-12-25 while investigating Bug-25.
 
@@ -2495,7 +2495,7 @@ Debug/ASAN) and AOT.
 
 All 24 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
-### Bug-28 P1 — Swapping typed locals (`a, b = b, a`) loses a value
+### Bug-28 #312 P1 — Swapping typed locals (`a, b = b, a`) loses a value
 
 Found 2026-12-25 while investigating Bug-8; present at `cb762b20`.
 
@@ -2570,7 +2570,7 @@ to `-O3` (Release and Debug/ASAN) and AOT.
 
 All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
-### Bug-29 P2 — Multiple assignment to a field or global with too few values fails to compile
+### Bug-29 #313 P2 — Multiple assignment to a field or global with too few values fails to compile
 
 Found 2026-12-25 while investigating Bug-8; present at `cb762b20`.
 
@@ -2639,7 +2639,7 @@ and Debug/ASAN) and AOT.
 
 All 26 runs in `run_tests.sh` pass on Linux Release with the fix and the new test.
 
-### Bug-30 P2 — `@integer f()` and `@number f()` fail to compile
+### Bug-30 #328 P2 — `@integer f()` and `@number f()` fail to compile
 
 Found 2026-12-25 while investigating Bug-9; present at `1ad533ad`.
 
@@ -2699,7 +2699,7 @@ code treats as an integer.
 
 **Tests.** `tests/comptests/inputs/114_casts.lua`.
 
-### Bug-31 P3 — Integer overflow is undefined behaviour in AOT builds
+### Bug-31 #329 P3 — Integer overflow is undefined behaviour in AOT builds
 
 Found 2026-12-25 while investigating Bug-9; present at `1ad533ad`.
 
@@ -2760,7 +2760,7 @@ operations. In both cases the results are correct: the values are not known when
 **Tests.** `tests/comptests/inputs/120_integer_overflow.lua`. The JIT gives the correct results without the fix as well, so the comparison of the generated C is what
 detects the fault. The same file fails without the fix, and passes with it, when it is compiled ahead of time with gcc or clang.
 
-### Bug-32 P1 — Right shift of a negative constant gives a wrong result
+### Bug-32 #335 P1 — Right shift of a negative constant gives a wrong result
 
 Found 2026-12-27 at commit `cdcfd6ea` while designing the fix for Bug-12.
 
@@ -2800,7 +2800,7 @@ The left shift gives the same results as before, but a left shift of a negative 
 
 **Tests.** `tests/comptests/inputs/118_constant_shift_unsigned.lua`.
 
-### Bug-33 P2 — A typed number used as a condition fails to compile
+### Bug-33 #336 P2 — A typed number used as a condition fails to compile
 
 Found 2026-12-27 at commit `cdcfd6ea` while designing the fix for Bug-17.
 
@@ -2841,7 +2841,7 @@ The value is calculated by an earlier instruction, which does not change. Errors
 
 **Tests.** `tests/comptests/inputs/119_number_condition.lua`.
 
-### Bug-34 P3 — The order of string constants in the generated C depends on the CPU of the build machine
+### Bug-34 #340 P3 — The order of string constants in the generated C depends on the CPU of the build machine
 
 Found 2026-12-29 at commit `35b24381`, when the Linux CI build failed in `test_codegen.lua`.
 
