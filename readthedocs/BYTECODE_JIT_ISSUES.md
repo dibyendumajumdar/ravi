@@ -15,7 +15,7 @@ result with `ravi.auto(true,1)`. Priorities are as in `COMPILER_ISSUES.md`.
 | Bug-1 #325 | P2 | Integral floats are rejected when stored in an `integer` local or `integer[]` element | Fixed  |
 | Bug-2 #326 | P2 | `ravi.jit(false)` does not disable the JIT compiler | Fixed  |
 | Bug-3 #327 | P1 | Some negative integer constants are wrong in JIT code | Fixed  |
-| Bug-4 #339 | P1 | A `for` loop with a float limit gives float loop variables | Open   |
+| Bug-4 #339 | P1 | A `for` loop with a float limit gives float loop variables | Fixed  |
 
 ## Findings
 
@@ -295,7 +295,8 @@ in assignments, comparisons, arithmetic, bitwise operations, tables and arrays.
 
 ### Bug-4 #339 P1 — A `for` loop with a float limit gives float loop variables in JIT code
 
-Status: open, fix designed. See "Proposed fix" below.
+Status: fixed in `src/ravi_jitshared.c`. The description and line number below refer to the code
+before the fix.
 
 Added 2026-12-29, found at commit `89c52090` (Windows x64, MSVC Release build, MIR backend) while
 testing the fix for Bug-12 (#338) in `INTERPRETER_REVIEW.md`. It is not caused by that fix: the
@@ -354,9 +355,7 @@ Related: the generated code also rejects strings, because it tests the values wi
 while the interpreter converts them. This applies to the start value and step as well as the
 limit: `for i = '1', 2` gives the error "for initial value must be a number".
 
-#### Proposed fix
-
-Designed 2026-12-29 and tested in a copy of the sources (commit `60f36b82`). Not yet implemented here.
+#### Fix
 
 Only `emit_op_forprep` in `src/ravi_jitshared.c` changes. The generated code follows `OP_FORPREP` in the interpreter:
 
@@ -397,14 +396,14 @@ else {
 - `luaV_forlimit` and `luaV_tonumber_` are already available to JIT code. The interpreter, the parser and MIR do not change.
 - The text of the errors does not change. It differs slightly from the interpreter's: "for llimit must be a number" in place of "'for' limit must be a number".
 
-**Results with the prototype.**
+**Results.**
 
 - 8,750 combinations of start, limit and step were compared with the interpreter: integers, floats, infinity, NaN, values near the limits of integers and
   above 2^53, strings, and values that are not numbers. On Windows 2,390 differ without the fix. With the fix none differ, on Windows (MSVC) and Linux (Debian, gcc),
   apart from the text of the errors.
-- Every test in `tests/run_tests.sh` passes on Windows and Linux, in Release builds.
+- Every test in `tests/run_tests.sh` passes on Windows and Linux, in Release builds. The new test also passes on Linux in Debug/ASAN with no ASAN reports.
 - Speed, measured on Windows: no significant change for integer loops and for short loops. The time of a float loop varies between 0.130 s and 0.156 s with the
   position of the code in memory, both with and without the fix.
 
-**Tests.** `tests/language/jit4_for_limit.lua`, to be run from `tests/run_tests.sh` with `ravi.jit(false)` and `ravi.auto(true,1)`: rounding in both directions, limits outside
-the range of integers, NaN, strings, errors, indexes of typed arrays, and nested loops. It passes with the prototype, and fails without the fix when the JIT is on.
+**Tests.** `tests/language/jit4_for_limit.lua`, run from `tests/run_tests.sh` with `ravi.jit(false)` and `ravi.auto(true,1)`: rounding in both directions, limits outside
+the range of integers, NaN, strings, errors, indexes of typed arrays, and nested loops. Without the fix it fails when the JIT is on.

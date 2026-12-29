@@ -1754,26 +1754,36 @@ static void emit_op_forprep(struct function *fn, int A, int pc, int pc1) {
   emit_reg(fn, "ra", A);  // init
   membuff_add_string(&fn->body, "rb = ra+1; /*limit*/\n");
   membuff_add_string(&fn->body, "rc = ra+2; /*step*/\n");
-  membuff_add_fstring(&fn->body, "if (ttisinteger(ra) && ttisinteger(rc) && ttisinteger(rb)) {\n", A);
-  membuff_add_fstring(&fn->body, " limit_%d = ivalue(rb);\n", A);
+  // As in the interpreter, the loop is an integer loop if the initial value and step are integers.
+  // A limit of another type is rounded, e.g. for i = 1, n / 2.
+  // Local variables are used so that the addresses of limit_, ninit_ etc. are not taken
+  membuff_add_string(&fn->body, "if (ttisinteger(ra) && ttisinteger(rc)) {\n");
   membuff_add_fstring(&fn->body, " i_%d = ivalue(ra);\n", A);
   membuff_add_fstring(&fn->body, " step_%d = ivalue(rc);\n", A);
+  membuff_add_fstring(&fn->body, " if (ttisinteger(rb)) limit_%d = ivalue(rb);\n", A);
+  membuff_add_string(&fn->body, " else {\n  lua_Integer ilimit = 0;\n  int stopnow = 0;\n");
+  membuff_add_fstring(&fn->body, "  if (!luaV_forlimit(rb, &ilimit, step_%d, &stopnow)) {\n", A);
+  emit_raise_error(fn, Error_for_limit_must_be_number, pc1);
+  membuff_add_string(&fn->body, "  }\n");
+  membuff_add_fstring(&fn->body, "  limit_%d = ilimit;\n", A);
+  membuff_add_fstring(&fn->body, "  if (stopnow) i_%d = 0;\n", A);
+  membuff_add_string(&fn->body, " }\n");
   membuff_add_fstring(&fn->body, " i_%d -= step_%d;\n", A, A);
   membuff_add_fstring(&fn->body, " intloop_%d = 1;\n", A);
   membuff_add_string(&fn->body, "}\n");
-  membuff_add_string(&fn->body, "else {\n");
-  membuff_add_fstring(&fn->body, " if (!ttisnumber(rb)) {\n", A);
+  membuff_add_string(&fn->body, "else {\n lua_Number nval = 0.0;\n");
+  membuff_add_string(&fn->body, " if (!tonumber(rb, &nval)) {\n");
   emit_raise_error(fn, Error_for_limit_must_be_number, pc1);
   membuff_add_string(&fn->body, " }\n");
-  membuff_add_fstring(&fn->body, " if (!ttisnumber(rc)) {\n", A);
+  membuff_add_fstring(&fn->body, " nlimit_%d = nval;\n", A);
+  membuff_add_string(&fn->body, " if (!tonumber(rc, &nval)) {\n");
   emit_raise_error(fn, Error_for_step_must_be_number, pc1);
   membuff_add_string(&fn->body, " }\n");
-  membuff_add_fstring(&fn->body, " if (!ttisnumber(ra)) {\n", A);
+  membuff_add_fstring(&fn->body, " nstep_%d = nval;\n", A);
+  membuff_add_string(&fn->body, " if (!tonumber(ra, &nval)) {\n");
   emit_raise_error(fn, Error_for_initial_value_must_be_number, pc1);
   membuff_add_string(&fn->body, " }\n");
-  membuff_add_fstring(&fn->body, " tonumberns(rb, nlimit_%d);\n", A);
-  membuff_add_fstring(&fn->body, " tonumberns(ra, ninit_%d);\n", A);
-  membuff_add_fstring(&fn->body, " tonumberns(rc, nstep_%d);\n", A);
+  membuff_add_fstring(&fn->body, " ninit_%d = nval;\n", A);
   membuff_add_fstring(&fn->body, " ninit_%d -= nstep_%d;\n", A, A);
   membuff_add_fstring(&fn->body, " intloop_%d = 0;\n", A);
   membuff_add_string(&fn->body, "}\n");

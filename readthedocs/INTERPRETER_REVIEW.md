@@ -902,7 +902,7 @@ converts it to an integer otherwise. In `(#t) / 2` the first token is `(`, so th
 
 **Related.** These are separate from this bug, but the loops above reach them once it is fixed.
 
-- (Bug-4 in `BYTECODE_JIT_ISSUES.md`) In JIT-compiled bytecode a loop with integer start and step but a float limit gives float loop variables: `for i = 1, 1.5` gives `1.0`, while the interpreter
+- (Bug-4 in `BYTECODE_JIT_ISSUES.md`, #339, since fixed) In JIT-compiled bytecode a loop with integer start and step but a float limit gives float loop variables: `for i = 1, 1.5` gives `1.0`, while the interpreter
   and Lua give `1`. `emit_op_forprep` in `src/ravi_jitshared.c` uses an integer loop only if the limit is an integer too. Lua rounds a float limit instead.
   The fix makes this visible in some loops that used to work: if the limit is `#t / 2` and has an integral value, `OP_RAVI_TOINT` used to convert it, and the
   loop variable was an integer. Now `for i = 5, #t / 2, -1` gives `5.0`, `4.0`, ... in JIT-compiled bytecode, as `for i = 5, (#t) / 2, -1` always did. This
