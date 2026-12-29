@@ -295,7 +295,7 @@ in assignments, comparisons, arithmetic, bitwise operations, tables and arrays.
 
 ### Bug-4 #339 P1 — A `for` loop with a float limit gives float loop variables in JIT code
 
-Status: open.
+Status: open, fix designed. See "Proposed fix" below.
 
 Added 2026-12-29, found at commit `89c52090` (Windows x64, MSVC Release build, MIR backend) while
 testing the fix for Bug-12 (#338) in `INTERPRETER_REVIEW.md`. It is not caused by that fix: the
@@ -353,3 +353,58 @@ only the start and step, and rounds the limit to an integer with `luaV_forlimit`
 Related: the generated code also rejects strings, because it tests the values with `ttisnumber`,
 while the interpreter converts them. This applies to the start value and step as well as the
 limit: `for i = '1', 2` gives the error "for initial value must be a number".
+
+#### Proposed fix
+
+Designed 2026-12-29 and tested in a copy of the sources (commit `60f36b82`). Not yet implemented here.
+
+Only `emit_op_forprep` in `src/ravi_jitshared.c` changes. The generated code follows `OP_FORPREP` in the interpreter:
+
+1. If the start and step are integers, the loop is an integer loop. A limit that is not an integer is rounded with `luaV_forlimit`, as `emit_op_iforprep`
+   does since the fix for #338. If `luaV_forlimit` reports that the loop must not run, the start value is set to 0, as in the interpreter.
+2. Otherwise the loop is a float loop. The three values are converted with `tonumber`, which accepts strings, in place of `ttisnumber` and `tonumberns`.
+   They are checked in the same order as now: limit, step, start.
+
+The generated code, for a loop that uses register 3:
+
+```c
+if (ttisinteger(ra) && ttisinteger(rc)) {
+ i_3 = ivalue(ra);
+ step_3 = ivalue(rc);
+ if (ttisinteger(rb)) limit_3 = ivalue(rb);
+ else {
+  lua_Integer ilimit = 0;
+  int stopnow = 0;
+  if (!luaV_forlimit(rb, &ilimit, step_3, &stopnow)) { /* error: limit must be a number */ }
+  limit_3 = ilimit;
+  if (stopnow) i_3 = 0;
+ }
+ i_3 -= step_3;
+ intloop_3 = 1;
+}
+else {
+ lua_Number nval = 0.0;
+ if (!tonumber(rb, &nval)) { /* error: limit must be a number */ }
+ nlimit_3 = nval;
+ /* the same for the step and the start value */
+ ninit_3 -= nstep_3;
+ intloop_3 = 0;
+}
+```
+
+- `ilimit`, `stopnow` and `nval` are separate variables so that the address of the loop's own variables is not taken, which could make the loop slower.
+- `OP_FORLOOP` does not change. A loop with three integers does the same work as before, and calls no function.
+- `luaV_forlimit` and `luaV_tonumber_` are already available to JIT code. The interpreter, the parser and MIR do not change.
+- The text of the errors does not change. It differs slightly from the interpreter's: "for llimit must be a number" in place of "'for' limit must be a number".
+
+**Results with the prototype.**
+
+- 8,750 combinations of start, limit and step were compared with the interpreter: integers, floats, infinity, NaN, values near the limits of integers and
+  above 2^53, strings, and values that are not numbers. On Windows 2,390 differ without the fix. With the fix none differ, on Windows (MSVC) and Linux (Debian, gcc),
+  apart from the text of the errors.
+- Every test in `tests/run_tests.sh` passes on Windows and Linux, in Release builds.
+- Speed, measured on Windows: no significant change for integer loops and for short loops. The time of a float loop varies between 0.130 s and 0.156 s with the
+  position of the code in memory, both with and without the fix.
+
+**Tests.** `tests/language/jit4_for_limit.lua`, to be run from `tests/run_tests.sh` with `ravi.jit(false)` and `ravi.auto(true,1)`: rounding in both directions, limits outside
+the range of integers, NaN, strings, errors, indexes of typed arrays, and nested loops. It passes with the prototype, and fails without the fix when the JIT is on.
