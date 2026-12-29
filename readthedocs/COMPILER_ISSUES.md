@@ -70,12 +70,49 @@ P3 = minor divergence or diagnostic quality.
 | Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Fixed |
 | Bug-34 #340  | P3 | Order of string constants in the generated C depends on the CPU of the build machine | Open |
 | Bug-35 #341     | P2 | Assigning too few values to a typed variable does not raise an error | Fixed |
-| Bug-36      | P3 | The compiler treats `boolean` as a predefined type, but does not check it | Fixed |
+| Bug-36 #214     | P3 | The compiler treats `boolean` as a predefined type, but does not check it | Fixed |
+| Bug-37 #342     | P1 | A captured `integer` or `number` that is declared without a value holds nil | Fixed |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
 | Lim-2 #293  | — | Numeric `for` loops support integer bounds only | Open   |
 | Lim-3 #294  | — | Table constructor ordering differs for duplicate keys | Open   |
 | Lim-4       | — | Runtime errors in compiled code have no source location | Open   |
 | Test-1      | — | `test.lua` reports success when lua-Harness checks fail | Fixed  |
+
+## Invariant: some types are never nil
+
+A variable of type `integer`, `number`, `integer[]`, `number[]` or `table` must never hold nil, at any point where it can be read. Variables of type `string`, `closure` and
+user-defined types can be nil, and so can variables without a type.
+
+The compiler depends on this and does not check for nil when it reads such a variable. For example, an `integer` in a Lua register is read with `ivalue(reg)`, without
+looking at the type tag. If the variable holds nil, this returns whatever was in the register before: no error is raised, and the value is garbage.
+
+So nil must be stopped before it is stored. This is done as follows:
+
+| How a value reaches the variable | What enforces the rule |
+|---|---|
+| A nil constant: `v = nil` | Compile-time error, `typecheck_var_assignment` |
+| No value in an assignment: `x, v = 1` | Compile-time error, `typecheck_missing_value` (Bug-35) |
+| A value whose type is not known: `v = f()`, `v = t.x`, also a missing result of a call | Run-time check before the store: `linearize_store_var` calls `instruct_totype` |
+| A parameter, also if the argument is missing | Run-time check when the function is entered, `linearize_function_args` |
+| A declaration without a value: `local v: integer` | Initial value: 0, 0.0, or a new array or table (the interpreter rejects arrays and tables without a value). Set by `emit_op_init` and `linearize_assignment` |
+
+Rules for changes to the compiler:
+
+1. Never generate a store of nil to a variable of these types, not even one that is not reached.
+2. If the type of a value is not known, check it before the store, not after.
+3. Give an expression one of these types only if its value cannot be nil. Operators can call metamethods, which can return nil, so the type of an operand must be known too.
+4. `is_nillable` in `linearizer.c` returns true for `table`, so `is_compatible` accepts nil for it. Only the type checker prevents such a store. Do not rely on `is_nillable`
+   for this rule.
+
+**Audit, 2026-12-29, at commit `c8d6e08e`.** 1,580 generated programs were run: declarations, assignments, missing values, calls that return too few values or nil, casts,
+parameters, upvalues, loops, `goto`, and operators whose metamethods return nil, for each of the five types. For captured variables the stored value was read with
+`debug.getupvalue`, which shows the type tag.
+
+- 22 programs broke the rule. All had the same cause, Bug-37. With that fix, none do, on Windows and Linux.
+- None of them was caused by the fixes described in this document. The same programs were run on Linux at commit `abe1eebf`, before those fixes: 24 broke the rule. These are the
+  same 22, and two with a missing value in an assignment, which Bug-35 fixed.
+- No program breaks the rule in the interpreter or the bytecode JIT.
+- Not covered: values stored by embedded C, `debug.setlocal` and `debug.setupvalue`, and ahead-of-time compilation.
 
 ## Findings
 
@@ -2948,7 +2985,7 @@ These are correct:
 
 - Variables without a type, which are set to nil.
 - Assignments where the last expression is a call that returns too few values, such as `a, b = g()`, and assignments of a variable that is nil. These raise an error.
-- Declarations, such as `local a: integer, b: integer = 1`. Here `b` is 0 in the interpreter too.
+- Declarations, such as `local a: integer, b: integer = 1`. Here `b` is 0 in the interpreter too. This was wrong if `b` is captured by a closure, see Bug-37.
 - Fields, elements and globals, since the fix for Bug-29.
 
 **Cause.** `linearize_assignment` handles both declarations and assignments. A variable that has no value is given the initial value of a declaration in both cases:
@@ -3052,6 +3089,78 @@ else if (strcmp(str, "boolean") == 0)
 **Tests.** `tests/language/bug36_boolean_type.lua`, run from `tests/run_tests.sh` with `ravi.jit(false)` and `ravi.auto(true,1)`. It checks that `boolean` behaves like another unknown
 type name, in the interpreter and in the new compiler: declarations, assignments, parameters, upvalues and casts, and a type that is registered under the name. It fails
 without the fix.
+
+### Bug-37 #342 P1 — A captured `integer` or `number` that is declared without a value holds nil
+
+Found 2026-12-29 at commit `c8d6e08e` (Windows x64, MSVC Release build, MIR backend), while checking the invariant that these types are never nil. The code is from
+2021 (commit `cee605d6`).
+
+Status: fixed. The description refers to the code before the fix.
+
+Location: `ravicomp/src/codegen.c`, `emit_op_init` (line 2684).
+
+```lua
+local v: integer
+return function() return v end
+-- calling the function: interpreter: 0     compiled: a different number each time, such as 2276087434672
+```
+
+The initial value should be 0. The variable holds nil instead, and reading it returns whatever was in the register before, which can be a memory address. No error is raised.
+Calculations with the variable are also wrong:
+
+```lua
+local v: integer
+local function add(n: integer) v = v + n end
+add(1) add(1)
+return v
+-- interpreter: 2     compiled: garbage
+```
+
+- It happens only if the variable is captured by a closure. A variable that is not captured is held in a C variable, and is set to 0.
+- It also happens in loops, after `goto`, and for the variables without a value in `local a, v: integer = 1`.
+- `integer[]`, `number[]` and `table` variables are correct: they are set to a new array or table. The interpreter does not accept such a declaration without a value.
+
+**Cause.** `emit_op_init` sets the variable to 0 only if it is held in a C variable (`PSEUDO_TEMP_INT` or `PSEUDO_TEMP_FLT`). A captured variable is held in a Lua register
+(`PSEUDO_SYMBOL`), and is set to nil whatever its type is. `setnilvalue` changes only the type tag, so the old value stays in the register.
+
+#### Fix
+
+In `emit_op_init`, the initial value of a local in a Lua register depends on the declared type of the local:
+
+```c
+Constant zero = {.type = RAVI_TNIL};
+if (dst->type == PSEUDO_SYMBOL && dst->symbol->symbol_type == SYM_LOCAL) {
+	ravitype_t type = dst->symbol->variable.value_type.type_code;
+	if (type == RAVI_TNUMINT) {
+		zero.type = RAVI_TNUMINT;
+		zero.i = 0;
+	} else if (type == RAVI_TNUMFLT) {
+		zero.type = RAVI_TNUMFLT;
+		zero.n = 0.0;
+	}
+	if (zero.type != RAVI_TNIL) {
+		src.type = PSEUDO_CONSTANT;
+		src.constant = &zero;
+	}
+}
+emit_move(fn, &src, dst);
+```
+
+`emit_move` then generates `setivalue(dst_reg, 0)` or `setfltvalue(dst_reg, 0.0)` in place of `setnilvalue(dst_reg)`. There is no store of nil to these variables, and no check
+is added at run time.
+
+- **What does not change.** Variables without a type, and of type `string`, `closure` or a user-defined type, are still nil. The IR is the same, as the `INIT` instruction
+  stays, so no expected files change. The type checker, the linearizer, the interpreter and the bytecode JIT are not touched.
+- **Arrays and tables** never reach this code. The linearizer creates them in `linearize_assignment`. The `FIXME` comment about them is replaced by one that says so.
+
+**Results.**
+
+- The audit of the invariant finds 0 programs that break the rule, where it found 22 before, on Windows and Linux.
+- Every test in `tests/run_tests.sh` passes on Windows and Linux, in Release builds.
+- On Linux in Debug/ASAN, the new test and `test_codegen.lua` pass with no ASAN reports.
+
+**Tests.** `tests/comptests/inputs/122_captured_typed_init.lua`, with `compile = true`, and its `.ir` file. It covers declarations, loops, `goto`, calculations through a function two
+levels down, and the types that must still be nil. It reads the variables with `debug.getupvalue` as well, to check the type tag. It fails without the fix.
 
 ## Limitations not listed in `ravi-compiler.rst`
 

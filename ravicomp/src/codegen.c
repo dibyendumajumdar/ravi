@@ -2696,7 +2696,23 @@ static int emit_op_init(Function *fn, Instruction *insn)
 		src.constant = &zeroi;
 		emit_move(fn, &src, dst);
 	} else if (dst->type == PSEUDO_TEMP_ANY || dst->type == PSEUDO_SYMBOL || dst->type == PSEUDO_LUASTACK) {
-		// FIXME we need to check for initialization of integer[], number[] or table
+		// A captured local of type integer or number lives in a Lua register and must never be nil
+		// Locals of type integer[], number[] or table are initialized by the linearizer
+		Constant zero = {.type = RAVI_TNIL};
+		if (dst->type == PSEUDO_SYMBOL && dst->symbol->symbol_type == SYM_LOCAL) {
+			ravitype_t type = dst->symbol->variable.value_type.type_code;
+			if (type == RAVI_TNUMINT) {
+				zero.type = RAVI_TNUMINT;
+				zero.i = 0;
+			} else if (type == RAVI_TNUMFLT) {
+				zero.type = RAVI_TNUMFLT;
+				zero.n = 0.0;
+			}
+			if (zero.type != RAVI_TNIL) {
+				src.type = PSEUDO_CONSTANT;
+				src.constant = &zero;
+			}
+		}
 		emit_move(fn, &src, dst);
 	} else {
 		handle_error_bad_pseudo(fn, dst, "Unexpected pseudo");

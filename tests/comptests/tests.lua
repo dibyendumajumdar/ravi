@@ -137,6 +137,7 @@ return {
     { '119_number_condition.lua', stop = true },
     { '120_integer_overflow.lua', compile = true, code = true },
     { '121_missing_typed_values.lua', stop = true },
+    { '122_captured_typed_init.lua', compile = true },
     { 'codegen_ops.lua', compile = true, code = true },
     { 'lua-Harness-001-if.t', compile = true },
     { 'lua-Harness-002-table.t', compile = true },
