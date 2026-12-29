@@ -204,6 +204,27 @@ int luaV_forlimit (const TValue *obj, lua_Integer *p, lua_Integer step,
 
 
 /*
+** Ravi: OP_RAVI_FORPREP_I1 and OP_RAVI_FORPREP_IP with a limit that is not an
+** integer, e.g. 'for i = 1, #t / 2'. Rounds the limit in place, and returns the
+** initial value to use. Must not be inlined, as that makes luaV_execute slower.
+*/
+#if defined(__GNUC__)
+__attribute__((noinline))
+#elif defined(_MSC_VER)
+__declspec(noinline)
+#endif
+static lua_Integer forprep_limit (lua_State *L, TValue *plimit,
+                                  lua_Integer init, lua_Integer step) {
+  lua_Integer ilimit;
+  int stopnow;
+  if (!luaV_forlimit(plimit, &ilimit, step, &stopnow))
+    luaG_runerror(L, "'for' limit must be a number");
+  setivalue(plimit, ilimit);
+  return stopnow ? 0 : init;
+}
+
+
+/*
 ** Ravi: array access 'val = t[key]' and 't[key] = val' where 't' was reached
 ** through a metamethod or the C API. An array ends the lookup: its own
 ** metatable is not consulted.
@@ -2226,12 +2247,14 @@ int luaV_execute (lua_State *L) {
       vmcase(OP_RAVI_FORPREP_IP)
       vmcase(OP_RAVI_FORPREP_I1) {
         TValue *pinit = ra;
-        //TValue *plimit = ra + 1;
+        TValue *plimit = ra + 1;
         TValue *pstep = RAVI_LIKELY((op == OP_RAVI_FORPREP_I1)) ? NULL : ra + 2;
-        //lua_Integer ilimit = ivalue(plimit);
         lua_Integer initv = ivalue(pinit);
         lua_Integer istep = RAVI_LIKELY((op == OP_RAVI_FORPREP_I1)) ? 1 : ivalue(pstep);
-        //setivalue(plimit, ilimit);
+        if (RAVI_UNLIKELY(!ttisinteger(plimit))) {
+          savepc(L);  /* in case of errors */
+          initv = forprep_limit(L, plimit, initv, istep);
+        }
         setivalue(pinit, initv - istep);
         pc += GETARG_sBx(i);
         vmbreak;

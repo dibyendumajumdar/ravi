@@ -1697,7 +1697,6 @@ static void emit_op_setupval(struct function *fn, int A, int B, int pc, const ch
 }
 
 static void emit_op_iforprep(struct function *fn, int A, int pc, int step_one, int pc1) {
-  (void)pc1;
   if (!fn->locals[A]) {
     fn->locals[A] = 1;  // Lua can reuse the same forloop vars if loop isn't nested
     // Although in IFOR instructions we do not need all the vars below
@@ -1714,10 +1713,24 @@ static void emit_op_iforprep(struct function *fn, int A, int pc, int step_one, i
   emit_reg(fn, "ra", A);
   membuff_add_fstring(&fn->body, "i_%d = ivalue(ra);\n", A);
   membuff_add_fstring(&fn->body, "ra = R(%d);\n", A + 1);
-  membuff_add_fstring(&fn->body, "limit_%d = ivalue(ra);\n", A);
   if (!step_one) {
-    membuff_add_fstring(&fn->body, "ra = R(%d);\n", A + 2);
-    membuff_add_fstring(&fn->body, "step_%d = ivalue(ra);\n", A);
+    membuff_add_fstring(&fn->body, "rb = R(%d);\n", A + 2);
+    membuff_add_fstring(&fn->body, "step_%d = ivalue(rb);\n", A);
+  }
+  membuff_add_fstring(&fn->body, "if (ttisinteger(ra)) limit_%d = ivalue(ra);\n", A);
+  // The limit can be a value of another type, e.g. for i = 1, #t / 2; it is rounded as in OP_FORPREP.
+  // Local variables are used so that the address of limit_ is not taken
+  membuff_add_string(&fn->body, "else {\n lua_Integer ilimit = 0;\n int stopnow = 0;\n");
+  if (step_one)
+    membuff_add_string(&fn->body, " if (!luaV_forlimit(ra, &ilimit, 1, &stopnow)) {\n");
+  else
+    membuff_add_fstring(&fn->body, " if (!luaV_forlimit(ra, &ilimit, step_%d, &stopnow)) {\n", A);
+  emit_raise_error(fn, Error_for_limit_must_be_number, pc1);
+  membuff_add_string(&fn->body, " }\n");
+  membuff_add_fstring(&fn->body, " limit_%d = ilimit;\n", A);
+  membuff_add_fstring(&fn->body, " if (stopnow) i_%d = 0;\n", A);
+  membuff_add_string(&fn->body, "}\n");
+  if (!step_one) {
     membuff_add_fstring(&fn->body, "i_%d -= step_%d;\n", A, A);
   }
   else {

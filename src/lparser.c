@@ -2041,6 +2041,7 @@ static void repeatstat (LexState *ls, int line) {
 
 typedef struct Fornuminfo {
   ravi_type_map type_map;
+  int is_len;  /* expression starts with '#' */
   int is_constant;
   int int_value;
 } Fornuminfo;
@@ -2056,9 +2057,7 @@ static int exp1 (LexState *ls, Fornuminfo *info) {
    */
   expdesc e = {.ravi_type_map = RAVI_TM_ANY, .pc = -1};
   int reg;
-  int expect_int = 0;
-  if (ls->t.token == '#')
-    expect_int = 1;
+  info->is_len = (ls->t.token == '#');
   expr(ls, &e);
   DEBUG_EXPR(raviY_printf(ls->fs, "fornum exp -> %e\n", &e));
   info->is_constant = (e.k == VKINT);
@@ -2066,13 +2065,7 @@ static int exp1 (LexState *ls, Fornuminfo *info) {
   luaK_exp2nextreg(ls->fs, &e);
   lua_assert(e.k == VNONRELOC);
   reg = e.u.info;
-  if (expect_int && e.ravi_type_map != RAVI_TM_INTEGER) {
-    luaK_codeABC(ls->fs, OP_RAVI_TOINT, reg, 0, 0);
-    info->type_map = RAVI_TM_INTEGER;
-  }
-  else {
-    info->type_map = e.ravi_type_map;
-  }
+  info->type_map = e.ravi_type_map;
   return reg;
 }
 
@@ -2137,7 +2130,7 @@ static void fornum (LexState *ls, TString *varname, int line) {
   int var_idx = fs->nlocvars - 4; /* note location of idx variable */
   checknext(ls, '=');
   /* get the type of each expression */
-  Fornuminfo tidx = { RAVI_TM_ANY,0,0 }, tlimit = { RAVI_TM_ANY,0,0 }, tstep = { RAVI_TM_INTEGER,0,0 };
+  Fornuminfo tidx = { RAVI_TM_ANY,0,0,0 }, tlimit = { RAVI_TM_ANY,0,0,0 }, tstep = { RAVI_TM_INTEGER,0,0,0 };
   Fornuminfo *info = NULL;
   exp1(ls, &tidx);  /* initial value */
   checknext(ls, ',');
@@ -2150,6 +2143,15 @@ static void fornum (LexState *ls, TString *varname, int line) {
     luaK_codek(fs, fs->freereg, luaK_intK(fs, 1));
     luaK_reserveregs(fs, 1);
   }
+  /* Optimize loops such as 'for i = 1, #t', where the type of '#t' is not known
+   * because of __len.
+   * If the start and step are integers then so is the loop, whatever the limit is.
+   * OP_RAVI_FORPREP_I1 and OP_RAVI_FORPREP_IP round a limit that is not an
+   * integer; they are used if the step is a positive constant, see forbody().
+   */
+  if (tlimit.is_len && tidx.type_map == RAVI_TM_INTEGER &&
+      tstep.type_map == RAVI_TM_INTEGER && tstep.is_constant && tstep.int_value > 0)
+    tlimit.type_map = RAVI_TM_INTEGER;
   if (tidx.type_map == tlimit.type_map && tlimit.type_map == tstep.type_map && 
      (tidx.type_map == RAVI_TM_FLOAT || tidx.type_map == RAVI_TM_INTEGER)) {
     LocVar *vidx, *vlimit, *vstep, *vvar;

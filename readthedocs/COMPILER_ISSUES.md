@@ -65,7 +65,7 @@ P3 = minor divergence or diagnostic quality.
 | Bug-28 #312  | P1 | Swapping typed locals (`a, b = b, a`) loses a value | Fixed  |
 | Bug-29 #313 | P2 | Multiple assignment to a field or global with too few values fails to compile | Fixed  |
 | Bug-30 #328  | P2 | `@integer f()` and `@number f()` fail to compile | Fixed |
-| Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Fixed, awaiting review |
+| Bug-31 #329  | P3 | Integer overflow is undefined behaviour in AOT builds | Fixed |
 | Bug-32 #335  | P1 | Right shift of a negative constant gives a wrong result | Fixed |
 | Bug-33 #336  | P2 | A typed number used as a condition fails to compile | Fixed |
 | Lim-1 #292  | — | Recursion depth limited to about 190; no tail calls | Open   |
@@ -2702,7 +2702,7 @@ code treats as an integer.
 
 Found 2026-12-25 while investigating Bug-9; present at `1ad533ad`.
 
-Status: implemented, awaiting review. The description refers to the code before the fix.
+Status: fixed. The description refers to the code before the fix.
 
 Location: `ravicomp/src/codegen.c`, `emit_bin_ii`, `emit_op_unmi_unmf` and `emit_bitop_ii`.
 

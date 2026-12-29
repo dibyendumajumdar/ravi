@@ -827,6 +827,105 @@ The alternative is to remove the check of the type, so that the test is always g
 
 **Tests.** `tests/language/bug11_conditions.lua`, run by `tests/run_tests.sh` with the JIT disabled and enabled.
 
+### Bug-12 #338 P2 — A `for` loop bound that starts with `#` must have an integer value
+
+Found 2026-12-28 at commit `a5c013bf`, while running [Luvi](https://github.com/luvit/luvi) with Ravi. The fault dates from commit `64a6a237` (2018, issue #146).
+
+Status: implemented, awaiting review. The description refers to the code before the fix.
+
+Location: `src/lparser.c`, `exp1`, called by `fornum`. JIT-compiled bytecode has the same fault.
+
+```lua
+local t = {1, 2, 3}
+local n = 0
+for i = 1, #t / 2 do n = n + 1 end
+return n
+-- expected: 1     actual: error "TOINT: integer expected"
+```
+
+This is plain Lua code, without type annotations. It fails only when the value has a fractional part, so the same loop works for a table with 4 elements.
+In Luvi the loop reverses a list, in `luvipath.lua`: `for idx = 1, #parts / 2 do`.
+
+The start value, the limit and the step are all affected. With `t = {1, 2, 3}`:
+
+| Loop | Lua 5.3 | Ravi |
+| --- | --- | --- |
+| `for i = 1, #t / 2` | 1 | error |
+| `for i = 1, #t * 0.5` | 1 | error |
+| `for i = 1, #t + 0.5` | 1, 2, 3 | error |
+| `for i = 1, #t * math.huge` | 1, 2, 3, ... | error |
+| `for i = 1, #t and 2.5` | 1, 2 | error |
+| `for i = #t / 2, 3` | 1.5, 2.5 | error |
+| `for i = 1, 4, #t / 2` | 1, 2.5, 4 | error |
+| `for i = 1, (#t) / 2` | 1 | 1 |
+
+- The operand can also be a string or an `integer[]`.
+- `for i = 1, #x` fails if the `__len` metamethod of `x` returns a value such as 2.5.
+- There is no error if the value is a float without a fractional part, but the type of the loop variable can be wrong: in `for i = #t * 1.0, 1, -1` it is
+  an integer, and a float in Lua.
+
+**Cause.** `exp1` parses one bound. If its first token is `#`, it assumes that the bound is an integer:
+
+```c
+  if (ls->t.token == '#')
+    expect_int = 1;
+  expr(ls, &e);
+  ...
+  if (expect_int && e.ravi_type_map != RAVI_TM_INTEGER) {
+    luaK_codeABC(ls->fs, OP_RAVI_TOINT, reg, 0, 0);
+    info->type_map = RAVI_TM_INTEGER;
+  }
+```
+
+The intention was to optimize loops such as `for i = 1, #t`, where the type of `#t` is not known because of `__len`. But the test looks at the first token only,
+while `expr` parses the whole expression, of which `#t` can be just the first operand. `OP_RAVI_TOINT` then raises an error if the value is not integral, and
+converts it to an integer otherwise. In `(#t) / 2` the first token is `(`, so the loop is compiled as in Lua.
+
+**Related.** These are separate from this bug, but the loops above reach them once it is fixed.
+
+- In JIT-compiled bytecode a loop with integer start and step but a float limit gives float loop variables: `for i = 1, 1.5` gives `1.0`, while the interpreter
+  and Lua give `1`. `emit_op_forprep` in `src/ravi_jitshared.c` uses an integer loop only if the limit is an integer too. Lua rounds a float limit instead.
+  The fix makes this visible in some loops that used to work: if the limit is `#t / 2` and has an integral value, `OP_RAVI_TOINT` used to convert it, and the
+  loop variable was an integer. Now `for i = 5, #t / 2, -1` gives `5.0`, `4.0`, ... in JIT-compiled bytecode, as `for i = 5, (#t) / 2, -1` always did. This
+  affects loops that use `OP_FORPREP`, that is, where the step is not a positive constant or the type of the start value is not known.
+- The new compiler also raises "integer expected" for the example. It does not support float bounds in any `for` loop, see `COMPILER_ISSUES.md`.
+
+**Fix.** The common loop is `for i = 1, #t`, and it must remain a specialised loop: as a generic loop, a JIT-compiled loop that reads a `number[]` takes about 2.5
+times as long. So `#` still has a special meaning in the limit, but no longer in the start and step.
+
+1. Limit: if the start and step are integers, the loop is an integer loop in Lua whatever the limit is, and a limit that is not an integer is rounded. So
+   `exp1` still treats a limit that starts with `#` as an integer, but no longer generates `OP_RAVI_TOINT`. Instead `OP_RAVI_FORPREP_I1` and
+   `OP_RAVI_FORPREP_IP` check the type of the limit, and if it is not an integer round it with `luaV_forlimit`, as `OP_FORPREP` does. This happens once, when
+   the loop is entered. `OP_RAVI_FORLOOP_I1` and `OP_RAVI_FORLOOP_IP` do not change. If the step is not a positive constant these instructions are not used, so
+   the limit has the type of the expression, and the type of the loop variable is not known when compiling unless that is an integer.
+2. Start and step: these cannot be rounded, as a float gives a float loop. `exp1` no longer generates `OP_RAVI_TOINT`; the type is the type of the expression.
+3. JIT: `emit_op_iforprep` in `src/ravi_jitshared.c` generates the same check of the limit.
+
+In the interpreter the rounding is in a separate function that is not inlined, `forprep_limit` in `src/lvm.c`. With the same code
+inside `luaV_execute`, a benchmark of a prototype was about 15%
+slower with MSVC, including loops whose bytecode does not change.
+
+Consequences:
+
+- No new opcodes, but the bytecode of loops with `#` in a bound changes, so expected files that contain `TOINT` for such a loop may change.
+- A limit that is not a number raises "'for' limit must be a number" in the interpreter, as in Lua, in place of "TOINT: integer expected".
+- `for i = #t, 1, -1` is now a generic loop, unless `t` has a type for which `#t` is known to be an integer. In a loop that reads a `number[]`, using the length
+  of a table without a type annotation, this took about 10% longer in the interpreter and 15% to 80% longer in JIT-compiled code. If `t` itself is read there was
+  no loss. `for i = @integer #t, 1, -1` gives an integer loop.
+
+Results on Windows (MSVC) and Linux (Debian 13, gcc 14.2), Release builds:
+
+- `tests/run_tests.sh`: all the tests in it pass, including the Lua 5.3 tests and `test_codegen.lua`. No expected files changed.
+- 2873 combinations of start, limit and step were compared with Lua 5.3, for tables with 3 and with 4 elements. The interpreter gives the same values and types
+  for all of them. In JIT-compiled bytecode the remaining differences are in loops that use `OP_FORPREP`: a float limit, described under "Related" above,
+  including a limit that is NaN with a negative step, and a limit that is a string, which is an error.
+- Speed of `for i = 1, #t` in JIT-compiled code: the time varies by 10% or more with the position of the code in memory, and there is no difference beyond that.
+- Speed of the interpreter: no significant change with MSVC. With gcc, `for i = 1, #t` takes the same time or up to 17% less, but generic loops with a negative
+  step take about 20% to 40% longer, although neither their bytecode nor the code of `OP_FORLOOP` changes. The cause is the placement of the code by gcc: the
+  code before the fix becomes as slow if it is compiled with `-falign-labels=32`, and with that option there is little difference between the two.
+
+**Tests.** `tests/language/bug12_for_length.lua`, run by `tests/run_tests.sh` with the JIT disabled and enabled.
+
 ## GC and upvalue assessment
 
 The implementation is a hybrid, not an unchanged Lua 5.4 collector:
